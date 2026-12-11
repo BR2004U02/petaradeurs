@@ -1,0 +1,254 @@
+--[[
+	Combatants : registre de tout ce qui peut prendre des dégâts
+	(joueurs, bots, mannequins), avec l'historique de positions pour
+	compenser la latence, et l'application des dégâts.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Signal = require(Shared.Signal)
+local Net = require(Shared.Net)
+
+export type HitInfo = {
+	attacker: any?, -- Info du tireur
+	weaponId: string,
+	headshot: boolean,
+	direction: Vector3,
+	cause: string?, -- "La mer", etc.
+}
+
+export type Info = {
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	head: BasePart,
+	team: string,
+	class: string,
+	name: string,
+	player: Player?,
+	isBot: boolean,
+	isDummy: boolean,
+	alive: boolean,
+	history: { { t: number, root: Vector3, head: Vector3 } },
+	lastHit: HitInfo?,
+	spawnProtectedUntil: number,
+	fire: { tokens: number, last: number, lastShot: number },
+	abilityReadyAt: number,
+	lastDamagedAt: number,
+}
+
+local Combatants = {}
+Combatants.byModel = {} :: { [Model]: Info }
+Combatants.Died = Signal.new() -- (victim: Info, hit: HitInfo?)
+Combatants.Damaged = Signal.new() -- (victim: Info, amount: number, hit: HitInfo)
+
+local remotes = {
+	HitConfirm = Net.get("HitConfirm"),
+	Damaged = Net.get("Damaged"),
+}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+Combatants.now = now
+
+function Combatants.register(model: Model, opts: { [string]: any }): Info
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local head = model:FindFirstChild("Head") :: BasePart
+	assert(humanoid and root and head, "Combattant sans Humanoid, HumanoidRootPart ou Head")
+
+	local info: Info = {
+		model = model,
+		humanoid = humanoid,
+		root = root,
+		head = head,
+		team = opts.team,
+		class = opts.class or Config.DefaultClass,
+		name = opts.name or model.Name,
+		player = opts.player,
+		isBot = opts.isBot == true,
+		isDummy = opts.isDummy == true,
+		alive = true,
+		history = {},
+		lastHit = nil,
+		spawnProtectedUntil = opts.spawnProtection and (now() + opts.spawnProtection) or 0,
+		fire = { tokens = Config.Combat.FireBurstAllowance, last = now(), lastShot = 0 },
+		abilityReadyAt = 0,
+		lastDamagedAt = 0,
+	}
+
+	model:SetAttribute("Team", info.team)
+	model:SetAttribute("Class", info.class)
+	model:SetAttribute("Alive", true)
+	model:SetAttribute("DisplayName", info.name)
+	CollectionService:AddTag(model, "Combatant")
+
+	humanoid.BreakJointsOnDeath = false
+	humanoid.Died:Connect(function()
+		if not info.alive then
+			return
+		end
+		info.alive = false
+		model:SetAttribute("Alive", false)
+		Combatants.Died:Fire(info, info.lastHit)
+	end)
+
+	model.Destroying:Connect(function()
+		Combatants.byModel[model] = nil
+	end)
+	model.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			Combatants.byModel[model] = nil
+		end
+	end)
+
+	Combatants.byModel[model] = info
+	return info
+end
+
+function Combatants.get(model: Instance?): Info?
+	if typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return nil
+	end
+	return Combatants.byModel[model :: Model]
+end
+
+function Combatants.forPlayer(player: Player): Info?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	return Combatants.byModel[character]
+end
+
+function Combatants.all(): { Info }
+	local list = {}
+	for _, info in Combatants.byModel do
+		table.insert(list, info)
+	end
+	return list
+end
+
+-- Liste des modèles à ignorer pour les tests de ligne de vue.
+function Combatants.models(): { Instance }
+	local list = {}
+	for model in Combatants.byModel do
+		table.insert(list, model)
+	end
+	local ragdolls = workspace:FindFirstChild("Ragdolls")
+	if ragdolls then
+		table.insert(list, ragdolls)
+	end
+	local fx = workspace:FindFirstChild("Fx")
+	if fx then
+		table.insert(list, fx)
+	end
+	return list
+end
+
+-- Applique des dégâts décidés par le serveur. Retourne (dégâts appliqués, tué ?).
+function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number, boolean)
+	if not target.alive or amount <= 0 then
+		return 0, false
+	end
+	if now() < target.spawnProtectedUntil then
+		return 0, false
+	end
+	local humanoid = target.humanoid
+	local before = humanoid.Health
+	local applied = math.min(before, amount)
+	target.lastHit = hit
+	target.lastDamagedAt = now()
+	humanoid.Health = math.max(0, before - amount)
+	local killed = humanoid.Health <= 0
+
+	Combatants.Damaged:Fire(target, applied, hit)
+
+	-- Retour pour le tireur : chiffre de dégâts confirmé, marqueur de kill.
+	local attacker = hit.attacker
+	if attacker and attacker.player then
+		remotes.HitConfirm:FireClient(attacker.player, target.model, amount, hit.headshot, killed, target.head.Position)
+	end
+	-- Retour pour la victime : direction des dégâts.
+	if target.player then
+		local fromPos = if attacker then attacker.root.Position else target.root.Position
+		remotes.Damaged:FireClient(target.player, fromPos, amount)
+	end
+
+	if killed and target.alive then
+		-- Humanoid.Died se déclenche aussi, mais on n'attend pas le moteur.
+		target.alive = false
+		target.model:SetAttribute("Alive", false)
+		Combatants.Died:Fire(target, hit)
+	end
+	return applied, killed
+end
+
+function Combatants.kill(target: Info, cause: string)
+	if not target.alive then
+		return
+	end
+	target.lastHit = { attacker = nil, weaponId = "", headshot = false, direction = Vector3.yAxis, cause = cause }
+	target.spawnProtectedUntil = 0
+	target.humanoid.Health = 0
+	target.alive = false
+	target.model:SetAttribute("Alive", false)
+	Combatants.Died:Fire(target, target.lastHit)
+end
+
+-- Cherche, dans l'historique récent de la cible, la position la plus proche du rayon.
+-- Retourne (distance corps, distance tête, distance le long du rayon).
+local BODY_OFFSETS = { -2.2, -1, 0.3, 1.4 }
+
+function Combatants.closestToRay(target: Info, origin: Vector3, direction: Vector3, shotTime: number)
+	local WeaponMath = require(Shared.WeaponMath)
+	local tStart = math.max(shotTime, now() - Config.Combat.LagCompensation) - 0.12
+	local bestBody, bestHead, bestAlong = math.huge, math.huge, 0
+
+	local function test(rootPos: Vector3, headPos: Vector3)
+		local headDist, headAlong = WeaponMath.rayPointDistance(origin, direction, headPos)
+		if headDist < bestHead then
+			bestHead = headDist
+			if headDist < bestBody then
+				bestAlong = headAlong
+			end
+		end
+		for _, offset in BODY_OFFSETS do
+			local d, along = WeaponMath.rayPointDistance(origin, direction, rootPos + Vector3.new(0, offset, 0))
+			if d < bestBody then
+				bestBody = d
+				bestAlong = along
+			end
+		end
+	end
+
+	for _, sample in target.history do
+		if sample.t >= tStart then
+			test(sample.root, sample.head)
+		end
+	end
+	test(target.root.Position, target.head.Position)
+	return bestBody, bestHead, bestAlong
+end
+
+-- Historique de positions (Heartbeat), gardé sur Config.Combat.HistoryLength secondes.
+RunService.Heartbeat:Connect(function()
+	local t = now()
+	local cutoff = t - Config.Combat.HistoryLength
+	for _, info in Combatants.byModel do
+		if info.alive then
+			local history = info.history
+			table.insert(history, { t = t, root = info.root.Position, head = info.head.Position })
+			while #history > 0 and history[1].t < cutoff do
+				table.remove(history, 1)
+			end
+		end
+	end
+end)
+
+return Combatants

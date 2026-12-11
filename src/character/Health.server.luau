@@ -1,0 +1,2 @@
+-- Remplace le script « Health » par défaut de Roblox : pas de régénération automatique
+-- des PV dans un shooter. Les soins viendront de Docteur Rustine.

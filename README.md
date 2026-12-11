@@ -1,0 +1,116 @@
+# Les Pétaradeurs (prototype Roblox)
+
+Shooter par classes loufoque, 4 contre 4 avec bots, en Luau, synchronisé avec Rojo.
+Ce dépôt contient le **premier jalon du prototype** décrit dans le design doc :
+une carte (Port-Frites en greybox), deux classes (Bagarreur et Pistonneur),
+un mode (Prise de chantier), un tir travaillé, des bots, et un lobby minimal
+(la Place du Port). Tout est construit en code avec des blocs : aucun asset externe.
+
+## Lancer le jeu dans Roblox Studio
+
+### Option rapide : ouvrir un fichier de place
+
+1. Installe les outils : `rokit install` (ou installe Rojo 7.7 à la main).
+2. Dans ce dossier : `rojo build -o petaradeurs.rbxlx`
+3. Ouvre `petaradeurs.rbxlx` dans Roblox Studio et clique sur **Play**.
+
+### Option développement : synchro en direct avec Rojo
+
+1. `rokit install`, puis installe le plugin Rojo dans Studio (`rojo plugin install`).
+2. Dans ce dossier : `rojo serve`
+3. Dans Studio, crée une place vide (Baseplate), ouvre le plugin Rojo et clique **Connect**.
+   Le code se met à jour à chaque sauvegarde de fichier.
+4. Clique sur **Play**. La Baseplate et son SpawnLocation sont supprimés au démarrage.
+
+Réglage conseillé dans **Game Settings > Avatar** : type d'avatar **R15**.
+
+Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou plus.
+
+## Contrôles
+
+| Action | PC | Mobile |
+|---|---|---|
+| Viser / tirer | Souris, clic gauche | Glisser à droite, bouton TIR |
+| Canon à piston | Maintenir pour charger, relâcher pour tirer | Pareil avec le bouton TIR |
+| Sprint | Maj | Automatique après 0,5 s de course vers l'avant |
+| Saut / double saut | Espace, deux fois | Bouton saut, deux fois |
+| Glissade (après un sprint) | C ou Ctrl | Bouton Glisse |
+| Capacité | E ou Q | Bouton Capa |
+| Classe | 1 Bagarreur, 2 Pistonneur | Bouton Classe |
+| JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
+| Menu (libère la souris) | M | Toujours visible |
+
+## Déroulé d'une session
+
+1. On apparaît sur la **Place du Port** : stand de tir avec mannequins, plongeoir, trampolines.
+2. On entre dans le cercle **JOUER** (ou Entrée) : partie dans 10 s.
+3. Les joueurs prêts sont répartis entre la Fanfare Rouge et la Compagnie Bleue,
+   les bots complètent à 4 contre 4. Un joueur qui appuie sur JOUER pendant une
+   partie la rejoint en cours, à la place d'un bot.
+4. **Prise de chantier** : 3 zones (A manège, B grande roue tombée, C chamboule-tout).
+   1 point toutes les 2 s par zone tenue, 300 points ou 8 minutes.
+5. Fin de manche : podium, titres rigolos, puis **Rejouer** (par défaut, nouvelle
+   partie 5 s plus tard) ou **Retour au lobby**.
+
+## Organisation du code
+
+```
+default.project.json        Projet Rojo (et réglages StarterPlayer, Players, Lighting)
+src/shared/                 ReplicatedStorage.Shared
+  Config.luau               TOUTES les valeurs de jeu (TTK, vitesses, règles, bots)
+  WeaponMath.luau           Dégâts, chute de dégâts, dispersion, règles d'équipe
+  Net.luau                  RemoteEvents et dossier GameState
+  Signal.luau, Sound.luau   Utilitaires
+src/server/                 ServerScriptService.Server
+  Main.server.luau          Point d'entrée
+  Services/Combatants       Registre des combattants, historique de positions, dégâts
+  Services/CombatService    Validation serveur des tirs, tirs des bots, capacités
+  Services/CharacterService Apparition, silhouettes de classe, ragdolls
+  Services/CaptureMode      Zones, capture, score
+  Services/GameService      Lobby, compte à rebours, partie, fin de manche
+  Services/BotService       Bots basiques (pathfinding, visée imparfaite)
+  Services/MapBuilder       Carte Port-Frites et lobby, construits en blocs
+src/client/                 StarterPlayerScripts.Client
+  Main.client.luau          Entrées et branchements
+  Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
+  Controllers/Movement      Sprint, double saut, glissade, trampolines
+  Controllers/Ability       Ruade et Perchoir
+  Controllers/Hud           Interface complète (et boutons tactiles)
+  Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
+src/character/Health        Désactive la régénération automatique de Roblox
+```
+
+**Principe réseau** : le client affiche tout de suite (impact, son, recul,
+marqueur), le serveur décide. Il vérifie la cadence (seau de jetons), l'origine
+du tir, la portée, la ligne de vue et la position passée de la cible (historique
+de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
+
+## Régler le jeu
+
+Tout se passe dans `src/shared/Config.luau`. Exemples :
+
+- `Weapons.Rivets.Damage` et `FireRate` : TTK du Bagarreur (20 x 10/s = 0,7 s sur 150 PV).
+- `Weapons.*.RecoilPitch`, `RecoilReturnTime`, `ViewmodelKick` : sensation de tir.
+- `Movement` : vitesses, saut, glissade.
+- `Match.TeamSize`, `ScoreToWin`, `Duration` : format de partie.
+- `Bots.Accuracy`, `ReactionTime` : difficulté des bots.
+
+Les distances du design doc en mètres sont converties à 3 studs par mètre.
+
+## Qualité du code
+
+```
+stylua src        # formatage
+selene src        # lint (std minimale roblox_min.yml incluse)
+rojo build -o petaradeurs.rbxlx
+```
+
+## Limites connues du prototype
+
+- Code testé par build Rojo, StyLua et Selene, et relu, mais **pas encore lancé
+  dans Studio** : le premier playtest servira à corriger les réglages et les bugs.
+- Sons : sons intégrés au client Roblox en attendant les nôtres (`Config.Sounds`).
+- Pas encore : tyrolienne, contrôle en l'air à 70 %, assistance de visée par
+  ralentissement, objet de corps à corps, chargeur et rechargement,
+  vérification serveur de la vitesse de déplacement, mode strict de Luau.
+- Les bots n'ont qu'une animation de course et une de repos.

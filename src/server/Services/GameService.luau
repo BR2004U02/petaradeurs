@@ -1,0 +1,651 @@
+--[[
+	GameService : le déroulé d'une session.
+	Lobby (Place du Port) -> compte à rebours -> partie Prise de chantier -> fin de manche
+	-> Rejouer (par défaut) ou Retour au lobby.
+
+	État répliqué dans ReplicatedStorage.GameState (attributs) :
+	Phase, CountdownEnd, MatchEnd, ScoreRouge, ScoreBleu, Winner.
+	Attributs joueur : Class, PendingClass, Ready, InMatch, RespawnAt.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Teams = game:GetService("Teams")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+
+local Combatants = require(script.Parent.Combatants)
+local CharacterService = require(script.Parent.CharacterService)
+local CombatService = require(script.Parent.CombatService)
+local CaptureMode = require(script.Parent.CaptureMode)
+local BotService = require(script.Parent.BotService)
+local MapBuilder = require(script.Parent.MapBuilder)
+
+local GameService = {}
+
+local gameState = Net.gameState()
+local remotes = {
+	ChooseClass = Net.get("ChooseClass"),
+	SetReady = Net.get("SetReady"),
+	KillFeed = Net.get("KillFeed"),
+	DeathFx = Net.get("DeathFx"),
+	MatchResults = Net.get("MatchResults"),
+	Notify = Net.get("Notify"),
+}
+
+type Stat = {
+	name: string,
+	team: string,
+	isBot: boolean,
+	kills: number,
+	deaths: number,
+	captures: number,
+	headshots: number,
+}
+
+local state = {
+	phase = "Lobby",
+	countdownEnd = nil :: number?,
+	matchEnd = 0,
+	endUntil = 0,
+	replay = false,
+	map = nil :: any,
+	lobby = nil :: any,
+	stats = {} :: { [string]: Stat },
+	respawns = {} :: { [Player]: number },
+	deaths = {} :: { [Player]: { number } },
+	onPad = {} :: { [Player]: boolean },
+}
+
+local teamObjects: { [string]: Team } = {}
+
+local function now(): number
+	return Combatants.now()
+end
+
+local function setPhase(phase: string)
+	state.phase = phase
+	gameState:SetAttribute("Phase", phase)
+end
+
+local function notify(target: Player?, text: string)
+	if target then
+		remotes.Notify:FireClient(target, text)
+	else
+		remotes.Notify:FireAllClients(text)
+	end
+end
+
+----------------------------------------------------------------------
+-- Équipes et apparitions
+----------------------------------------------------------------------
+local function createTeams()
+	for id, def in Config.Teams do
+		local team = Instance.new("Team")
+		team.Name = def.Name
+		team.TeamColor = BrickColor.new(def.Color)
+		team.AutoAssignable = false
+		team:SetAttribute("TeamId", id)
+		team.Parent = Teams
+		teamObjects[id] = team
+	end
+end
+
+local function randomSpawn(list: { CFrame }): CFrame
+	return list[math.random(1, #list)]
+end
+
+local function matchTeamOf(player: Player): string?
+	if not player:GetAttribute("InMatch") then
+		return nil
+	end
+	local team = player.Team
+	return team and team:GetAttribute("TeamId") :: string?
+end
+
+local function classFor(player: Player): string
+	local pending = player:GetAttribute("PendingClass")
+	if typeof(pending) == "string" and Config.Classes[pending] then
+		return pending
+	end
+	return Config.DefaultClass
+end
+
+local function spawnInLobby(player: Player, at: CFrame?)
+	state.respawns[player] = nil
+	player.Neutral = true
+	player.Team = nil
+	CharacterService.spawnPlayer(player, "Lobby", classFor(player), at or randomSpawn(state.lobby.Spawns), 0)
+end
+
+local function spawnInMatch(player: Player)
+	local team = matchTeamOf(player)
+	if not team then
+		return
+	end
+	state.respawns[player] = nil
+	player:SetAttribute("RespawnAt", nil)
+	CharacterService.spawnPlayer(
+		player,
+		team,
+		classFor(player),
+		randomSpawn(state.map.Spawns[team]),
+		Config.Combat.SpawnProtection
+	)
+end
+
+local function humansIn(team: string): number
+	local n = 0
+	for _, player in Players:GetPlayers() do
+		if matchTeamOf(player) == team then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Ajuste le nombre de bots pour que chaque équipe ait TeamSize membres.
+local function refillBots()
+	if state.phase ~= "Match" then
+		return
+	end
+	for team in Config.Teams do
+		local wanted = if Config.Match.FillWithBots then math.max(0, Config.Match.TeamSize - humansIn(team)) else 0
+		local current = BotService.count(team)
+		while current < wanted do
+			BotService.add(team)
+			current += 1
+		end
+		while current > wanted do
+			if not BotService.removeOne(team) then
+				break
+			end
+			current -= 1
+		end
+	end
+end
+
+local function statFor(name: string, team: string, isBot: boolean): Stat
+	local stat = state.stats[name]
+	if not stat then
+		stat = { name = name, team = team, isBot = isBot, kills = 0, deaths = 0, captures = 0, headshots = 0 }
+		state.stats[name] = stat
+	end
+	stat.team = team
+	return stat
+end
+
+----------------------------------------------------------------------
+-- Déroulé de la partie
+----------------------------------------------------------------------
+local function joinMatch(player: Player, team: string)
+	player:SetAttribute("InMatch", true)
+	player.Neutral = false
+	player.Team = teamObjects[team]
+	statFor(player.DisplayName, team, false)
+	spawnInMatch(player)
+end
+
+local function startMatch(ready: { Player })
+	setPhase("Match")
+	state.countdownEnd = nil
+	gameState:SetAttribute("CountdownEnd", nil)
+	gameState:SetAttribute("Winner", nil)
+	state.stats = {}
+	state.deaths = {}
+	CaptureMode.reset()
+	state.matchEnd = now() + Config.Match.Duration
+	gameState:SetAttribute("MatchEnd", state.matchEnd)
+
+	-- Répartition équilibrée des joueurs prêts
+	for i = #ready, 2, -1 do
+		local j = math.random(1, i)
+		ready[i], ready[j] = ready[j], ready[i]
+	end
+	for i, player in ready do
+		local team = if i % 2 == 1 then "Rouge" else "Bleu"
+		player:SetAttribute("InMatch", true)
+		player.Neutral = false
+		player.Team = teamObjects[team]
+		statFor(player.DisplayName, team, false)
+	end
+	refillBots()
+	for _, player in ready do
+		task.spawn(spawnInMatch, player)
+	end
+	notify(nil, "Prise de chantier ! Tenez les zones A, B et C.")
+end
+
+local function computeResults(winner: string?)
+	local byTeam = { Rouge = {}, Bleu = {} }
+	local all = {}
+	for _, stat in state.stats do
+		local entry = {
+			name = stat.name,
+			isBot = stat.isBot,
+			kills = stat.kills,
+			deaths = stat.deaths,
+			captures = stat.captures,
+			score = stat.kills * 10 + stat.captures * 15,
+		}
+		if byTeam[stat.team] then
+			table.insert(byTeam[stat.team], entry)
+		end
+		table.insert(all, stat)
+	end
+	for _, list in byTeam do
+		table.sort(list, function(a, b)
+			return a.score > b.score
+		end)
+		while #list > 3 do
+			table.remove(list)
+		end
+	end
+
+	-- Titres rigolos de fin de manche
+	local titles = {}
+	local function award(title: string, field: string)
+		local best, bestValue = nil, 0
+		for _, stat in all do
+			local value = (stat :: any)[field]
+			if value > bestValue then
+				best, bestValue = stat, value
+			end
+		end
+		if best then
+			table.insert(titles, { title = title, name = best.name, value = bestValue })
+		end
+	end
+	award("Terreur du port", "kills")
+	award("Roi du chantier", "captures")
+	award("Chasseur de casques", "headshots")
+	award("Aimant à rivets", "deaths")
+
+	local scores = CaptureMode.scores()
+	return {
+		winner = winner,
+		scoreRouge = scores.Rouge,
+		scoreBleu = scores.Bleu,
+		podium = byTeam,
+		titles = titles,
+	}
+end
+
+local function endMatch(winner: string?)
+	if state.phase ~= "Match" then
+		return
+	end
+	setPhase("End")
+	state.endUntil = now() + Config.Match.EndScreenTime
+	gameState:SetAttribute("Winner", winner or "")
+	state.respawns = {}
+	for _, info in Combatants.byModel do
+		if info.team == "Rouge" or info.team == "Bleu" then
+			info.humanoid.WalkSpeed = 0
+			info.humanoid.JumpHeight = 0
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("InMatch") then
+			player:SetAttribute("Ready", true) -- Rejouer par défaut
+			player:SetAttribute("RespawnAt", nil)
+		end
+	end
+	remotes.MatchResults:FireAllClients(computeResults(winner))
+end
+
+local function finishMatch()
+	BotService.clear()
+	CaptureMode.reset()
+	setPhase("Lobby")
+	state.replay = true
+	state.countdownEnd = nil
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("InMatch") then
+			player:SetAttribute("InMatch", false)
+			task.spawn(spawnInLobby, player)
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Morts, kill feed, réapparitions
+----------------------------------------------------------------------
+local function respawnDelay(player: Player): number
+	local t = now()
+	local log = state.deaths[player] or {}
+	local recent = {}
+	for _, time in log do
+		if t - time <= Config.Match.RecentDeathWindow then
+			table.insert(recent, time)
+		end
+	end
+	table.insert(recent, t)
+	state.deaths[player] = recent
+	return math.min(
+		Config.Match.RespawnBase + (#recent - 1) * Config.Match.RespawnPerRecentDeath,
+		Config.Match.RespawnMax
+	)
+end
+
+local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
+	local killer = hit and hit.attacker
+	local direction = if hit and hit.direction then hit.direction else Vector3.yAxis
+
+	local entry = {
+		killer = killer and killer.name,
+		killerTeam = killer and killer.team,
+		victim = victim.name,
+		victimTeam = victim.team,
+		weapon = hit and hit.weaponId,
+		headshot = hit and hit.headshot,
+		cause = hit and hit.cause,
+	}
+	if victim.isDummy then
+		-- Un mannequin du stand de tir : seul le tireur le voit dans son kill feed.
+		if killer and killer.player then
+			remotes.KillFeed:FireClient(killer.player, entry)
+		end
+	else
+		remotes.KillFeed:FireAllClients(entry)
+	end
+	remotes.DeathFx:FireAllClients(victim.root.Position, direction)
+	CharacterService.ragdoll(victim.model, direction)
+
+	if state.phase == "Match" and (victim.team == "Rouge" or victim.team == "Bleu") then
+		statFor(victim.name, victim.team, victim.isBot).deaths += 1
+		if killer and killer ~= victim then
+			local stat = statFor(killer.name, killer.team, killer.isBot)
+			stat.kills += 1
+			if hit and hit.headshot then
+				stat.headshots += 1
+			end
+			if killer.player then
+				local leaderstats = killer.player:FindFirstChild("leaderstats")
+				local kills = leaderstats and leaderstats:FindFirstChild("Kills")
+				if kills then
+					(kills :: IntValue).Value += 1
+				end
+			end
+		end
+	end
+
+	local player = victim.player
+	if player then
+		local leaderstats = player:FindFirstChild("leaderstats")
+		local deaths = leaderstats and leaderstats:FindFirstChild("Deaths")
+		if deaths and state.phase == "Match" then
+			(deaths :: IntValue).Value += 1
+		end
+		if player:GetAttribute("InMatch") and state.phase == "Match" then
+			local at = now() + respawnDelay(player)
+			state.respawns[player] = at
+			player:SetAttribute("RespawnAt", at)
+		elseif not player:GetAttribute("InMatch") then
+			state.respawns[player] = now() + 1.5
+		end
+	elseif victim.isBot then
+		BotService.onDeath(victim)
+	elseif victim.isDummy then
+		local spot = victim.model:GetAttribute("SpotIndex")
+		task.delay(2, function()
+			GameService.spawnDummy(spot)
+		end)
+	end
+end
+
+----------------------------------------------------------------------
+-- Mannequins du stand de tir
+----------------------------------------------------------------------
+function GameService.spawnDummy(index: number)
+	local spot = state.lobby.DummySpots[index]
+	if not spot then
+		return
+	end
+	local info = CharacterService.spawnDummy(spot.cframe, spot.name)
+	info.model:SetAttribute("SpotIndex", index)
+	if spot.path then
+		task.spawn(function()
+			local i = 2
+			while info.alive and info.model.Parent do
+				info.humanoid:MoveTo(spot.path[i])
+				info.humanoid.MoveToFinished:Wait()
+				i = if i == 1 then 2 else 1
+			end
+		end)
+	end
+end
+
+local function onDamaged(victim: Combatants.Info)
+	if victim.isDummy then
+		-- Les mannequins se soignent 3 s après le dernier coup.
+		task.delay(3, function()
+			if victim.alive and now() - victim.lastDamagedAt >= 2.9 then
+				victim.humanoid.Health = victim.humanoid.MaxHealth
+			end
+		end)
+	end
+end
+
+----------------------------------------------------------------------
+-- Joueurs
+----------------------------------------------------------------------
+local function onPlayerAdded(player: Player)
+	player:SetAttribute("Class", Config.DefaultClass)
+	player:SetAttribute("PendingClass", Config.DefaultClass)
+	player:SetAttribute("Ready", false)
+	player:SetAttribute("InMatch", false)
+
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	for _, statName in { "Kills", "Deaths" } do
+		local value = Instance.new("IntValue")
+		value.Name = statName
+		value.Parent = leaderstats
+	end
+	leaderstats.Parent = player
+
+	spawnInLobby(player)
+end
+
+local function onPlayerRemoving(player: Player)
+	state.respawns[player] = nil
+	state.deaths[player] = nil
+	state.onPad[player] = nil
+	if player:GetAttribute("InMatch") then
+		player:SetAttribute("InMatch", false)
+		task.defer(refillBots)
+	end
+end
+
+local function onChooseClass(player: Player, className: any)
+	if typeof(className) ~= "string" or not Config.Classes[className] then
+		return
+	end
+	player:SetAttribute("PendingClass", className)
+	local info = Combatants.forPlayer(player)
+	if not player:GetAttribute("InMatch") then
+		-- Dans le lobby : on change tout de suite, sur place.
+		local at = if info and info.alive then info.root.CFrame - Vector3.new(0, 3, 0) else nil
+		spawnInLobby(player, at)
+	elseif info and info.alive then
+		notify(player, Config.Classes[className].DisplayName .. " au prochain respawn")
+	end
+end
+
+local function onSetReady(player: Player, ready: any)
+	if typeof(ready) ~= "boolean" then
+		return
+	end
+	player:SetAttribute("Ready", ready)
+	if not ready and player:GetAttribute("InMatch") and state.phase == "End" then
+		notify(player, "Retour au lobby après le podium")
+	end
+end
+
+----------------------------------------------------------------------
+-- Boucle principale
+----------------------------------------------------------------------
+local zoneClock, botClock, slowClock = 0, 0, 0
+
+local function readyLobbyPlayers(): { Player }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Ready") and not player:GetAttribute("InMatch") then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function slowTick()
+	local t = now()
+	-- Tomber à l'eau
+	for _, info in Combatants.byModel do
+		if info.alive and info.root.Position.Y < Config.Combat.KillHeight then
+			Combatants.kill(info, "La mer")
+		end
+	end
+	-- Cercle JOUER du lobby
+	local pad = state.lobby.PlayPad
+	for _, player in Players:GetPlayers() do
+		local info = Combatants.forPlayer(player)
+		local inside = false
+		if info and info.alive and not player:GetAttribute("InMatch") then
+			local offset = info.root.Position - pad.position
+			inside = Vector3.new(offset.X, 0, offset.Z).Magnitude <= pad.radius and math.abs(offset.Y) < 8
+		end
+		if inside and not state.onPad[player] then
+			player:SetAttribute("Ready", true)
+		end
+		state.onPad[player] = inside
+	end
+	-- Réapparitions
+	for player, at in state.respawns do
+		if t >= at then
+			state.respawns[player] = nil
+			if player:GetAttribute("InMatch") then
+				if state.phase == "Match" then
+					task.spawn(spawnInMatch, player)
+				end
+			else
+				task.spawn(spawnInLobby, player)
+			end
+		end
+	end
+end
+
+local function step(dt: number)
+	local t = now()
+	slowClock += dt
+	if slowClock >= 0.25 then
+		slowClock = 0
+		slowTick()
+	end
+
+	if state.phase == "Lobby" then
+		local ready = readyLobbyPlayers()
+		if #ready > 0 then
+			if not state.countdownEnd then
+				local delay = if state.replay then Config.Match.ReplayCountdown else Config.Match.LobbyCountdown
+				state.countdownEnd = t + delay
+				gameState:SetAttribute("CountdownEnd", state.countdownEnd)
+			elseif t >= (state.countdownEnd :: number) then
+				state.replay = false
+				startMatch(ready)
+			end
+		elseif state.countdownEnd then
+			state.countdownEnd = nil
+			gameState:SetAttribute("CountdownEnd", nil)
+		end
+	elseif state.phase == "Match" then
+		-- Rejoindre en cours de manche plutôt qu'attendre
+		for _, player in readyLobbyPlayers() do
+			local team = if humansIn("Rouge") <= humansIn("Bleu") then "Rouge" else "Bleu"
+			joinMatch(player, team)
+			refillBots()
+			notify(player, "Tu rejoins la " .. Config.Teams[team].Name .. " en cours de manche !")
+		end
+
+		zoneClock += dt
+		if zoneClock >= 0.1 then
+			local alive = {}
+			for _, info in Combatants.byModel do
+				if info.alive and (info.team == "Rouge" or info.team == "Bleu") then
+					table.insert(alive, info)
+				end
+			end
+			CaptureMode.tick(zoneClock, alive)
+			zoneClock = 0
+		end
+		botClock += dt
+		if botClock >= 0.1 then
+			botClock = 0
+			BotService.update()
+		end
+
+		local scores = CaptureMode.scores()
+		if scores.Rouge >= Config.Match.ScoreToWin or scores.Bleu >= Config.Match.ScoreToWin or t >= state.matchEnd then
+			local winner = if scores.Rouge > scores.Bleu
+				then "Rouge"
+				elseif scores.Bleu > scores.Rouge then "Bleu"
+				else nil
+			endMatch(winner)
+		elseif humansIn("Rouge") + humansIn("Bleu") == 0 then
+			endMatch(nil) -- plus aucun joueur humain
+		end
+	elseif state.phase == "End" then
+		if t >= state.endUntil then
+			finishMatch()
+		end
+	end
+end
+
+function GameService.init()
+	createTeams()
+	state.map = MapBuilder.buildMap()
+	state.lobby = MapBuilder.buildLobby()
+	CaptureMode.setup(state.map.Zones)
+	setPhase("Lobby")
+
+	CombatService.canFight = function(info)
+		if info.team == "Lobby" then
+			return true
+		end
+		return state.phase == "Match"
+	end
+	BotService.getSpawn = function(team)
+		return randomSpawn(state.map.Spawns[team])
+	end
+	BotService.isActive = function()
+		return state.phase == "Match"
+	end
+
+	Combatants.Died:Connect(onDied)
+	Combatants.Damaged:Connect(onDamaged)
+	CaptureMode.ZoneCaptured:Connect(function(zoneId: string, team: string, capturers: { Combatants.Info })
+		for _, info in capturers do
+			statFor(info.name, team, info.isBot).captures += 1
+		end
+		notify(nil, Config.Teams[team].Name .. " prend le chantier " .. zoneId .. " !")
+	end)
+
+	for index in state.lobby.DummySpots do
+		GameService.spawnDummy(index)
+	end
+
+	remotes.ChooseClass.OnServerEvent:Connect(onChooseClass)
+	remotes.SetReady.OnServerEvent:Connect(onSetReady)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	RunService.Heartbeat:Connect(step)
+end
+
+return GameService

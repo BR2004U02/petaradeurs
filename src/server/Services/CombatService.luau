@@ -1,0 +1,229 @@
+--[[
+	CombatService : le client affiche tout de suite, le serveur décide.
+	1. Le client tire et envoie origine, direction, instant du tir, cible touchée.
+	2. Le serveur vérifie cadence, origine, distance, ligne de vue et la position
+	   passée de la cible (historique de Combatants), puis retire les PV.
+	3. Le serveur diffuse le tir aux autres clients pour les traçantes.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local WeaponMath = require(Shared.WeaponMath)
+local Combatants = require(script.Parent.Combatants)
+
+local CombatService = {}
+
+-- Branché par GameService : le combat est-il autorisé en ce moment pour ce combattant ?
+CombatService.canFight = function(_info: Combatants.Info): boolean
+	return true
+end
+
+local remotes = {
+	Fire = Net.get("Fire"),
+	ShotFx = Net.get("ShotFx"),
+	UseAbility = Net.get("UseAbility"),
+	AbilityFx = Net.get("AbilityFx"),
+}
+
+local function worldParams(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = Combatants.models()
+	params.IgnoreWater = true
+	return params
+end
+
+local function broadcastShot(shooter: Combatants.Info, from: Vector3, to: Vector3, weaponId: string, hitModel: Model?)
+	for _, player in Players:GetPlayers() do
+		if player ~= shooter.player then
+			remotes.ShotFx:FireClient(player, shooter.model, from, to, weaponId, hitModel)
+		end
+	end
+end
+
+local function weaponOf(info: Combatants.Info): (string, any)
+	local class = Config.Classes[info.class]
+	local weaponId = class and class.Weapon or "Rivets"
+	return weaponId, Config.Weapons[weaponId]
+end
+
+-- Vérifie la cadence. Retourne (ok, charge plafonnée).
+local function checkRate(info: Combatants.Info, weapon, charge: number?): (boolean, number)
+	local t = Combatants.now()
+	local fire = info.fire
+	if weapon.Kind == "Charge" then
+		local since = t - fire.lastShot
+		if since < weapon.Cooldown * 0.85 then
+			return false, 0
+		end
+		-- On ne peut pas avoir chargé plus longtemps que le temps écoulé depuis que l'arme est prête.
+		local maxCharge = math.clamp(since - weapon.Cooldown + 0.25, 0, weapon.ChargeTime)
+		fire.lastShot = t
+		return true, math.min(charge or 0, maxCharge)
+	end
+	-- Seau de jetons : absorbe la gigue réseau sans permettre de tirer plus vite.
+	local rate = weapon.FireRate * Config.Combat.FireRateTolerance
+	fire.tokens = math.min(Config.Combat.FireBurstAllowance, fire.tokens + (t - fire.last) * rate)
+	fire.last = t
+	if fire.tokens < 1 then
+		return false, 0
+	end
+	fire.tokens -= 1
+	fire.lastShot = t
+	return true, 0
+end
+
+local function onFire(
+	player: Player,
+	origin: any,
+	direction: any,
+	shotTime: any,
+	target: any,
+	headshot: any,
+	charge: any
+)
+	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(shotTime) ~= "number" then
+		return
+	end
+	if origin ~= origin or direction ~= direction or shotTime ~= shotTime then
+		return -- NaN
+	end
+	local shooter = Combatants.forPlayer(player)
+	if not shooter or not shooter.alive or not CombatService.canFight(shooter) then
+		return
+	end
+	local magnitude = direction.Magnitude
+	if magnitude < 0.9 or magnitude > 1.1 then
+		return
+	end
+	direction = direction.Unit
+	if (origin - shooter.head.Position).Magnitude > Config.Combat.OriginTolerance then
+		return
+	end
+	local weaponId, weapon = weaponOf(shooter)
+	local ok, cappedCharge = checkRate(shooter, weapon, if typeof(charge) == "number" then charge else 0)
+	if not ok then
+		return
+	end
+	shooter.spawnProtectedUntil = 0 -- tirer retire la protection d'apparition
+
+	-- Point d'arrivée dans le décor (pour les traçantes des autres joueurs).
+	local params = worldParams()
+	local worldHit = workspace:Raycast(origin, direction * weapon.MaxRange, params)
+	local endPos = if worldHit then worldHit.Position else origin + direction * weapon.MaxRange
+	local hitModel: Model? = nil
+
+	local victim = Combatants.get(target)
+	if victim and victim ~= shooter and victim.alive and WeaponMath.canDamage(shooter.team, victim.team) then
+		local bodyDist, headDist, along = Combatants.closestToRay(victim, origin, direction, shotTime)
+		local headOk = headDist <= Config.Combat.HeadTolerance
+		local bodyOk = bodyDist <= Config.Combat.BodyTolerance
+		local inRange = along <= weapon.MaxRange
+		-- Ligne de vue : rien de solide entre l'origine et le point touché.
+		local blocked = worldHit ~= nil and (worldHit.Position - origin).Magnitude < along - 2.5
+		if (headOk or bodyOk) and inRange and not blocked then
+			local isHead = headshot == true and headOk
+			local amount = WeaponMath.damage(weaponId, along, isHead, cappedCharge)
+			Combatants.damage(victim, amount, {
+				attacker = shooter,
+				weaponId = weaponId,
+				headshot = isHead,
+				direction = direction,
+			})
+			endPos = origin + direction * along
+			hitModel = victim.model
+		end
+	end
+
+	broadcastShot(shooter, origin, endPos, weaponId, hitModel)
+end
+
+----------------------------------------------------------------------
+-- Tirs des bots (décidés entièrement côté serveur)
+----------------------------------------------------------------------
+function CombatService.botShoot(
+	bot: Combatants.Info,
+	victim: Combatants.Info,
+	willHit: boolean,
+	headshot: boolean,
+	charge: number?
+)
+	if not bot.alive or not CombatService.canFight(bot) then
+		return
+	end
+	local weaponId, weapon = weaponOf(bot)
+	local origin = bot.head.Position + bot.root.CFrame.LookVector * 1.5
+	local aimPoint = if headshot then victim.head.Position else victim.root.Position + Vector3.new(0, 0.5, 0)
+	if not willHit then
+		aimPoint += Vector3.new(math.random() * 6 - 3, math.random() * 4 - 1, math.random() * 6 - 3)
+	end
+	local toTarget = aimPoint - origin
+	local distance = toTarget.Magnitude
+	if distance < 0.1 then
+		return
+	end
+	local direction = toTarget.Unit
+	local params = worldParams()
+	local worldHit = workspace:Raycast(origin, direction * math.min(weapon.MaxRange, distance + 40), params)
+	local endPos = if worldHit then worldHit.Position else origin + direction * math.min(weapon.MaxRange, distance + 40)
+	local hitModel: Model? = nil
+
+	local blocked = worldHit ~= nil and (worldHit.Position - origin).Magnitude < distance - 2.5
+	if willHit and not blocked and victim.alive and distance <= weapon.MaxRange then
+		local amount = WeaponMath.damage(weaponId, distance, headshot, charge)
+		Combatants.damage(victim, amount, {
+			attacker = bot,
+			weaponId = weaponId,
+			headshot = headshot,
+			direction = direction,
+		})
+		endPos = aimPoint
+		hitModel = victim.model
+	end
+	bot.fire.lastShot = Combatants.now()
+	broadcastShot(bot, origin, endPos, weaponId, hitModel)
+end
+
+-- Ligne de vue serveur entre deux combattants (utilisée par les bots).
+function CombatService.hasLineOfSight(from: Combatants.Info, to: Combatants.Info): boolean
+	local origin = from.head.Position
+	local target = to.root.Position + Vector3.new(0, 0.5, 0)
+	local hit = workspace:Raycast(origin, target - origin, worldParams())
+	return hit == nil
+end
+
+----------------------------------------------------------------------
+-- Capacités : le client se déplace lui-même (il possède la physique de son
+-- personnage), le serveur tient le temps de recharge et diffuse l'effet.
+----------------------------------------------------------------------
+local function onAbility(player: Player, abilityName: any)
+	if typeof(abilityName) ~= "string" then
+		return
+	end
+	local info = Combatants.forPlayer(player)
+	if not info or not info.alive or not CombatService.canFight(info) then
+		return
+	end
+	local class = Config.Classes[info.class]
+	if not class or class.Ability ~= abilityName then
+		return
+	end
+	local ability = Config.Abilities[abilityName]
+	local t = Combatants.now()
+	if t < info.abilityReadyAt - 0.3 then
+		return -- trop tôt (petite marge pour la latence)
+	end
+	info.abilityReadyAt = t + ability.Cooldown
+	remotes.AbilityFx:FireAllClients(info.model, abilityName)
+end
+
+function CombatService.init()
+	remotes.Fire.OnServerEvent:Connect(onFire)
+	remotes.UseAbility.OnServerEvent:Connect(onAbility)
+end
+
+return CombatService

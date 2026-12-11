@@ -1,0 +1,160 @@
+--[[
+	Point d'entrée client des Pétaradeurs (prototype).
+	Contrôles PC : souris pour viser/tirer, Maj sprint, Espace saut (deux fois :
+	double saut), C ou Ctrl glissade, E ou Q capacité, 1/2 classe, Entrée JOUER,
+	M menu (libère la souris). Mobile : joystick, glisser pour viser, boutons à l'écran.
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Sound = require(Shared.Sound)
+
+local Controllers = script.Parent:WaitForChild("Controllers")
+local LocalCharacter = require(Controllers.LocalCharacter)
+local Effects = require(Controllers.Effects)
+local Hud = require(Controllers.Hud)
+local Movement = require(Controllers.Movement)
+local Weapon = require(Controllers.Weapon)
+local Ability = require(Controllers.Ability)
+
+local player = Players.LocalPlayer
+
+local remotes = {
+	ChooseClass = Net.get("ChooseClass"),
+	SetReady = Net.get("SetReady"),
+}
+
+local classOrder = {}
+for id, class in Config.Classes do
+	classOrder[class.Order] = id
+end
+
+local function chooseClass(id: string)
+	if Config.Classes[id] then
+		player:SetAttribute("PendingClass", id) -- affichage immédiat, le serveur confirme
+		remotes.ChooseClass:FireServer(id)
+		Hud.setClass(LocalCharacter.className())
+		if not player:GetAttribute("InMatch") then
+			Hud.toggleMenu(false)
+		end
+	end
+end
+
+local function setReady(ready: boolean)
+	remotes.SetReady:FireServer(ready)
+	if ready then
+		Hud.toggleMenu(false)
+	end
+end
+
+Hud.init({
+	onFire = function(held: boolean)
+		Weapon.setTrigger(held)
+	end,
+	onAbility = Ability.use,
+	onSlide = Movement.slide,
+	onChooseClass = chooseClass,
+	onReady = setReady,
+})
+LocalCharacter.init()
+Movement.init()
+Weapon.init()
+Ability.init()
+
+----------------------------------------------------------------------
+-- Entrées clavier / souris
+----------------------------------------------------------------------
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if not processed then
+			Weapon.setTrigger(true)
+		end
+		return
+	end
+	if processed then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.LeftShift then
+		Movement.setSprintHeld(true)
+	elseif key == Enum.KeyCode.C or key == Enum.KeyCode.LeftControl then
+		Movement.slide()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.Q then
+		Ability.use()
+	elseif key == Enum.KeyCode.M then
+		Hud.toggleMenu()
+	elseif key == Enum.KeyCode.Return then
+		if not player:GetAttribute("InMatch") then
+			setReady(not player:GetAttribute("Ready"))
+		end
+	elseif key == Enum.KeyCode.One then
+		chooseClass(classOrder[1])
+	elseif key == Enum.KeyCode.Two then
+		chooseClass(classOrder[2])
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		Weapon.setTrigger(false)
+	elseif input.KeyCode == Enum.KeyCode.LeftShift then
+		Movement.setSprintHeld(false)
+	end
+end)
+
+----------------------------------------------------------------------
+-- Événements serveur
+----------------------------------------------------------------------
+Net.get("KillFeed").OnClientEvent:Connect(Hud.killFeed)
+Net.get("Notify").OnClientEvent:Connect(Hud.notify)
+Net.get("MatchResults").OnClientEvent:Connect(Hud.showResults)
+
+Net.get("DeathFx").OnClientEvent:Connect(function(position: Vector3, direction: Vector3)
+	-- Kill : nuage de confettis projeté dans la direction du tir
+	Effects.confetti(position, direction, 28, 34)
+	Effects.puff(position, 2.5)
+	Sound.play("Hurt", nil, 0.2)
+end)
+
+Net.get("ZoneCaptured").OnClientEvent:Connect(function(zoneId: string, team: string, position: Vector3)
+	Effects.confetti(position + Vector3.new(0, 4, 0), Vector3.yAxis, 40, 45)
+	Sound.play("Capture")
+	local def = Config.Teams[team]
+	if def then
+		Hud.notify(def.Name .. " prend le chantier " .. zoneId .. " !")
+	end
+end)
+
+Net.get("Damaged").OnClientEvent:Connect(function(fromPos: Vector3, _amount: number)
+	Hud.damageIndicator(fromPos)
+end)
+
+----------------------------------------------------------------------
+-- Mise à jour du HUD
+----------------------------------------------------------------------
+LocalCharacter.Changed:Connect(function()
+	Hud.setClass(LocalCharacter.className())
+end)
+player:GetAttributeChangedSignal("PendingClass"):Connect(function()
+	Hud.setClass(LocalCharacter.className())
+end)
+
+RunService.RenderStepped:Connect(function()
+	local alive = LocalCharacter.alive()
+	local humanoid = LocalCharacter.humanoid
+	if humanoid then
+		Hud.setHealth(humanoid.Health, humanoid.MaxHealth)
+	end
+	if not alive then
+		Weapon.setTrigger(false)
+	end
+	Hud.update(alive)
+end)
+
+print("[Pétaradeurs] Client prêt.")

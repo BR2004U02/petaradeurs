@@ -1,0 +1,398 @@
+--[[
+	CharacterService : fait apparaître joueurs, bots et mannequins avec leur classe
+	(silhouette, couleurs d'équipe, arme en blocs), et gère les ragdolls.
+	Tout est en greybox : pas d'asset externe, uniquement des Parts.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Combatants = require(script.Parent.Combatants)
+
+local CharacterService = {}
+
+local SKIN = Color3.fromRGB(255, 205, 160)
+local DARK = Color3.fromRGB(60, 55, 60)
+local LOBBY_COLOR = Color3.fromRGB(150, 150, 150)
+local DUMMY_COLOR = Color3.fromRGB(210, 180, 120)
+
+local function folder(name: string): Folder
+	local f = workspace:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = workspace
+	end
+	return f :: Folder
+end
+
+local function teamColor(team: string): Color3
+	local def = Config.Teams[team]
+	if def then
+		return def.Color
+	end
+	if team == "Neutre" then
+		return DUMMY_COLOR
+	end
+	return LOBBY_COLOR
+end
+
+local function buildDescription(className: string, team: string): HumanoidDescription
+	local class = Config.Classes[className]
+	local desc = Instance.new("HumanoidDescription")
+	local shirt = teamColor(team)
+	desc.HeadColor = SKIN
+	desc.TorsoColor = shirt
+	desc.LeftArmColor = shirt
+	desc.RightArmColor = shirt
+	desc.LeftLegColor = DARK
+	desc.RightLegColor = DARK
+	desc.HeightScale = class.Scale.Height
+	desc.WidthScale = class.Scale.Width
+	desc.DepthScale = class.Scale.Depth
+	desc.HeadScale = class.Scale.Head
+	desc.BodyTypeScale = 0
+	desc.ProportionScale = 0
+	return desc
+end
+
+local function weld(part: BasePart, to: BasePart, offset: CFrame)
+	part.CFrame = to.CFrame * offset
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = to
+	w.Part1 = part
+	w.Parent = part
+end
+
+local function prop(parent: Instance, name: string, size: Vector3, color: Color3, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Accessoires en blocs qui font la silhouette de la classe, et l'arme visible des autres.
+local function dress(model: Model, className: string, team: string)
+	local head = model:FindFirstChild("Head") :: BasePart
+	local torso = (model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")) :: BasePart
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	if not head or not torso or not root then
+		return
+	end
+	local color = teamColor(team)
+	local accent = if Config.Teams[team] then Config.Teams[team].Secondary else Color3.new(1, 1, 1)
+	local gear = Instance.new("Folder")
+	gear.Name = "Gear"
+	gear.Parent = model
+
+	if className == "Bagarreur" then
+		-- Casque de chantier jaune + gros sac à dos
+		local helmet =
+			prop(gear, "Casque", Vector3.new(0.9, 1.9, 1.9), Color3.fromRGB(250, 200, 40), Enum.PartType.Cylinder)
+		weld(helmet, head, CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		local brim =
+			prop(gear, "Visiere", Vector3.new(0.15, 2.3, 2.3), Color3.fromRGB(250, 200, 40), Enum.PartType.Cylinder)
+		weld(brim, head, CFrame.new(0, 0.2, -0.15) * CFrame.Angles(0, 0, math.rad(90)))
+		local pack = prop(gear, "SacADos", Vector3.new(1.8, 2, 1), accent)
+		weld(pack, torso, CFrame.new(0, 0.1, 1.05))
+	elseif className == "Pistonneur" then
+		-- Haut-de-forme démesuré + longue-vue sur l'œil
+		local hat = prop(gear, "Chapeau", Vector3.new(2.2, 1.3, 1.3), DARK, Enum.PartType.Cylinder)
+		weld(hat, head, CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		local band = prop(gear, "Ruban", Vector3.new(0.3, 1.35, 1.35), color, Enum.PartType.Cylinder)
+		weld(band, head, CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		local scope =
+			prop(gear, "LongueVue", Vector3.new(1.4, 0.35, 0.35), Color3.fromRGB(200, 170, 60), Enum.PartType.Cylinder)
+		weld(scope, head, CFrame.new(0.3, 0.15, -0.9) * CFrame.Angles(0, math.rad(90), 0))
+	end
+
+	-- Arme visible en troisième personne (le joueur local voit son propre viewmodel).
+	local weaponId = Config.Classes[className] and Config.Classes[className].Weapon or "Rivets"
+	local weapon = Config.Weapons[weaponId]
+	local gunLength = if weapon.Kind == "Charge" then 4.2 else 3
+	local gun = prop(gear, "Arme", Vector3.new(0.6, 0.7, gunLength), weapon.Color)
+	local rootWidth = root.Size.X
+	weld(gun, root, CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -gunLength / 2))
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = Vector3.new(0, 0.1, -gunLength / 2)
+	muzzle.Parent = gun
+	local stripe = prop(gear, "Bande", Vector3.new(0.65, 0.2, gunLength * 0.6), color)
+	weld(stripe, gun, CFrame.new(0, 0.3, 0))
+
+	-- Contour d'équipe (lisibilité à distance) : seulement pour les équipes de match.
+	if Config.Teams[team] then
+		local outline = Instance.new("Highlight")
+		outline.Name = "TeamOutline"
+		outline.FillTransparency = 1
+		outline.OutlineColor = color
+		outline.OutlineTransparency = 0.1
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = model
+	end
+end
+
+local function applyStats(humanoid: Humanoid, className: string)
+	local class = Config.Classes[className]
+	humanoid.MaxHealth = class.Health
+	humanoid.Health = class.Health
+	humanoid.WalkSpeed = Config.Movement.WalkSpeed * class.SpeedMultiplier
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = Config.Movement.JumpHeight
+	humanoid.BreakJointsOnDeath = false
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+end
+
+----------------------------------------------------------------------
+-- Joueurs
+----------------------------------------------------------------------
+function CharacterService.spawnPlayer(
+	player: Player,
+	team: string,
+	className: string,
+	cframe: CFrame,
+	protection: number?
+)
+	if not player.Parent then
+		return nil
+	end
+	local desc = buildDescription(className, team)
+	local ok, err = pcall(function()
+		player:LoadCharacterWithHumanoidDescription(desc)
+	end)
+	if not ok then
+		warn("Échec d'apparition de", player.Name, err)
+		return nil
+	end
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	character:WaitForChild("HumanoidRootPart")
+	character:WaitForChild("Head")
+	applyStats(humanoid, className)
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	humanoid.NameOcclusion = Enum.NameOcclusion.EnemyOcclusion
+	character:PivotTo(cframe + Vector3.new(0, 3, 0))
+	dress(character, className, team)
+
+	local info = Combatants.register(character, {
+		team = team,
+		class = className,
+		name = player.DisplayName,
+		player = player,
+		spawnProtection = protection,
+	})
+	if protection and protection > 0 then
+		local ff = Instance.new("ForceField")
+		ff.Visible = true
+		ff.Parent = character
+		Debris:AddItem(ff, protection)
+	end
+	player:SetAttribute("Class", className)
+	return info
+end
+
+----------------------------------------------------------------------
+-- Bots et mannequins (modèles R15 sans joueur)
+----------------------------------------------------------------------
+local function buildNpc(name: string, className: string, team: string): Model
+	local desc = buildDescription(className, team)
+	local model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	model.Name = name
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	applyStats(humanoid, className)
+	humanoid.DisplayName = name
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	humanoid.NameOcclusion = Enum.NameOcclusion.EnemyOcclusion
+	return model
+end
+
+-- Animations par défaut jouées côté serveur pour les PNJ (le LocalScript Animate ne tourne pas sur un PNJ).
+local DEFAULT_ANIMS = {
+	run = "rbxassetid://507767714",
+	idle = "rbxassetid://507766666",
+}
+
+local function readAnimId(model: Model, folderName: string, fallback: string): string
+	local animate = model:FindFirstChild("Animate")
+	local holder = animate and animate:FindFirstChild(folderName)
+	local anim = holder and holder:FindFirstChildWhichIsA("Animation")
+	if anim and anim.AnimationId ~= "" then
+		return anim.AnimationId
+	end
+	return fallback
+end
+
+function CharacterService.animateNpc(model: Model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local tracks = {}
+	for key, fallback in DEFAULT_ANIMS do
+		local anim = Instance.new("Animation")
+		anim.AnimationId = readAnimId(model, key, fallback)
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(anim)
+		end)
+		if ok and track then
+			track.Looped = true
+			tracks[key] = track
+		end
+	end
+	if tracks.idle then
+		tracks.idle:Play()
+	end
+	humanoid.Running:Connect(function(speed)
+		if not tracks.run then
+			return
+		end
+		if speed > 1 then
+			if not tracks.run.IsPlaying then
+				tracks.run:Play(0.15)
+			end
+			tracks.run:AdjustSpeed(speed / 16)
+		elseif tracks.run.IsPlaying then
+			tracks.run:Stop(0.2)
+		end
+	end)
+end
+
+function CharacterService.spawnBot(name: string, team: string, className: string, cframe: CFrame)
+	local model = buildNpc(name, className, team)
+	model:PivotTo(cframe + Vector3.new(0, 3, 0))
+	dress(model, className, team)
+	model:SetAttribute("IsBot", true)
+	model.Parent = folder("Bots")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	CharacterService.animateNpc(model)
+	return Combatants.register(model, {
+		team = team,
+		class = className,
+		name = name,
+		isBot = true,
+		spawnProtection = Config.Combat.SpawnProtection,
+	})
+end
+
+function CharacterService.spawnDummy(cframe: CFrame, name: string?)
+	local model = buildNpc(name or "Mannequin", "Bagarreur", "Neutre")
+	model:PivotTo(cframe + Vector3.new(0, 3, 0))
+	model:SetAttribute("IsDummy", true)
+	model.Parent = folder("Dummies")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	CharacterService.animateNpc(model)
+	return Combatants.register(model, {
+		team = "Neutre",
+		class = "Bagarreur",
+		name = name or "Mannequin",
+		isDummy = true,
+	})
+end
+
+----------------------------------------------------------------------
+-- Ragdoll loufoque : on projette le corps dans la direction du tir.
+----------------------------------------------------------------------
+local activeRagdolls: { Model } = {}
+
+function CharacterService.ragdoll(model: Model, direction: Vector3)
+	local ragdolls = folder("Ragdolls")
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.PlatformStand = true
+		humanoid.EvaluateStateMachine = false
+		humanoid.RequiresNeck = false
+	end
+	for _, motor in model:GetDescendants() do
+		if motor:IsA("Motor6D") and motor.Part0 and motor.Part1 then
+			local a0 = Instance.new("Attachment")
+			a0.CFrame = motor.C0
+			a0.Parent = motor.Part0
+			local a1 = Instance.new("Attachment")
+			a1.CFrame = motor.C1
+			a1.Parent = motor.Part1
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Attachment0 = a0
+			socket.Attachment1 = a1
+			socket.LimitsEnabled = true
+			socket.TwistLimitsEnabled = true
+			socket.UpperAngle = 60
+			socket.TwistLowerAngle = -45
+			socket.TwistUpperAngle = 45
+			socket.Parent = motor.Part1
+			motor:Destroy()
+		end
+	end
+	local gear = model:FindFirstChild("Gear")
+	local push = (direction.Unit * Config.Combat.RagdollImpulse) + Vector3.new(0, Config.Combat.RagdollImpulse * 0.6, 0)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local isGear = gear ~= nil and part:IsDescendantOf(gear)
+			if part.Name == "HumanoidRootPart" then
+				part.CanCollide = false
+			elseif not isGear then
+				part.CanCollide = true
+			end
+			part.CanQuery = false
+			pcall(function()
+				part:SetNetworkOwner(nil)
+			end)
+			part.AssemblyLinearVelocity = push
+			part.AssemblyAngularVelocity = Vector3.new(math.random(-10, 10), math.random(-10, 10), math.random(-10, 10))
+		end
+	end
+	local outline = model:FindFirstChild("TeamOutline")
+	if outline then
+		outline:Destroy()
+	end
+	CollectionService:RemoveTag(model, "Combatant")
+	model.Parent = ragdolls
+
+	table.insert(activeRagdolls, model)
+	while #activeRagdolls > Config.Combat.MaxRagdolls do
+		local oldest = table.remove(activeRagdolls, 1)
+		if oldest and oldest.Parent then
+			oldest:Destroy()
+		end
+	end
+	task.delay(Config.Combat.RagdollLifetime, function()
+		local index = table.find(activeRagdolls, model)
+		if index then
+			table.remove(activeRagdolls, index)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+end
+
+return CharacterService

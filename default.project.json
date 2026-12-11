@@ -1,0 +1,54 @@
+{
+  "name": "petaradeurs",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMode": "LockFirstPerson",
+        "CharacterUseJumpPower": false,
+        "CharacterJumpHeight": 9,
+        "CharacterWalkSpeed": 18,
+        "AutoJumpEnabled": false
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/character"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 17.4,
+        "Brightness": 2.2,
+        "GlobalShadows": true,
+        "Ambient": [0.35, 0.3, 0.3],
+        "OutdoorAmbient": [0.55, 0.47, 0.42]
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "Gravity": 196.2
+      }
+    },
+    "SoundService": {},
+    "Teams": {}
+  }
+}

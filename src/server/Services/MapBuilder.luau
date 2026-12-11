@@ -1,0 +1,569 @@
+--[[
+	MapBuilder : construit en code la carte Port-Frites en greybox, et le lobby
+	« Place du Port ». Tout est en blocs simples, sans asset, pour pouvoir
+	régler la géométrie avant la passe artistique.
+
+	Repère : le sol est à Y = 0. Base rouge à l'ouest (X négatif), base bleue à
+	l'est (X positif). Nord = Z négatif (les quais), sud = Z positif (les toits).
+	La carte est symétrique par rapport à X = 0 : les fonctions reçoivent `s`
+	(-1 pour l'ouest, +1 pour l'est) et multiplient leurs X par `s`.
+]]
+
+local Lighting = game:GetService("Lighting")
+
+local MapBuilder = {}
+
+local C = {
+	Sand = Color3.fromRGB(222, 196, 150),
+	Brick = Color3.fromRGB(176, 98, 74),
+	Wood = Color3.fromRGB(196, 158, 110),
+	BlueGray = Color3.fromRGB(116, 132, 148),
+	Olive = Color3.fromRGB(128, 136, 88),
+	Stone = Color3.fromRGB(150, 145, 135),
+	DarkWood = Color3.fromRGB(120, 88, 60),
+	Water = Color3.fromRGB(60, 120, 160),
+	Rouge = Color3.fromRGB(226, 72, 52),
+	Bleu = Color3.fromRGB(70, 160, 235),
+	Yellow = Color3.fromRGB(255, 214, 40),
+	White = Color3.fromRGB(245, 240, 230),
+}
+
+local currentParent: Instance = workspace
+
+local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, opts: { [string]: any }?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if opts then
+		for key, value in opts do
+			(p :: any)[key] = value
+		end
+	end
+	p.Parent = currentParent
+	return p
+end
+
+local function box(name: string, size: Vector3, pos: Vector3, color: Color3, opts: { [string]: any }?): Part
+	return part(name, size, CFrame.new(pos), color, opts)
+end
+
+-- Bloc posé au sol : `pos` donne le centre au sol (Y = bas du bloc).
+local function block(name: string, size: Vector3, x: number, z: number, color: Color3, y: number?): Part
+	return box(name, size, Vector3.new(x, (y or 0) + size.Y / 2, z), color)
+end
+
+local function decor(name: string, size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
+	local p =
+		part(name, size, cframe, color, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+	if shape then
+		p.Shape = shape
+	end
+	return p
+end
+
+local function cylinder(
+	name: string,
+	height: number,
+	diameter: number,
+	pos: Vector3,
+	color: Color3,
+	collide: boolean?
+): Part
+	-- Les cylindres Roblox ont leur axe sur X : on les redresse.
+	local p =
+		part(name, Vector3.new(height, diameter, diameter), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), color)
+	p.Shape = Enum.PartType.Cylinder
+	if collide == false then
+		p.CanCollide = false
+		p.CanQuery = false
+	end
+	return p
+end
+
+local function sign(text: string, adornee: BasePart, offset: Vector3, color: Color3?, size: number?)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Sign"
+	gui.Size = UDim2.fromScale(size or 14, (size or 14) * 0.3)
+	gui.StudsOffsetWorldSpace = offset
+	gui.LightInfluence = 0
+	gui.MaxDistance = 400
+	gui.Adornee = adornee
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color or C.White
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	gui.Parent = adornee
+end
+
+local function truss(height: number, x: number, z: number, faceYaw: number?)
+	local t = Instance.new("TrussPart")
+	t.Name = "Echelle"
+	t.Anchored = true
+	t.Size = Vector3.new(2, height, 2)
+	t.CFrame = CFrame.new(x, height / 2, z) * CFrame.Angles(0, faceYaw or 0, 0)
+	t.Color = C.DarkWood
+	t.Parent = currentParent
+	return t
+end
+
+local function trampoline(x: number, z: number, y: number?)
+	local base = y or 0
+	local pad = part(
+		"Trampoline",
+		Vector3.new(0.6, 7, 7),
+		CFrame.new(x, base + 0.8, z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(80, 230, 120),
+		{
+			Material = Enum.Material.Neon,
+		}
+	)
+	pad.Shape = Enum.PartType.Cylinder
+	pad:SetAttribute("Trampoline", true)
+	cylinder("PiedTrampoline", 0.6, 7.6, Vector3.new(x, base + 0.3, z), C.DarkWood)
+	return pad
+end
+
+local function crates(x: number, z: number, count: number, seed: number)
+	local rng = Random.new(seed)
+	for i = 1, count do
+		local size = if rng:NextNumber() < 0.5 then 4 else 8
+		local cx = x + rng:NextNumber(-6, 6)
+		local cz = z + rng:NextNumber(-6, 6)
+		local stackY = if i > 2 and rng:NextNumber() < 0.4 then 8 else 0
+		block("Caisse", Vector3.new(size, size, size), cx, cz, if i % 2 == 0 then C.Wood else C.DarkWood, stackY)
+	end
+end
+
+----------------------------------------------------------------------
+-- Bases (salles d'apparition protégées, trois sorties)
+----------------------------------------------------------------------
+local function buildBase(s: number, team: string, label: string): { CFrame }
+	local folder = Instance.new("Folder")
+	folder.Name = "Base" .. team
+	folder.Parent = currentParent
+	local previous = currentParent
+	currentParent = folder
+
+	local teamColor = C[team]
+	local wallColor = if team == "Rouge" then C.Brick else C.BlueGray
+	local H = 22
+	-- Mur du fond
+	box("MurFond", Vector3.new(2, H, 64), Vector3.new(161 * s, H / 2, 0), wallColor)
+	-- Façade vers le centre avec une grande porte
+	box("Facade", Vector3.new(2, H, 25), Vector3.new(130 * s, H / 2, -18.5), wallColor)
+	box("Facade", Vector3.new(2, H, 25), Vector3.new(130 * s, H / 2, 18.5), wallColor)
+	local lintel = box("Linteau", Vector3.new(2, H - 12, 12), Vector3.new(130 * s, 12 + (H - 12) / 2, 0), wallColor)
+	sign(label, lintel, Vector3.new(0, 4, 0), teamColor, 30)
+	-- Murs nord et sud avec une porte chacun
+	for _, z in { -31, 31 } do
+		box("MurCote", Vector3.new(10, H, 2), Vector3.new(135 * s, H / 2, z), wallColor)
+		box("MurCote", Vector3.new(14, H, 2), Vector3.new(155 * s, H / 2, z), wallColor)
+		box("Linteau", Vector3.new(8, H - 12, 2), Vector3.new(144 * s, 12 + (H - 12) / 2, z), wallColor)
+	end
+	box("Toit", Vector3.new(34, 1.5, 64), Vector3.new(146 * s, H + 0.75, 0), C.DarkWood)
+	box("SolEquipe", Vector3.new(28, 0.2, 60), Vector3.new(146 * s, 0.1, 0), teamColor:Lerp(C.Sand, 0.5))
+
+	-- Décor : conserverie (rouge) ou chantier naval (bleu), même encombrement.
+	if team == "Rouge" then
+		for _, z in { -24, 24 } do
+			cylinder("CuveSardines", 10, 6, Vector3.new(156 * s, 5, z), C.Stone)
+		end
+		decor("PancarteSardine", Vector3.new(0.5, 4, 12), CFrame.new(161.5 * s, 16, 0), C.Yellow)
+	else
+		for _, z in { -24, 24 } do
+			box("CoqueBateau", Vector3.new(5, 6, 9), Vector3.new(156 * s, 3, z), C.Wood)
+		end
+		decor("Echafaudage", Vector3.new(1, 14, 1), CFrame.new(150 * s, 7, -12), C.DarkWood)
+		decor("Echafaudage", Vector3.new(1, 14, 1), CFrame.new(150 * s, 7, 12), C.DarkWood)
+	end
+	-- Grue devant la base
+	box("PiedGrue", Vector3.new(3, 30, 3), Vector3.new(124 * s, 15, -52), C.Yellow)
+	decor("BrasGrue", Vector3.new(30, 2, 2), CFrame.new(112 * s, 29, -52), C.Yellow)
+	decor("Cable", Vector3.new(0.3, 12, 0.3), CFrame.new(100 * s, 23, -52), C.DarkWood)
+	decor("CaisseSuspendue", Vector3.new(5, 4, 5), CFrame.new(100 * s, 15, -52), C.Wood)
+	crates(122 * s, 14, 4, if s < 0 then 11 else 12)
+
+	currentParent = previous
+
+	local spawns = {}
+	for _, z in { -14, 0, 14 } do
+		local pos = Vector3.new(152 * s, 0, z)
+		table.insert(spawns, CFrame.lookAt(pos, pos + Vector3.new(-s, 0, 0)))
+	end
+	return spawns
+end
+
+----------------------------------------------------------------------
+-- Zones A et C : manège / chamboule-tout près de chaque base
+----------------------------------------------------------------------
+local function buildCarousel(x: number, z: number, stripe: Color3)
+	cylinder("PlateauManege", 1.2, 18, Vector3.new(x, 0.6, z), C.Wood)
+	cylinder("MatManege", 13, 1.6, Vector3.new(x, 6.5, z), C.White)
+	cylinder("ToitManege", 1, 22, Vector3.new(x, 13.5, z), stripe, false)
+	decor("Pointe", Vector3.new(3, 3, 3), CFrame.new(x, 15, z), C.Yellow, Enum.PartType.Ball)
+	for i = 0, 5 do
+		local angle = i * math.pi / 3
+		local hx = x + math.cos(angle) * 6
+		local hz = z + math.sin(angle) * 6
+		box("ChevalDeBois", Vector3.new(1.2, 2.5, 3.5), Vector3.new(hx, 3, hz), C.White)
+		decor("BarreCheval", Vector3.new(0.3, 9, 0.3), CFrame.new(hx, 7.5, hz), C.Yellow)
+	end
+end
+
+local function buildCoconutShy(x: number, z: number, stripe: Color3)
+	block("Comptoir", Vector3.new(4, 4, 16), x, z, C.Wood)
+	block("FondStand", Vector3.new(1, 10, 16), x + 7, z, stripe)
+	decor(
+		"AuventStand",
+		Vector3.new(9, 0.5, 18),
+		CFrame.new(x + 3, 10.5, z) * CFrame.Angles(0, 0, math.rad(-10)),
+		C.White
+	)
+	for i = -2, 2 do
+		decor(
+			"Boite",
+			Vector3.new(1, 1.5, 1),
+			CFrame.new(x + 3, 4.8, z + i * 2.5),
+			Color3.fromHSV((i + 3) / 6, 0.6, 0.9)
+		)
+	end
+	block("Comptoir", Vector3.new(16, 4, 4), x - 4, z - 10, C.Wood)
+	block("Comptoir", Vector3.new(16, 4, 4), x - 4, z + 10, C.Wood)
+end
+
+----------------------------------------------------------------------
+-- Zone B : la grande roue tombée sur la place
+----------------------------------------------------------------------
+local function buildFerrisWheel()
+	local radius = 21
+	local segments = 20
+	local tilt = CFrame.Angles(math.rad(10), 0, 0)
+	for i = 0, segments - 1 do
+		-- On laisse quatre ouvertures pour entrer dans la zone.
+		if i % 5 ~= 2 then
+			local angle = (i + 0.5) / segments * math.pi * 2
+			local offset = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+			local cf = CFrame.new(0, 1.8, 0) * tilt * CFrame.new(offset) * CFrame.Angles(0, -angle, 0)
+			part("RoueSegment", Vector3.new(1.6, 3, 2 * math.pi * radius / segments + 0.4), cf, C.White)
+		end
+	end
+	for i = 0, 5 do
+		local angle = i / 6 * math.pi * 2 + 0.3
+		local pos = CFrame.new(0, 1.8, 0)
+			* tilt
+			* CFrame.new(math.cos(angle) * (radius + 3), 1.5, math.sin(angle) * (radius + 3))
+		part("Nacelle", Vector3.new(4.5, 4.5, 4.5), pos, Color3.fromHSV(i / 6, 0.55, 0.95))
+	end
+	cylinder("Moyeu", 4, 5, Vector3.new(0, 2, 0), C.Stone)
+	for i = 0, 3 do
+		local angle = i / 4 * math.pi
+		decor(
+			"Rayon",
+			Vector3.new(0.6, 0.6, radius * 2),
+			CFrame.new(0, 2, 0) * tilt * CFrame.Angles(0, angle, 0),
+			C.White
+		)
+	end
+end
+
+----------------------------------------------------------------------
+-- Moitié de carte (miroir) : rangées de bâtiments, marché, quais, toits
+----------------------------------------------------------------------
+local function buildHalf(s: number)
+	local seed = if s < 0 then 100 else 200
+	-- Rangée nord (sépare les quais du marché)
+	block("Entrepot", Vector3.new(20, 14, 12), 112 * s, -44, C.Brick)
+	block("Entrepot", Vector3.new(24, 14, 12), 70 * s, -44, C.Wood)
+	block("Kiosque", Vector3.new(8, 8, 8), 34 * s, -44, C.Olive)
+	-- Rangée sud (toits accessibles par échelles)
+	block("Maison", Vector3.new(20, 14, 12), 112 * s, 44, C.BlueGray)
+	block("Maison", Vector3.new(24, 14, 12), 70 * s, 44, C.Brick)
+	truss(14, 112 * s + 11 * s, 44)
+	truss(14, 70 * s, 51)
+
+	-- Marché (couloir central) : étals serrés
+	for _, z in { -16, 16 } do
+		block("Etal", Vector3.new(8, 6, 6), 62 * s, z, C.Wood)
+		decor("Auvent", Vector3.new(9, 0.4, 7), CFrame.new(62 * s, 7.5, z) * CFrame.Angles(math.rad(8), 0, 0), C.White)
+	end
+	block("Etal", Vector3.new(6, 6, 8), 118 * s, -16, C.Wood)
+	crates(50 * s, 22, 3, seed + 1)
+	crates(50 * s, -22, 3, seed + 2)
+	-- Petits toits autour de la place centrale
+	block("Cabane", Vector3.new(12, 10, 10), 38 * s, -22, C.Olive)
+	block("Cabane", Vector3.new(12, 10, 10), 38 * s, 22, C.Wood)
+	truss(10, 38 * s + 7 * s, -22)
+	truss(10, 38 * s + 7 * s, 22)
+
+	-- Quais (couloir nord) : long et ouvert, des bateaux comme couvertures
+	block("Bateau", Vector3.new(26, 6, 10), 64 * s, -76, C.BlueGray)
+	block("Cabine", Vector3.new(8, 5, 7), 68 * s, -76, C.White, 6)
+	block("Bateau", Vector3.new(18, 5, 8), 108 * s, -88, C.Olive)
+	crates(92 * s, -64, 3, seed + 3)
+	block("Bitte", Vector3.new(2, 3, 2), 40 * s, -96, C.Stone)
+	block("Bitte", Vector3.new(2, 3, 2), 86 * s, -96, C.Stone)
+	block("ToilettesPortables", Vector3.new(4, 8, 4), 126 * s, -64, C.Bleu:Lerp(C.White, 0.3))
+
+	-- Toits et passerelles (couloir sud) : vertical
+	block("Immeuble", Vector3.new(24, 18, 26), 115 * s, 80, C.Brick)
+	block("Immeuble", Vector3.new(22, 18, 20), 65 * s, 75, C.BlueGray)
+	box("Passerelle", Vector3.new(27, 1, 6), Vector3.new(89.5 * s, 17.5, 78), C.DarkWood)
+	box("Passerelle", Vector3.new(41, 1, 6), Vector3.new(33.5 * s, 19.5, 82), C.DarkWood)
+	truss(18, 115 * s, 66)
+	truss(18, 65 * s, 64)
+	trampoline(90 * s, 60)
+	trampoline(40 * s, 64)
+	crates(88 * s, 96, 3, seed + 4)
+end
+
+----------------------------------------------------------------------
+-- Construction de la carte
+----------------------------------------------------------------------
+function MapBuilder.buildMap()
+	local existing = workspace:FindFirstChild("Map")
+	if existing then
+		existing:Destroy()
+	end
+	-- Le gabarit Baseplate de Studio boucherait la mer et ferait apparaître au centre.
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local leftover = workspace:FindFirstChild(name)
+		if leftover and leftover:IsA("BasePart") then
+			leftover:Destroy()
+		end
+	end
+	local map = Instance.new("Model")
+	map.Name = "Map"
+	map.Parent = workspace
+	currentParent = map
+
+	-- Sol, quai et mer
+	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 5), C.Sand)
+	box("MurDuQuai", Vector3.new(340, 14, 2), Vector3.new(0, -7, -101), C.Stone)
+	box("Mer", Vector3.new(420, 1, 80), Vector3.new(0, -14.5, -140), C.Water, {
+		CanCollide = false,
+		CanQuery = false,
+		Transparency = 0.15,
+	})
+	box("Rambarde", Vector3.new(340, 0.4, 0.4), Vector3.new(0, 2.2, -99.6), C.DarkWood)
+	for x = -160, 160, 16 do
+		box("PoteauRambarde", Vector3.new(0.5, 2.2, 0.5), Vector3.new(x, 1.1, -99.6), C.DarkWood)
+	end
+	-- Limites invisibles
+	local invisible = { Transparency = 1, CanQuery = false }
+	box("Limite", Vector3.new(2, 120, 260), Vector3.new(-171, 60, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(2, 120, 260), Vector3.new(171, 60, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(344, 120, 2), Vector3.new(0, 60, 111), C.Stone, invisible)
+	box("Limite", Vector3.new(344, 120, 2), Vector3.new(0, 60, -116), C.Stone, invisible)
+
+	local spawns = {
+		Rouge = buildBase(-1, "Rouge", "CONSERVERIE"),
+		Bleu = buildBase(1, "Bleu", "CHANTIER NAVAL"),
+	}
+	buildHalf(-1)
+	buildHalf(1)
+
+	-- Centre : place, grande roue, bâtiment central nord et sud
+	block("HalleCentrale", Vector3.new(20, 14, 12), 0, -44, C.Olive)
+	block("MaisonCentrale", Vector3.new(20, 14, 12), 0, 44, C.Wood)
+	truss(14, 0, 51)
+	buildFerrisWheel()
+	block("ImmeubleCentral", Vector3.new(26, 20, 22), 0, 85, C.Olive)
+	truss(20, 0, 73)
+	block("BateauCentral", Vector3.new(30, 7, 10), 0, -80, C.Wood)
+	block("CabineCentrale", Vector3.new(9, 5, 7), -4, -80, C.White, 7)
+
+	-- Détails absurdes
+	local statueBase = block("SocleSardine", Vector3.new(6, 4, 6), 0, 60, C.Stone)
+	decor(
+		"StatueSardine",
+		Vector3.new(14, 5, 5),
+		CFrame.new(0, 9, 60) * CFrame.Angles(0, 0, math.rad(25)),
+		Color3.fromRGB(190, 200, 210),
+		Enum.PartType.Cylinder
+	)
+	decor(
+		"QueueSardine",
+		Vector3.new(1, 5, 5),
+		CFrame.new(-6.5, 5.5, 60) * CFrame.Angles(0, 0, math.rad(25)),
+		Color3.fromRGB(170, 180, 190)
+	)
+	sign("Notre fondatrice", statueBase, Vector3.new(0, 14, 0), C.Yellow, 10)
+	local stand = block("StandLancerDePoisson", Vector3.new(10, 6, 6), 22, -62, C.Wood)
+	sign("LANCER DE POISSON", stand, Vector3.new(0, 7, 0), C.Yellow, 12)
+	local crate = block("CaisseDuChat", Vector3.new(4, 4, 4), -22, -62, C.DarkWood)
+	decor("ChatQuiDort", Vector3.new(2.6, 1.2, 1.4), CFrame.new(-22, 4.6, -62), Color3.fromRGB(240, 150, 60))
+	sign("zzz", crate, Vector3.new(0, 4, 0), C.White, 4)
+
+	-- Zones
+	local zonesFolder = Instance.new("Folder")
+	zonesFolder.Name = "Zones"
+	zonesFolder.Parent = map
+	buildCarousel(-95, 0, C.Rouge:Lerp(C.White, 0.4))
+	buildCoconutShy(95, 0, C.Bleu:Lerp(C.White, 0.4))
+
+	local zones = {}
+	for _, def in { { id = "A", x = -95 }, { id = "B", x = 0 }, { id = "C", x = 95 } } do
+		local disc = part(
+			def.id,
+			Vector3.new(0.3, 28, 28),
+			CFrame.new(def.x, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			C.White,
+			{
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Material = Enum.Material.Neon,
+				Transparency = 0.55,
+			}
+		)
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Parent = zonesFolder
+		disc:SetAttribute("Owner", "")
+		disc:SetAttribute("Progress", 0)
+		disc:SetAttribute("Contested", false)
+		local pole = decor("Pancarte" .. def.id, Vector3.new(0.6, 10, 0.6), CFrame.new(def.x + 9, 5, -9), C.DarkWood)
+		pole.Parent = disc
+		sign("Chantier " .. def.id, pole, Vector3.new(0, 7, 0), C.Yellow, 10)
+		table.insert(zones, { id = def.id, position = Vector3.new(def.x, 0, 0), part = disc })
+	end
+
+	-- Ambiance coucher de soleil
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.28
+		atmosphere.Color = Color3.fromRGB(255, 200, 160)
+		atmosphere.Decay = Color3.fromRGB(200, 130, 110)
+		atmosphere.Haze = 1.2
+		atmosphere.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Saturation = 0.1
+		cc.Contrast = 0.05
+		cc.TintColor = Color3.fromRGB(255, 244, 232)
+		cc.Parent = Lighting
+	end
+
+	currentParent = workspace
+	return { Spawns = spawns, Zones = zones }
+end
+
+----------------------------------------------------------------------
+-- Lobby « Place du Port » : on court, on saute, on tire tout de suite
+----------------------------------------------------------------------
+MapBuilder.LobbyCenter = Vector3.new(0, 0, 330)
+
+function MapBuilder.buildLobby()
+	local existing = workspace:FindFirstChild("Lobby")
+	if existing then
+		existing:Destroy()
+	end
+	local lobby = Instance.new("Model")
+	lobby.Name = "Lobby"
+	lobby.Parent = workspace
+	currentParent = lobby
+	local o = MapBuilder.LobbyCenter
+
+	box("SolLobby", Vector3.new(130, 4, 100), o + Vector3.new(0, -2, 0), Color3.fromRGB(236, 210, 160))
+	box("Pave", Vector3.new(40, 0.2, 40), o + Vector3.new(15, 0.1, -5), C.Stone)
+	local invisible = { Transparency = 1, CanQuery = false }
+	box("Limite", Vector3.new(2, 80, 100), o + Vector3.new(-66, 40, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(2, 80, 100), o + Vector3.new(66, 40, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(130, 80, 2), o + Vector3.new(0, 40, -51), C.Stone, invisible)
+	box("Limite", Vector3.new(130, 80, 2), o + Vector3.new(0, 40, 51), C.Stone, invisible)
+
+	-- Point d'apparition Roblox par défaut (on repositionne ensuite)
+	local spawnLocation = Instance.new("SpawnLocation")
+	spawnLocation.Name = "LobbySpawn"
+	spawnLocation.Anchored = true
+	spawnLocation.Neutral = true
+	spawnLocation.Size = Vector3.new(8, 1, 8)
+	spawnLocation.CFrame = CFrame.new(o + Vector3.new(0, 0.5, 38))
+	spawnLocation.Color = C.Yellow
+	spawnLocation.Duration = 0
+	spawnLocation.Parent = lobby
+
+	-- Le Grand Panneau : cercle JOUER
+	local playPos = o + Vector3.new(15, 0, -5)
+	local pad = part(
+		"CercleJouer",
+		Vector3.new(0.4, 16, 16),
+		CFrame.new(playPos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		C.Yellow,
+		{
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+		}
+	)
+	pad.Shape = Enum.PartType.Cylinder
+	local panel = box("GrandPanneau", Vector3.new(18, 9, 1), playPos + Vector3.new(0, 14, -10), C.Rouge)
+	box("PiedPanneau", Vector3.new(1, 10, 1), playPos + Vector3.new(-7, 5, -10), C.DarkWood)
+	box("PiedPanneau", Vector3.new(1, 10, 1), playPos + Vector3.new(7, 5, -10), C.DarkWood)
+	sign("JOUER", panel, Vector3.new(0, 0, 0), C.Yellow, 16)
+	sign("Entre dans le cercle", pad, Vector3.new(0, 4, 0), C.White, 10)
+
+	-- Le Stand de tir : mannequins fixes et un mannequin mobile
+	local wall = box("FondStandTir", Vector3.new(2, 12, 46), o + Vector3.new(-58, 6, -5), C.Wood)
+	sign("STAND DE TIR", wall, Vector3.new(0, 9, 0), C.Yellow, 14)
+	block("Comptoir", Vector3.new(2, 3.5, 40), o.X - 25, o.Z - 5, C.DarkWood)
+	local dummySpots = {}
+	for i, z in { -20, -10, 0, 10 } do
+		local pos = o + Vector3.new(-50, 0, z)
+		table.insert(dummySpots, {
+			cframe = CFrame.lookAt(pos, pos + Vector3.new(1, 0, 0)),
+			name = "Mannequin " .. i,
+		})
+	end
+	local moverA = o + Vector3.new(-40, 0, -24)
+	local moverB = o + Vector3.new(-40, 0, 14)
+	table.insert(dummySpots, {
+		cframe = CFrame.lookAt(moverA, moverA + Vector3.new(1, 0, 0)),
+		name = "Mannequin pressé",
+		path = { moverA, moverB },
+	})
+
+	-- Le Plongeoir (avec un trampoline en dessous, évidemment)
+	truss(30, o.X + 50, o.Z - 40)
+	box("Plongeoir", Vector3.new(4, 1, 14), o + Vector3.new(50, 30, -32), C.White)
+	trampoline(o.X + 50, o.Z - 18)
+	trampoline(o.X + 35, o.Z + 25)
+
+	-- Décor festif
+	for i = 0, 7 do
+		local x = o.X - 40 + i * 12
+		decor("Fanion", Vector3.new(3, 3, 0.2), CFrame.new(x, 14, o.Z + 20), Color3.fromHSV(i / 8, 0.6, 1))
+	end
+	decor("Guirlande", Vector3.new(90, 0.2, 0.2), CFrame.new(o.X + 2, 15.5, o.Z + 20), C.DarkWood)
+	block("MatGuirlande", Vector3.new(1, 16, 1), o.X - 44, o.Z + 20, C.DarkWood)
+	block("MatGuirlande", Vector3.new(1, 16, 1), o.X + 48, o.Z + 20, C.DarkWood)
+	local title = box("PanneauTitre", Vector3.new(30, 6, 1), o + Vector3.new(0, 10, 49), C.Bleu)
+	sign("LA PLACE DU PORT", title, Vector3.new(0, 0, 0), C.White, 20)
+	crates(o.X + 40, o.Z + 5, 4, 7)
+
+	currentParent = workspace
+
+	local spawns = {}
+	for _, x in { -8, 0, 8 } do
+		local pos = o + Vector3.new(x, 0, 36)
+		table.insert(spawns, CFrame.lookAt(pos, pos + Vector3.new(0, 0, -1)))
+	end
+	return {
+		Spawns = spawns,
+		PlayPad = { position = playPos, radius = 8 },
+		DummySpots = dummySpots,
+	}
+end
+
+return MapBuilder

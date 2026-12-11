@@ -1,0 +1,865 @@
+--[[
+	Hud : toute l'interface, construite en code.
+	Score et zones en haut, PV en bas à gauche, capacité en bas au centre,
+	viseur et marqueur de touche au centre, kill feed en haut à droite,
+	panneau du lobby (JOUER), écran de réapparition avec choix de classe,
+	écran de fin de manche, et boutons tactiles sur mobile.
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+
+local player = Players.LocalPlayer
+local gameState = Net.gameState()
+
+local Hud = {}
+
+local YELLOW = Color3.fromRGB(255, 214, 40)
+local INK = Color3.fromRGB(25, 22, 30)
+local WHITE = Color3.new(1, 1, 1)
+local FONT = Enum.Font.FredokaOne
+
+local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local gui: ScreenGui
+local refs: { [string]: any } = {}
+local callbacks: { [string]: (...any) -> () } = {}
+local menuOpen = false
+local resultsUntil = 0
+
+----------------------------------------------------------------------
+-- Petits constructeurs
+----------------------------------------------------------------------
+local function frame(parent: Instance, props: { [string]: any }): Frame
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = INK
+	for k, v in props do
+		(f :: any)[k] = v
+	end
+	f.Parent = parent
+	return f
+end
+
+local function corner(parent: Instance, radius: number?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 10)
+	c.Parent = parent
+end
+
+local function stroke(parent: Instance, thickness: number?)
+	local s = Instance.new("UIStroke")
+	s.Thickness = thickness or 3
+	s.Color = INK
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+
+local function text(parent: Instance, props: { [string]: any }): TextLabel
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Font = FONT
+	t.TextColor3 = WHITE
+	t.TextScaled = true
+	t.TextStrokeTransparency = 0.2
+	for k, v in props do
+		(t :: any)[k] = v
+	end
+	t.Parent = parent
+	return t
+end
+
+local function button(
+	parent: Instance,
+	label: string,
+	color: Color3,
+	props: { [string]: any },
+	onClick: () -> ()
+): TextButton
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = color
+	b.BorderSizePixel = 0
+	b.Font = FONT
+	b.Text = label
+	b.TextColor3 = INK
+	b.TextScaled = true
+	for k, v in props do
+		(b :: any)[k] = v
+	end
+	corner(b, 12)
+	stroke(b, 3)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.Parent = b
+	b.Activated:Connect(function()
+		-- Petit rebond élastique, dans le ton du jeu
+		local size = b.Size
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.9
+		scale.Parent = b
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+		task.delay(0.3, function()
+			scale:Destroy()
+		end)
+		b.Size = size
+		onClick()
+	end)
+	b.Parent = parent
+	return b
+end
+
+local function formatTime(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+----------------------------------------------------------------------
+-- Construction
+----------------------------------------------------------------------
+local function buildScoreboard()
+	local bar = frame(gui, {
+		Name = "Score",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(380, 92),
+		BackgroundTransparency = 1,
+	})
+	local red = frame(bar, { Size = UDim2.fromOffset(120, 48), BackgroundColor3 = Config.Teams.Rouge.Color })
+	corner(red)
+	stroke(red)
+	local blue = frame(bar, {
+		Size = UDim2.fromOffset(120, 48),
+		Position = UDim2.fromOffset(260, 0),
+		BackgroundColor3 = Config.Teams.Bleu.Color,
+	})
+	corner(blue)
+	stroke(blue)
+	local timer = frame(
+		bar,
+		{ Size = UDim2.fromOffset(120, 40), Position = UDim2.fromOffset(130, 4), BackgroundTransparency = 0.25 }
+	)
+	corner(timer)
+	refs.scoreRed = text(red, { Size = UDim2.fromScale(1, 1), Text = "0" })
+	refs.scoreBlue = text(blue, { Size = UDim2.fromScale(1, 1), Text = "0" })
+	refs.timer = text(timer, { Size = UDim2.fromScale(1, 1), Text = "8:00", TextColor3 = YELLOW })
+
+	refs.zones = {}
+	for i, id in { "A", "B", "C" } do
+		local pill = frame(bar, {
+			Size = UDim2.fromOffset(46, 34),
+			Position = UDim2.fromOffset(190 - 23 + (i - 2) * 56, 54),
+			BackgroundColor3 = WHITE,
+			ClipsDescendants = true,
+		})
+		corner(pill, 17)
+		stroke(pill, 3)
+		local fill = frame(pill, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE })
+		local label = text(pill, { Size = UDim2.fromScale(1, 1), Text = id, ZIndex = 2 })
+		refs.zones[id] = { pill = pill, fill = fill, label = label }
+	end
+	refs.scoreboard = bar
+end
+
+local function buildCrosshair()
+	local holder = frame(gui, {
+		Name = "Viseur",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(80, 80),
+		BackgroundTransparency = 1,
+	})
+	refs.crosshair = holder
+	local dot = frame(holder, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = WHITE,
+	})
+	corner(dot, 2)
+	refs.crossLines = {}
+	for i, dir in { Vector2.new(1, 0), Vector2.new(-1, 0), Vector2.new(0, 1), Vector2.new(0, -1) } do
+		local horizontal = dir.Y == 0
+		local line = frame(holder, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = if horizontal then UDim2.fromOffset(10, 2) else UDim2.fromOffset(2, 10),
+			BackgroundColor3 = WHITE,
+		})
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = 1
+		outline.Color = INK
+		outline.Parent = line
+		refs.crossLines[i] = { line = line, dir = dir }
+	end
+	-- Marqueur de touche : un X fait de quatre traits
+	local marker = frame(holder, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundTransparency = 1,
+		Visible = false,
+	})
+	refs.hitmarker = marker
+	refs.hitLines = {}
+	for i = 0, 3 do
+		local angle = 45 + i * 90
+		local rad = math.rad(angle)
+		local line = frame(marker, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, math.cos(rad) * 11, 0.5, math.sin(rad) * 11),
+			Size = UDim2.fromOffset(12, 3),
+			Rotation = angle,
+			BackgroundColor3 = WHITE,
+		})
+		table.insert(refs.hitLines, line)
+	end
+	-- Jauge de charge du Canon à piston
+	local charge = frame(holder, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, 6),
+		Size = UDim2.fromOffset(70, 8),
+		BackgroundTransparency = 0.3,
+		Visible = false,
+	})
+	corner(charge, 4)
+	refs.chargeBar = charge
+	refs.chargeFill = frame(charge, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = YELLOW })
+	corner(refs.chargeFill, 4)
+end
+
+local function buildVitals()
+	local box = frame(gui, {
+		Name = "Vitals",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -16),
+		Size = UDim2.fromOffset(260, 70),
+		BackgroundTransparency = 0.25,
+	})
+	corner(box, 12)
+	refs.classLabel = text(box, {
+		Position = UDim2.fromOffset(12, 4),
+		Size = UDim2.new(1, -24, 0, 24),
+		Text = "Bagarreur",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local bar = frame(box, {
+		Position = UDim2.fromOffset(12, 34),
+		Size = UDim2.new(1, -24, 0, 26),
+		BackgroundColor3 = Color3.fromRGB(60, 50, 55),
+	})
+	corner(bar, 8)
+	refs.healthFill = frame(bar, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(120, 230, 110) })
+	corner(refs.healthFill, 8)
+	refs.healthText = text(bar, { Size = UDim2.fromScale(1, 1), Text = "150", ZIndex = 2 })
+	refs.vitals = box
+
+	local ability = frame(gui, {
+		Name = "Capacite",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(190, 46),
+		BackgroundTransparency = 0.25,
+		ClipsDescendants = true,
+	})
+	corner(ability, 12)
+	refs.abilityFill =
+		frame(ability, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = YELLOW, BackgroundTransparency = 0.2 })
+	refs.abilityText = text(ability, { Size = UDim2.fromScale(1, 1), Text = "Ruade [E]", ZIndex = 2 })
+	refs.ability = ability
+end
+
+local function buildKillFeed()
+	local list = frame(gui, {
+		Name = "KillFeed",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(340, 200),
+		BackgroundTransparency = 1,
+	})
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.Parent = list
+	refs.killFeed = list
+	refs.killOrder = 0
+end
+
+local function buildNotify()
+	refs.notify = text(gui, {
+		Name = "Notification",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 110),
+		Size = UDim2.fromOffset(600, 34),
+		Text = "",
+		TextColor3 = YELLOW,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	refs.notifyUntil = 0
+end
+
+local function buildDamageEdges()
+	refs.edges = {}
+	local defs = {
+		front = { UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0.12, 0), 90 },
+		back = { UDim2.new(0, 0, 0.88, 0), UDim2.new(1, 0, 0.12, 0), -90 },
+		left = { UDim2.new(0, 0, 0, 0), UDim2.new(0.1, 0, 1, 0), 0 },
+		right = { UDim2.new(0.9, 0, 0, 0), UDim2.new(0.1, 0, 1, 0), 180 },
+	}
+	for key, def in defs do
+		local edge = frame(gui, {
+			Position = def[1],
+			Size = def[2],
+			BackgroundColor3 = Color3.fromRGB(255, 40, 40),
+			BackgroundTransparency = 1,
+			ZIndex = 0,
+		})
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = NumberSequence.new(0, 1)
+		gradient.Rotation = def[3]
+		gradient.Parent = edge
+		refs.edges[key] = edge
+	end
+end
+
+local function buildLobbyPanel()
+	local panel = frame(gui, {
+		Name = "Lobby",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -76),
+		Size = UDim2.fromOffset(560, 64),
+		BackgroundTransparency = 0.3,
+	})
+	corner(panel, 14)
+	refs.lobbyStatus = text(panel, { Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 30), Text = "" })
+	refs.lobbyHint = text(panel, {
+		Position = UDim2.fromOffset(12, 36),
+		Size = UDim2.new(1, -24, 0, 22),
+		TextColor3 = Color3.fromRGB(220, 220, 220),
+		Text = if isTouch
+			then "Entre dans le cercle jaune ou appuie sur JOUER"
+			else "Cercle jaune ou Entrée : JOUER · 1 / 2 : classe · M : menu",
+	})
+	refs.lobbyPanel = panel
+
+	refs.playButton = button(gui, "JOUER", YELLOW, {
+		Name = "Jouer",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -16, 1, -16),
+		Size = UDim2.fromOffset(200, 74),
+	}, function()
+		callbacks.onReady(not player:GetAttribute("Ready"))
+	end)
+end
+
+local function buildClassPicker()
+	local panel = frame(gui, {
+		Name = "Classes",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(460, 230),
+		BackgroundTransparency = 0.2,
+		Visible = false,
+	})
+	corner(panel, 16)
+	stroke(panel, 3)
+	refs.pickerTitle = text(
+		panel,
+		{ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 40), Text = "Choisis ta classe" }
+	)
+	local order = {}
+	for id, class in Config.Classes do
+		table.insert(order, { id = id, class = class })
+	end
+	table.sort(order, function(a, b)
+		return a.class.Order < b.class.Order
+	end)
+	refs.classButtons = {}
+	for i, entry in order do
+		local class = entry.class
+		local b = button(panel, "", WHITE, {
+			Position = UDim2.fromOffset(16 + (i - 1) * 220, 60),
+			Size = UDim2.fromOffset(208, 120),
+			Modal = true, -- libère la souris en vue à la première personne
+		}, function()
+			callbacks.onChooseClass(entry.id)
+		end)
+		b.TextScaled = false
+		b.TextSize = 20
+		b.TextWrapped = true
+		local weapon = Config.Weapons[class.Weapon]
+		local ability = Config.Abilities[class.Ability]
+		b.Text = string.format(
+			"%d. %s\n%s\n%d PV · %s\n%s",
+			i,
+			class.DisplayName,
+			class.Role,
+			class.Health,
+			weapon.Name,
+			ability.Name
+		)
+		refs.classButtons[entry.id] = b
+	end
+	refs.pickerHint = text(panel, {
+		Position = UDim2.fromOffset(16, 188),
+		Size = UDim2.new(1, -32, 0, 28),
+		Text = "",
+		TextColor3 = YELLOW,
+	})
+	refs.picker = panel
+end
+
+local function buildResults()
+	local panel = frame(gui, {
+		Name = "Resultats",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(620, 420),
+		BackgroundTransparency = 0.1,
+		Visible = false,
+		ZIndex = 5,
+	})
+	corner(panel, 18)
+	stroke(panel, 4)
+	refs.resultTitle =
+		text(panel, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 56), Text = "", ZIndex = 6 })
+	refs.resultScore =
+		text(panel, { Position = UDim2.fromOffset(20, 68), Size = UDim2.new(1, -40, 0, 30), Text = "", ZIndex = 6 })
+	refs.resultRed = text(panel, {
+		Position = UDim2.fromOffset(20, 108),
+		Size = UDim2.fromOffset(280, 120),
+		TextScaled = false,
+		TextSize = 20,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Config.Teams.Rouge.Color,
+		Text = "",
+		ZIndex = 6,
+	})
+	refs.resultBlue = text(panel, {
+		Position = UDim2.fromOffset(320, 108),
+		Size = UDim2.fromOffset(280, 120),
+		TextScaled = false,
+		TextSize = 20,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Config.Teams.Bleu.Color,
+		Text = "",
+		ZIndex = 6,
+	})
+	refs.resultTitles = text(panel, {
+		Position = UDim2.fromOffset(20, 236),
+		Size = UDim2.new(1, -40, 0, 100),
+		TextScaled = false,
+		TextSize = 20,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = YELLOW,
+		Text = "",
+		ZIndex = 6,
+	})
+	local replay = button(panel, "Rejouer", YELLOW, {
+		Position = UDim2.new(0.5, -250, 1, -76),
+		Size = UDim2.fromOffset(240, 60),
+		Modal = true,
+		ZIndex = 6,
+	}, function()
+		callbacks.onReady(true)
+	end)
+	local lobby = button(panel, "Retour au lobby", WHITE, {
+		Position = UDim2.new(0.5, 10, 1, -76),
+		Size = UDim2.fromOffset(240, 60),
+		ZIndex = 6,
+	}, function()
+		callbacks.onReady(false)
+	end)
+	refs.replayButton = replay
+	refs.lobbyButton = lobby
+	refs.results = panel
+end
+
+local function buildTouchControls()
+	if not isTouch then
+		return
+	end
+	local fire = Instance.new("TextButton")
+	fire.Name = "Tir"
+	fire.AnchorPoint = Vector2.new(1, 1)
+	fire.Position = UDim2.new(1, -40, 1, -190)
+	fire.Size = UDim2.fromOffset(110, 110)
+	fire.BackgroundColor3 = Color3.fromRGB(255, 90, 70)
+	fire.BackgroundTransparency = 0.2
+	fire.Text = "TIR"
+	fire.Font = FONT
+	fire.TextScaled = true
+	fire.TextColor3 = WHITE
+	corner(fire, 55)
+	stroke(fire, 3)
+	fire.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			callbacks.onFire(true)
+		end
+	end)
+	fire.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			callbacks.onFire(false)
+		end
+	end)
+	fire.Parent = gui
+
+	button(gui, "Capa", YELLOW, {
+		Name = "BoutonCapacite",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -170, 1, -230),
+		Size = UDim2.fromOffset(76, 76),
+	}, function()
+		callbacks.onAbility()
+	end)
+	button(gui, "Glisse", WHITE, {
+		Name = "BoutonGlissade",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -170, 1, -140),
+		Size = UDim2.fromOffset(70, 60),
+	}, function()
+		callbacks.onSlide()
+	end)
+	button(gui, "Classe", WHITE, {
+		Name = "BoutonClasse",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0, 16, 0, 60),
+		Size = UDim2.fromOffset(100, 44),
+	}, function()
+		Hud.toggleMenu()
+	end)
+end
+
+----------------------------------------------------------------------
+-- API
+----------------------------------------------------------------------
+function Hud.init(cb: { [string]: (...any) -> () })
+	callbacks = cb
+	gui = Instance.new("ScreenGui")
+	gui.Name = "PetaradeursHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = player:WaitForChild("PlayerGui")
+	buildDamageEdges()
+	buildScoreboard()
+	buildCrosshair()
+	buildVitals()
+	buildKillFeed()
+	buildNotify()
+	buildLobbyPanel()
+	buildClassPicker()
+	buildResults()
+	buildTouchControls()
+end
+
+function Hud.isTouch(): boolean
+	return isTouch
+end
+
+function Hud.toggleMenu(force: boolean?)
+	if force ~= nil then
+		menuOpen = force
+	else
+		menuOpen = not menuOpen
+	end
+end
+
+function Hud.menuOpen(): boolean
+	return menuOpen
+end
+
+function Hud.setHealth(health: number, maxHealth: number)
+	local ratio = if maxHealth > 0 then math.clamp(health / maxHealth, 0, 1) else 0
+	refs.healthFill.Size = UDim2.fromScale(ratio, 1)
+	refs.healthFill.BackgroundColor3 = Color3.fromRGB(230, 70, 60):Lerp(Color3.fromRGB(120, 230, 110), ratio)
+	refs.healthText.Text = tostring(math.ceil(health))
+end
+
+function Hud.setClass(className: string)
+	local class = Config.Classes[className]
+	refs.classLabel.Text = if class then class.DisplayName .. " · " .. Config.Weapons[class.Weapon].Name else className
+	for id, b in refs.classButtons do
+		local pending = player:GetAttribute("PendingClass")
+		b.BackgroundColor3 = if id == pending then YELLOW else WHITE
+	end
+end
+
+function Hud.setAbility(name: string, remaining: number, cooldown: number)
+	local key = if isTouch then "" else " [E]"
+	if remaining <= 0 then
+		refs.abilityText.Text = name .. key
+		refs.abilityFill.Size = UDim2.fromScale(1, 1)
+	else
+		refs.abilityText.Text = string.format("%s %.0f", name, math.ceil(remaining))
+		refs.abilityFill.Size = UDim2.fromScale(1 - remaining / cooldown, 1)
+	end
+end
+
+function Hud.setCharge(fraction: number?)
+	if fraction then
+		refs.chargeBar.Visible = true
+		refs.chargeFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	else
+		refs.chargeBar.Visible = false
+	end
+end
+
+function Hud.setSpread(gap: number)
+	for _, entry in refs.crossLines do
+		local offset = 7 + gap
+		entry.line.Position = UDim2.new(0.5, entry.dir.X * offset, 0.5, entry.dir.Y * offset)
+	end
+end
+
+local hitToken = 0
+function Hud.hitmarker(kind: string)
+	hitToken += 1
+	local token = hitToken
+	local color = if kind == "kill" then Color3.fromRGB(255, 60, 60) elseif kind == "head" then YELLOW else WHITE
+	local size = if kind == "kill" then 56 else 40
+	for _, line in refs.hitLines do
+		line.BackgroundColor3 = color
+	end
+	refs.hitmarker.Size = UDim2.fromOffset(size, size)
+	refs.hitmarker.Visible = true
+	task.delay(if kind == "kill" then 0.3 else 0.12, function()
+		if token == hitToken then
+			refs.hitmarker.Visible = false
+		end
+	end)
+end
+
+function Hud.killFeed(entry: { [string]: any })
+	refs.killOrder += 1
+	local row = frame(refs.killFeed, {
+		Size = UDim2.fromOffset(340, 28),
+		BackgroundTransparency = 0.35,
+		LayoutOrder = -refs.killOrder,
+	})
+	corner(row, 8)
+	local function teamHex(team: string?): string
+		local def = team and Config.Teams[team]
+		local c = if def then def.Color else Color3.fromRGB(220, 220, 220)
+		return string.format(
+			"#%02X%02X%02X",
+			math.floor(c.R * 255 + 0.5),
+			math.floor(c.G * 255 + 0.5),
+			math.floor(c.B * 255 + 0.5)
+		)
+	end
+	local victim = string.format('<font color="%s">%s</font>', teamHex(entry.victimTeam), entry.victim or "?")
+	local line
+	if entry.killer then
+		local weapon = entry.weapon and Config.Weapons[entry.weapon]
+		local icon = if entry.headshot then "💥" else "🔩"
+		line = string.format(
+			'<font color="%s">%s</font> %s %s %s',
+			teamHex(entry.killerTeam),
+			entry.killer,
+			icon,
+			if weapon then weapon.Name else "",
+			victim
+		)
+	elseif entry.cause == "La mer" then
+		line = victim .. " a bu la tasse 🐟"
+	else
+		line = victim .. " a glissé sur une frite"
+	end
+	text(row, {
+		Size = UDim2.new(1, -12, 1, 0),
+		Position = UDim2.fromOffset(6, 0),
+		RichText = true,
+		Text = line,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	local rows = {}
+	for _, child in refs.killFeed:GetChildren() do
+		if child:IsA("Frame") then
+			table.insert(rows, child)
+		end
+	end
+	table.sort(rows, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 6, #rows do
+		rows[i]:Destroy()
+	end
+	task.delay(6, function()
+		if row.Parent then
+			row:Destroy()
+		end
+	end)
+end
+
+function Hud.notify(message: string)
+	refs.notify.Text = message
+	refs.notify.TextTransparency = 0
+	refs.notify.TextStrokeTransparency = 0.2
+	refs.notifyUntil = os.clock() + 3
+end
+
+function Hud.damageIndicator(fromPos: Vector3)
+	local camera = workspace.CurrentCamera
+	local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local to = (fromPos - camera.CFrame.Position) * Vector3.new(1, 0, 1)
+	local key = "front"
+	if look.Magnitude > 0 and to.Magnitude > 0.5 then
+		look = look.Unit
+		to = to.Unit
+		local right = look:Cross(Vector3.yAxis)
+		local forwardDot, rightDot = look:Dot(to), right:Dot(to)
+		if math.abs(forwardDot) >= math.abs(rightDot) then
+			key = if forwardDot > 0 then "front" else "back"
+		else
+			key = if rightDot > 0 then "right" else "left"
+		end
+	end
+	local edge = refs.edges[key]
+	edge.BackgroundTransparency = 0.35
+	TweenService:Create(edge, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+end
+
+function Hud.showResults(results: { [string]: any })
+	local winner = results.winner
+	if winner and Config.Teams[winner] then
+		refs.resultTitle.Text = Config.Teams[winner].Name .. " gagne le chantier !"
+		refs.resultTitle.TextColor3 = Config.Teams[winner].Color
+	else
+		refs.resultTitle.Text = "Match nul, tout le monde au bistrot"
+		refs.resultTitle.TextColor3 = WHITE
+	end
+	refs.resultScore.Text = string.format("%d  —  %d", results.scoreRouge or 0, results.scoreBleu or 0)
+	local function podium(list): string
+		local lines = {}
+		for i, entry in list or {} do
+			table.insert(
+				lines,
+				string.format(
+					"%d. %s%s  %d K / %d M / %d zones",
+					i,
+					entry.name,
+					if entry.isBot then " 🤖" else "",
+					entry.kills,
+					entry.deaths,
+					entry.captures
+				)
+			)
+		end
+		return table.concat(lines, "\n")
+	end
+	refs.resultRed.Text = Config.Teams.Rouge.Name .. "\n" .. podium(results.podium and results.podium.Rouge)
+	refs.resultBlue.Text = Config.Teams.Bleu.Name .. "\n" .. podium(results.podium and results.podium.Bleu)
+	local titleLines = {}
+	for _, entry in results.titles or {} do
+		table.insert(titleLines, string.format("« %s » : %s", entry.title, entry.name))
+	end
+	refs.resultTitles.Text = table.concat(titleLines, "\n")
+	resultsUntil = os.clock() + Config.Match.EndScreenTime
+	refs.results.Visible = player:GetAttribute("InMatch") == true
+end
+
+-- Appelé à chaque image par Main : met à jour ce qui dépend de l'état de la partie.
+function Hud.update(alive: boolean)
+	local now = workspace:GetServerTimeNow()
+	local phase = gameState:GetAttribute("Phase") or "Lobby"
+	local inMatch = player:GetAttribute("InMatch") == true
+	local ready = player:GetAttribute("Ready") == true
+
+	-- Score et zones
+	local showScore = phase ~= "Lobby" or inMatch
+	refs.scoreboard.Visible = showScore
+	if showScore then
+		refs.scoreRed.Text = tostring(gameState:GetAttribute("ScoreRouge") or 0)
+		refs.scoreBlue.Text = tostring(gameState:GetAttribute("ScoreBleu") or 0)
+		local matchEnd = gameState:GetAttribute("MatchEnd")
+		refs.timer.Text = if phase == "Match" and matchEnd then formatTime(matchEnd - now) else "--:--"
+		local zonesFolder = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Zones")
+		if zonesFolder then
+			for id, z in refs.zones do
+				local part = zonesFolder:FindFirstChild(id)
+				if part then
+					local owner = part:GetAttribute("Owner")
+					local progress = part:GetAttribute("Progress") or 0
+					local ownerDef = owner and Config.Teams[owner]
+					z.pill.BackgroundColor3 = if ownerDef then ownerDef.Color else WHITE
+					local capTeam = if progress > 0 then "Rouge" else "Bleu"
+					z.fill.BackgroundColor3 = Config.Teams[capTeam].Color
+					z.fill.Size = UDim2.fromScale(if ownerDef then 0 else math.abs(progress), 1)
+					z.label.TextColor3 = if part:GetAttribute("Contested") then YELLOW else WHITE
+				end
+			end
+		end
+	end
+
+	-- Panneau du lobby et bouton JOUER
+	local inLobby = not inMatch
+	refs.lobbyPanel.Visible = inLobby
+	refs.playButton.Visible = inLobby and (isTouch or menuOpen)
+	refs.playButton.Modal = menuOpen
+	refs.playButton.Text = if ready then "PRÊT ! ✔" else "JOUER"
+	if inLobby then
+		local countdownEnd = gameState:GetAttribute("CountdownEnd")
+		if phase == "Match" then
+			refs.lobbyStatus.Text = if ready
+				then "Tu rejoins la partie en cours…"
+				else "Partie en cours : JOUER pour la rejoindre"
+		elseif countdownEnd and ready then
+			refs.lobbyStatus.Text =
+				string.format("La partie commence dans %d s", math.max(0, math.ceil(countdownEnd - now)))
+		elseif ready then
+			refs.lobbyStatus.Text = "Prêt ! En attente…"
+		else
+			refs.lobbyStatus.Text = "La Place du Port"
+		end
+	end
+
+	-- Écran de réapparition et choix de classe
+	local respawnAt = player:GetAttribute("RespawnAt")
+	local dead = inMatch and not alive and phase == "Match"
+	refs.picker.Visible = (dead or menuOpen) and not refs.results.Visible
+	if dead and respawnAt then
+		refs.pickerTitle.Text = string.format("Réapparition dans %d s", math.max(0, math.ceil(respawnAt - now)))
+	else
+		refs.pickerTitle.Text = "Choisis ta classe"
+	end
+	refs.pickerHint.Text = if inMatch
+		then "Changement appliqué à la réapparition"
+		else "Change tout de suite dans le lobby"
+	for _, b in refs.classButtons do
+		b.Modal = refs.picker.Visible
+	end
+
+	-- Écran de fin
+	if refs.results.Visible then
+		if phase ~= "End" or os.clock() > resultsUntil + 1 then
+			refs.results.Visible = false
+		else
+			refs.replayButton.BackgroundColor3 = if ready then YELLOW else WHITE
+			refs.lobbyButton.BackgroundColor3 = if ready then WHITE else YELLOW
+		end
+	end
+
+	-- Éléments de combat
+	refs.crosshair.Visible = alive
+	refs.vitals.Visible = alive
+	refs.ability.Visible = alive
+
+	if os.clock() > refs.notifyUntil and refs.notify.TextTransparency < 1 then
+		refs.notify.TextTransparency = math.min(1, refs.notify.TextTransparency + 0.05)
+		refs.notify.TextStrokeTransparency = refs.notify.TextTransparency
+	end
+end
+
+return Hud

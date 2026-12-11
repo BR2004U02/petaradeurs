@@ -1,0 +1,206 @@
+--[[
+	Movement : sprint, double saut, glissade, trampolines.
+	Le client possède la physique de son personnage (Humanoid Roblox) :
+	les mouvements sont donc appliqués ici, sans attendre le serveur.
+]]
+
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Sound = require(Shared.Sound)
+local LocalCharacter = require(script.Parent.LocalCharacter)
+local Effects = require(script.Parent.Effects)
+
+local player = Players.LocalPlayer
+local gameState = Net.gameState()
+local M = Config.Movement
+
+local Movement = {}
+
+local sprintHeld = false
+local firingHeld = false
+local sprinting = false
+local lastSprintEnd = 0
+local forwardSince: number? = nil
+local doubleJumped = false
+local jumpStartedAt = 0
+local lastJumpRequest = 0
+local sliding = false
+local slideEnd = 0
+local slideReadyAt = 0
+local slideDir = Vector3.zero
+local slideSpeed = 0
+local externalControlUntil = 0 -- capacités qui pilotent la vitesse (Ruade, Perchoir)
+
+function Movement.setSprintHeld(held: boolean)
+	sprintHeld = held
+end
+
+function Movement.setFiringHeld(held: boolean)
+	firingHeld = held
+end
+
+function Movement.isSprinting(): boolean
+	return sprinting or sliding
+end
+
+-- On ne tire pas en sprint, et on reprend le tir 0,15 s après.
+function Movement.canFire(): boolean
+	return not sprinting and not sliding and (os.clock() - lastSprintEnd) >= M.SprintFireRecovery
+end
+
+function Movement.takeControl(duration: number)
+	externalControlUntil = os.clock() + duration
+	sliding = false
+end
+
+local function frozen(): boolean
+	return gameState:GetAttribute("Phase") == "End" and player:GetAttribute("InMatch") == true
+end
+
+local function flatLook(): Vector3
+	local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	return if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+end
+
+function Movement.slide()
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	if not humanoid or not root or not LocalCharacter.alive() or frozen() then
+		return
+	end
+	if sliding or os.clock() < slideReadyAt or humanoid.FloorMaterial == Enum.Material.Air then
+		return
+	end
+	if not sprinting then
+		return -- la glissade se déclenche après un sprint
+	end
+	local move = humanoid.MoveDirection
+	slideDir = if move.Magnitude > 0.1 then move.Unit else flatLook()
+	slideSpeed = M.SprintSpeed * LocalCharacter.class().SpeedMultiplier * M.SlideMultiplier
+	sliding = true
+	slideEnd = os.clock() + M.SlideDuration
+	slideReadyAt = slideEnd + M.SlideCooldown
+	humanoid.CameraOffset = Vector3.new(0, -1.6, 0)
+	Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 1.2)
+end
+
+local function onJumpRequest()
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	local t = os.clock()
+	local newPress = t - lastJumpRequest > 0.12
+	lastJumpRequest = t
+	if not humanoid or not root or not LocalCharacter.alive() or frozen() or not newPress then
+		return
+	end
+	local state = humanoid:GetState()
+	local airborne = state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
+	if airborne and not doubleJumped and t - jumpStartedAt > 0.12 then
+		-- Double saut : le « boing » loufoque avec un petit nuage sous les pieds
+		doubleJumped = true
+		local velocity = root.AssemblyLinearVelocity
+		local up = math.sqrt(2 * workspace.Gravity * M.DoubleJumpHeight)
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X, up, velocity.Z)
+		Effects.puff(root.Position - Vector3.new(0, 3, 0), 1.5)
+		Sound.play("Boing", nil, 0.1)
+	end
+end
+
+local function hookHumanoid()
+	local humanoid = LocalCharacter.humanoid
+	if not humanoid then
+		return
+	end
+	doubleJumped = false
+	sliding = false
+	humanoid.CameraOffset = Vector3.zero
+	humanoid.StateChanged:Connect(function(_, new)
+		if new == Enum.HumanoidStateType.Jumping then
+			jumpStartedAt = os.clock()
+			Sound.play("Jump", nil, 0.1)
+		elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running then
+			doubleJumped = false
+		end
+	end)
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function step(_dt: number)
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	if not humanoid or not root or not LocalCharacter.alive() then
+		sprinting = false
+		return
+	end
+	if frozen() then
+		humanoid.WalkSpeed = 0
+		humanoid.JumpHeight = 0
+		sprinting = false
+		return
+	end
+	humanoid.JumpHeight = M.JumpHeight
+	local t = os.clock()
+	local multiplier = LocalCharacter.class().SpeedMultiplier
+
+	-- Glissade
+	if sliding then
+		if t >= slideEnd then
+			sliding = false
+			humanoid.CameraOffset = Vector3.zero
+			lastSprintEnd = t
+		else
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(slideDir.X * slideSpeed, v.Y, slideDir.Z * slideSpeed)
+			return
+		end
+	end
+
+	-- Sprint : Maj sur PC, automatique après 0,5 s de course vers l'avant sur mobile
+	local move = humanoid.MoveDirection
+	local forwardDot = if move.Magnitude > 0.1 then move.Unit:Dot(flatLook()) else 0
+	local movingForward = move.Magnitude > 0.5 and forwardDot > 0.6
+	if movingForward then
+		forwardSince = forwardSince or t
+	else
+		forwardSince = nil
+	end
+	local autoSprint = UserInputService.TouchEnabled
+		and not UserInputService.KeyboardEnabled
+		and forwardSince ~= nil
+		and t - (forwardSince :: number) >= M.SprintAutoDelay
+	local wantSprint = (sprintHeld or autoSprint) and movingForward and not firingHeld
+	if sprinting and not wantSprint then
+		lastSprintEnd = t
+	end
+	sprinting = wantSprint
+	if t >= externalControlUntil then
+		humanoid.WalkSpeed = (if sprinting then M.SprintSpeed else M.WalkSpeed) * multiplier
+	end
+
+	-- Trampolines
+	local character = LocalCharacter.character
+	if character then
+		rayParams.FilterDescendantsInstances = { character, workspace.CurrentCamera, Effects.folder }
+		local hit = workspace:Raycast(root.Position, Vector3.new(0, -4.5, 0), rayParams)
+		if hit and hit.Instance:GetAttribute("Trampoline") and root.AssemblyLinearVelocity.Y <= 2 then
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X, M.TrampolineVelocity, v.Z)
+			doubleJumped = false
+			Sound.play("Boing", nil, 0.15)
+			Effects.puff(hit.Position, 1.5)
+		end
+	end
+end
+
+function Movement.init()
+	UserInputService.JumpRequest:Connect(onJumpRequest)
+	LocalCharacter.Changed:Connect(hookHumanoid)
+	RunService.Heartbeat:Connect(step)
+end
+
+return Movement
