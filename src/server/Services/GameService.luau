@@ -769,7 +769,9 @@ local function onPlayerAdded(player: Player)
 	-- Les données se chargent pendant qu'on apparaît dans le lobby.
 	task.spawn(function()
 		DataService.load(player)
-		if player:GetAttribute("DataInMemory") then
+		if player:GetAttribute("StudioTestProfile") then
+			notify(player, "Studio : profil de test au niveau max, toutes les classes. Rien n'est sauvegardé.")
+		elseif player:GetAttribute("DataInMemory") then
 			notify(player, "Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)")
 		end
 	end)

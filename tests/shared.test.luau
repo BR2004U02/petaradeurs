@@ -178,5 +178,17 @@ check(WeaponMath.allies("Rouge", "Rouge") and not WeaponMath.canDamage("Rouge", 
 check(not WeaponMath.canDamage("Melee", "Lobby") and WeaponMath.canDamage("Melee", "Neutre"), "lobby et mannequins")
 check(Modes.available("Melee") and Modes.List.Melee.KillTarget == 20, "Mêlée générale disponible, 20 éliminations")
 
+-- Profil de test de Studio : le niveau max débloque toutes les classes.
+do
+	local maxLevel = Config.Progression.MaxLevel
+	local lvl = Progression.levelFromXp(Progression.totalXpForLevel(maxLevel))
+	check(lvl == maxLevel, "XP du niveau max " .. tostring(lvl))
+	check(Progression.levelFromXp(Progression.totalXpForLevel(10)) == 10, "XP du niveau 10")
+	for id in Config.Classes do
+		check(Progression.isClassUnlocked(id, maxLevel, 0), "classe débloquée au niveau max " .. id)
+	end
+	check(Config.Debug.StudioMaxLevel ~= nil, "réglage StudioMaxLevel présent")
+end
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

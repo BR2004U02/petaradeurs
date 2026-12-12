@@ -413,6 +413,11 @@ Config.Zipline = {
 Config.Debug = {
 	ShowTtkOnDummies = true, -- annonce le temps pour abattre un mannequin du stand de tir
 	-- La touche du compteur FPS/ping (F3 par défaut) est dans Shared.Controls.
+	-- Dans Roblox Studio seulement : profil de test au niveau max (toutes les classes,
+	-- tutoriel passé, onglets ouverts), gardé en mémoire et jamais sauvegardé.
+	-- La sauvegarde en ligne n'est ni lue ni touchée. Mettre false pour tester
+	-- avec son vrai profil (ou le parcours d'un nouveau joueur).
+	StudioMaxLevel = true,
 }
 
 ----------------------------------------------------------------------

@@ -213,6 +213,7 @@ Lang.EN = {
 	["Entraînement contre les bots : tenez les zones A, B et C."] = "Training against bots: hold zones A, B and C.",
 	["Prise de chantier ! Tenez les zones A, B et C."] = "Site Capture! Hold zones A, B and C.",
 	["Mannequin abattu en {} s ({})"] = "Dummy down in {1} s ({2})",
+	["Studio : profil de test au niveau max, toutes les classes. Rien n'est sauvegardé."] = "Studio: max-level test profile, all classes. Nothing is saved.",
 	["Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)"] = "Saving is off here (Studio without API access, or game not published)",
 	["{} se débloque au niveau {}"] = "{1} unlocks at level {2}",
 	["Ce week-end, tout le monde joue {} !"] = "This weekend, everyone plays {1}!",

@@ -15,6 +15,15 @@ function Progression.xpToNext(level: number): number
 	return P.LevelBaseXp + P.LevelStepXp * (level - 1)
 end
 
+-- XP totale qu'il faut pour atteindre ce niveau (profil de test Studio).
+function Progression.totalXpForLevel(level: number): number
+	local total = 0
+	for l = 1, math.min(level, P.MaxLevel) - 1 do
+		total += Progression.xpToNext(l)
+	end
+	return total
+end
+
 -- Convertit une XP totale en (niveau, XP dans le niveau, XP pour le suivant).
 function Progression.levelFromXp(totalXp: number): (number, number, number)
 	local level = 1

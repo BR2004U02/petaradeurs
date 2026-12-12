@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Signal = require(Shared.Signal)
+local Progression = require(Shared.Progression)
 
 local DataService = {}
 DataService.Loaded = Signal.new() -- (player, data)
@@ -159,9 +160,28 @@ local function tryLoad(player: Player, steal: boolean): Data?
 	return nil
 end
 
+-- Profil de test de Studio (Config.Debug.StudioMaxLevel) : niveau max, rien à débloquer.
+local function studioProfile(): Data
+	local data = defaultData()
+	data.xp = Progression.totalXpForLevel(Config.Progression.MaxLevel)
+	data.tutorialDone = true
+	local unlocks = 0
+	for _, matches in Config.Onboarding.TabUnlocks do
+		unlocks = math.max(unlocks, matches)
+	end
+	data.stats.matches = unlocks
+	return data
+end
+
 function DataService.load(player: Player): Data
 	local data: Data? = nil
-	if store and DataService.available then
+	local studioTest = Config.Debug.StudioMaxLevel == true and RunService:IsStudio()
+	if studioTest then
+		-- On ne lit ni n'écrit la sauvegarde en ligne (pas de verrou posé non plus).
+		data = studioProfile()
+		player:SetAttribute("DataInMemory", true)
+		player:SetAttribute("StudioTestProfile", true)
+	elseif store and DataService.available then
 		for attempt = 1, Config.Data.LoadAttempts do
 			-- Au dernier essai, on reprend le verrou : l'autre serveur est sans doute arrêté.
 			data = tryLoad(player, attempt == Config.Data.LoadAttempts)

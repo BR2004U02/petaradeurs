@@ -241,6 +241,12 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
 ## Outils de playtest
 
+- **Profil de test dans Studio** (`Config.Debug.StudioMaxLevel = true`) : en lançant
+  le jeu dans Roblox Studio, on démarre au niveau max, toutes les classes débloquées,
+  tutoriel passé et onglets ouverts. Ce profil reste en mémoire : la sauvegarde en
+  ligne n'est ni lue ni modifiée. Sans effet sur les vrais serveurs. Mettre `false`
+  pour tester avec son vrai profil ou le parcours d'un nouveau joueur.
+
 - **Mesure du TTK** : au stand de tir, abattre un mannequin affiche le temps écoulé
   depuis le premier coup (cible du design doc : 0,6 à 0,9 s avec le Fusil à rivets).
 - **F3** (ou bouton FPS sur mobile) : images par seconde, ping et mémoire.
