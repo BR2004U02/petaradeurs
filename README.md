@@ -1,6 +1,8 @@
 # Les Pétaradeurs (prototype Roblox)
 
 Shooter par classes loufoque, 4 contre 4 avec bots, en Luau, synchronisé avec Rojo.
+Cinq modes, deux cartes, progression sauvegardée, boutique et passe de combat,
+groupes et matchmaking entre serveurs.
 Ce dépôt contient le prototype décrit dans le design doc, et avance jalon par jalon
 vers le jeu complet (voir la feuille de route). Aujourd'hui : une carte (Port-Frites en
 greybox), **les six classes**, un mode (Prise de chantier), un tir travaillé, des bots
@@ -137,6 +139,27 @@ l'expérience, ajouter une deuxième place « Partie » et y publier le même fi
 (`Lobby` = place de départ, `Match` = la nouvelle place), republier les deux places.
 Le matchmaking ne se teste qu'en ligne, pas dans Studio.
 
+## Modes et cartes (jalon M6)
+
+Le chef du groupe choisit le mode avec le bouton **🎮 Mode** du lobby (le dernier
+choix est gardé). Une file d'attente par mode.
+
+| Mode | Règles |
+|---|---|
+| Prise de chantier | 3 zones à tenir, 300 points ou 8 min |
+| La Bétonnière | 2 manches de 5 min : escorter puis bloquer. Avance avec les attaquants, bloquée par un défenseur, recule seule sans repasser un point de passage. Gagne l'équipe allée le plus loin (ou la plus rapide) |
+| Mêlée générale | Chacun pour soi, 8 joueurs, premier à 20 éliminations, 6 min. Le podium compte comme une victoire |
+| Mode du week-end | Du vendredi au dimanche (UTC) : Prise de chantier avec une règle absurde qui change chaque semaine (Tout le monde en Boumboum, Gravité de la lune, Une balle un kill) |
+| Entraînement | Le groupe contre des bots, XP et Pièces divisées par deux |
+
+Réglages : `Config.Payload`, `src/shared/Modes.luau`.
+
+**Cartes en rotation** (une partie sur chacune) : **Port-Frites** (port de pêche
+en fête foraine) et **La Saucisserie** (usine : tapis roulants au nord, salle des
+machines au centre avec la grande poêle, passerelles au sud). Même gabarit pour
+garder les repères. Ajouter une carte : une fonction dans `MapBuilder.luau` qui
+renvoie `Spawns`, `Zones` et `PayloadPath`, puis une ligne dans `MapBuilder.Maps`.
+
 ## Organisation du code
 
 ```
@@ -151,6 +174,7 @@ src/shared/                 ReplicatedStorage.Shared
   Clock.luau                Jours, semaines et saison en temps UTC
   Places.luau               Rôle du serveur (single, lobby, match)
   MatchPlanner.luau         Formation des parties et des équipes (fonction pure)
+  Modes.luau                Modes de jeu et règles du week-end
   Net.luau                  RemoteEvents et dossier GameState
   Signal.luau, Sound.luau   Utilitaires
 src/server/                 ServerScriptService.Server
@@ -161,9 +185,10 @@ src/server/                 ServerScriptService.Server
   Services/AbilityService   Bouclier, pique-nique, saut-fusée, invisibilité
   Services/CharacterService Apparition, silhouettes de classe, ragdolls
   Services/CaptureMode      Zones, capture, score
+  Services/PayloadMode      La Bétonnière (chemin, poussée, manches)
   Services/GameService      Lobby, compte à rebours, partie, fin de manche
   Services/BotService       Bots basiques (pathfinding, visée imparfaite)
-  Services/MapBuilder       Carte Port-Frites et lobby, construits en blocs
+  Services/MapBuilder       Cartes Port-Frites et La Saucisserie, lobby, construits en blocs
   Services/DataService      Sauvegarde DataStore avec verrou de session
   Services/ProgressionService XP, niveaux, Pièces, récompenses de fin de manche
   Services/Economy          Remise des récompenses et paliers du passe
@@ -219,6 +244,8 @@ lune run tests/shared.test.luau    # règles partagées (boutique, passe, missio
 lune run tests/economy.test.luau   # économie côté serveur avec de faux services Roblox
 lune run tests/matchmaking.test.luau  # formation des parties et des équipes
 lune run tests/party.test.luau     # groupes
+lune run tests/payload.test.luau   # logique de la Bétonnière
+lune run tests/maps.test.luau      # construit les cartes et le lobby (sans Studio)
 ```
 
 Les tests tournent hors de Studio avec [Lune](https://github.com/lune-org/lune)

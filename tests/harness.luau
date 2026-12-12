@@ -12,6 +12,7 @@ local ROOT = process.cwd .. "/src/" -- lancer depuis la racine du dépôt
 local cache = {}
 H.overrides = {} -- nom de module -> table de remplacement
 H.services = {}
+H.globals = {} -- globales en plus (workspace réel, Instance…) pour un test
 
 -- Random déterministe (pas le même algorithme que Roblox, mais suffisant pour les tests)
 local Random = {}
@@ -81,6 +82,9 @@ function H.load(dir, name)
 		}
 	do
 		fnEnv[k] = roblox[k]
+	end
+	for k, v in H.globals do
+		fnEnv[k] = v
 	end
 	for _, k in
 		{

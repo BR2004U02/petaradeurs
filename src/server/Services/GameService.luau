@@ -62,6 +62,8 @@ local state = {
 	mode = Modes.Default,
 	mutator = nil :: { [string]: any }?,
 	baseGravity = workspace.Gravity,
+	mapIndex = 0,
+	mapPlayed = false, -- la carte en place a déjà servi : on passe à la suivante
 	countdownEnd = nil :: number?,
 	matchEnd = 0,
 	endUntil = 0,
@@ -300,7 +302,22 @@ local function clearMode()
 	gameState:SetAttribute("Mutator", nil)
 end
 
+-- Construit une carte de la rotation et y branche les modes.
+local function loadMap(index: number)
+	local def = MapBuilder.Maps[index]
+	state.mapIndex = index
+	state.map = def.build()
+	CaptureMode.setup(state.map.Zones)
+	PayloadMode.setup(state.map.PayloadPath)
+	gameState:SetAttribute("MapName", def.Name)
+end
+
 local function startMatch(ready: { Player })
+	-- Rotation des cartes : une partie sur chacune, à tour de rôle
+	if state.mapPlayed or state.mapIndex == 0 then
+		loadMap((state.mapIndex % #MapBuilder.Maps) + 1)
+	end
+	state.mapPlayed = true
 	local mode = applyMode(pickMode(ready))
 	setPhase("Match")
 	state.countdownEnd = nil
@@ -364,6 +381,7 @@ local function startMatch(ready: { Player })
 	end
 	gameState:SetAttribute("FfaTop", if mode.Kind == "FFA" then 0 else nil)
 	gameState:SetAttribute("FfaLeader", nil)
+	notify(nil, "Carte : " .. MapBuilder.Maps[state.mapIndex].Name)
 	if mode.Kind == "FFA" then
 		notify(nil, string.format("Mêlée générale ! Premier à %d éliminations.", mode.KillTarget or 20))
 	elseif mode.Kind == "Payload" then
@@ -1014,10 +1032,11 @@ function GameService.init()
 	end)
 	MetaService.register("PrivateJoin", Matchmaking.joinPrivate)
 	createTeams()
-	state.map = MapBuilder.buildMap()
+	-- La Place du Port (rôle lobby) n'a pas besoin de carte de combat : moins de pièces à charger.
+	if Places.role() ~= "lobby" then
+		loadMap(1)
+	end
 	state.lobby = MapBuilder.buildLobby()
-	CaptureMode.setup(state.map.Zones)
-	PayloadMode.setup(state.map.PayloadPath)
 	PayloadMode.Pushed:Connect(function(info: Combatants.Info)
 		statFor(info.name, info.team, info.isBot).captures += 1
 		if info.player then

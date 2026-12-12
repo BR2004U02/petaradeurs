@@ -371,7 +371,8 @@ end
 ----------------------------------------------------------------------
 -- Construction de la carte
 ----------------------------------------------------------------------
-function MapBuilder.buildMap()
+-- Détruit la carte en place et prépare un modèle « Map » vide.
+local function prepareMap(): Model
 	local existing = workspace:FindFirstChild("Map")
 	if existing then
 		existing:Destroy()
@@ -387,6 +388,50 @@ function MapBuilder.buildMap()
 	map.Name = "Map"
 	map.Parent = workspace
 	currentParent = map
+	return map
+end
+
+-- Disques des zones de capture (dossier Map.Zones, lu par le HUD).
+local function makeZones(map: Model, defs: { { id: string, position: Vector3 } })
+	local zonesFolder = Instance.new("Folder")
+	zonesFolder.Name = "Zones"
+	zonesFolder.Parent = map
+	local zones = {}
+	for _, def in defs do
+		local pos = def.position
+		local disc = part(
+			def.id,
+			Vector3.new(0.3, 28, 28),
+			CFrame.new(pos.X, pos.Y + 0.2, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			C.White,
+			{
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Material = Enum.Material.Neon,
+				Transparency = 0.55,
+			}
+		)
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Parent = zonesFolder
+		disc:SetAttribute("Owner", "")
+		disc:SetAttribute("Progress", 0)
+		disc:SetAttribute("Contested", false)
+		local pole = decor(
+			"Pancarte" .. def.id,
+			Vector3.new(0.6, 10, 0.6),
+			CFrame.new(pos.X + 9, pos.Y + 5, pos.Z - 9),
+			C.DarkWood
+		)
+		pole.Parent = disc
+		sign("Chantier " .. def.id, pole, Vector3.new(0, 7, 0), C.Yellow, 10)
+		table.insert(zones, { id = def.id, position = pos, part = disc })
+	end
+	return zones
+end
+
+function MapBuilder.buildMap()
+	local map = prepareMap()
 
 	-- Sol, quai et mer
 	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 5), C.Sand)
@@ -448,37 +493,13 @@ function MapBuilder.buildMap()
 	sign("zzz", crate, Vector3.new(0, 4, 0), C.White, 4)
 
 	-- Zones
-	local zonesFolder = Instance.new("Folder")
-	zonesFolder.Name = "Zones"
-	zonesFolder.Parent = map
 	buildCarousel(-95, 0, C.Rouge:Lerp(C.White, 0.4))
 	buildCoconutShy(95, 0, C.Bleu:Lerp(C.White, 0.4))
-
-	local zones = {}
-	for _, def in { { id = "A", x = -95 }, { id = "B", x = 0 }, { id = "C", x = 95 } } do
-		local disc = part(
-			def.id,
-			Vector3.new(0.3, 28, 28),
-			CFrame.new(def.x, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
-			C.White,
-			{
-				CanCollide = false,
-				CanQuery = false,
-				CanTouch = false,
-				Material = Enum.Material.Neon,
-				Transparency = 0.55,
-			}
-		)
-		disc.Shape = Enum.PartType.Cylinder
-		disc.Parent = zonesFolder
-		disc:SetAttribute("Owner", "")
-		disc:SetAttribute("Progress", 0)
-		disc:SetAttribute("Contested", false)
-		local pole = decor("Pancarte" .. def.id, Vector3.new(0.6, 10, 0.6), CFrame.new(def.x + 9, 5, -9), C.DarkWood)
-		pole.Parent = disc
-		sign("Chantier " .. def.id, pole, Vector3.new(0, 7, 0), C.Yellow, 10)
-		table.insert(zones, { id = def.id, position = Vector3.new(def.x, 0, 0), part = disc })
-	end
+	local zones = makeZones(map, {
+		{ id = "A", position = Vector3.new(-95, 0, 0) },
+		{ id = "B", position = Vector3.new(0, 0, 0) },
+		{ id = "C", position = Vector3.new(95, 0, 0) },
+	})
 
 	-- Ambiance coucher de soleil
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
@@ -521,6 +542,179 @@ function MapBuilder.buildMap()
 	currentParent = workspace
 	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
 end
+
+----------------------------------------------------------------------
+-- Deuxième carte : La Saucisserie (usine de saucisses en greybox)
+-- Même gabarit que Port-Frites (bases à X = ±130..161, trois couloirs,
+-- zones A / B / C sur l'axe central), pour garder les mêmes repères de jeu :
+-- couloir nord = tapis roulants (long, couvertures basses),
+-- couloir central = salle des machines, couloir sud = passerelles (vertical).
+----------------------------------------------------------------------
+local S = {
+	Concrete = Color3.fromRGB(170, 168, 160),
+	Steel = Color3.fromRGB(140, 150, 160),
+	Sausage = Color3.fromRGB(200, 95, 70),
+	Mustard = Color3.fromRGB(240, 200, 40),
+	Ketchup = Color3.fromRGB(210, 40, 40),
+	Tile = Color3.fromRGB(235, 235, 225),
+}
+
+local function sausage(x: number, z: number, y: number, length: number, yaw: number?)
+	decor(
+		"Saucisse",
+		Vector3.new(length, 3, 3),
+		CFrame.new(x, y, z) * CFrame.Angles(0, yaw or 0, 0),
+		S.Sausage,
+		Enum.PartType.Cylinder
+	)
+	-- les bouts arrondis, pour la silhouette
+	for _, side in { -1, 1 } do
+		local tip = CFrame.new(x, y, z) * CFrame.Angles(0, yaw or 0, 0) * CFrame.new(side * length / 2, 0, 0)
+		decor("BoutSaucisse", Vector3.new(3, 3, 3), tip, S.Sausage, Enum.PartType.Ball)
+	end
+end
+
+local function saucisserieHalf(s: number)
+	-- Couloir nord : tapis roulants et caisses de saucisses
+	for _, x in { 112, 70 } do
+		box("TapisRoulant", Vector3.new(30, 2, 6), Vector3.new(x * s, 1, -60), S.Steel)
+		decor("BandeTapis", Vector3.new(30, 0.2, 5), CFrame.new(x * s, 2.1, -60), Color3.fromRGB(50, 50, 55))
+		sausage(x * s - 6 * s, -60, 3.6, 8)
+		sausage(x * s + 7 * s, -60, 3.6, 8)
+	end
+	block("Bac", Vector3.new(10, 5, 10), 92 * s, -78, S.Steel)
+	block("Bac", Vector3.new(8, 5, 8), 48 * s, -50, S.Steel)
+	crates(90 * s, -42, 3, if s < 0 then 31 else 32)
+
+	-- Couloir central : salle des machines
+	for _, z in { -18, 18 } do
+		block("Machine", Vector3.new(10, 9, 8), 62 * s, z, S.Steel)
+		cylinder("Cheminee", 8, 3, Vector3.new(62 * s, 13, z), S.Concrete, false)
+	end
+	block("Armoire", Vector3.new(4, 8, 10), 118 * s, -18, S.Steel)
+	crates(48 * s, 24, 3, if s < 0 then 33 else 34)
+	crates(48 * s, -24, 3, if s < 0 then 35 else 36)
+	block("Cabane", Vector3.new(12, 10, 10), 36 * s, -24, S.Tile)
+	block("Cabane", Vector3.new(12, 10, 10), 36 * s, 24, S.Tile)
+	truss(10, 36 * s + 7 * s, -24)
+	truss(10, 36 * s + 7 * s, 24)
+
+	-- Couloir sud : passerelles à 12 studs, échelles et trampolines
+	box("Passerelle", Vector3.new(60, 1, 8), Vector3.new(85 * s, 12, 50), S.Steel)
+	box("RambardePasserelle", Vector3.new(60, 3, 0.4), Vector3.new(85 * s, 14, 54), Color3.fromRGB(240, 180, 40))
+	for _, x in { 60, 110 } do
+		box("Pilier", Vector3.new(2, 12, 2), Vector3.new(x * s, 6, 47), S.Steel)
+	end
+	truss(12, 112 * s, 44)
+	trampoline(70 * s, 40)
+	block("Stock", Vector3.new(20, 8, 12), 85 * s, 76, S.Concrete)
+	sausage(100 * s, 66, 1.5, 10, math.rad(90))
+
+	-- Zone A / C : le hachoir (ouest) et le fumoir (est)
+	if s < 0 then
+		cylinder("Hachoir", 9, 12, Vector3.new(90 * s, 4.5, 0), S.Steel)
+		local funnel = cylinder("Entonnoir", 3, 16, Vector3.new(90 * s, 10.5, 0), S.Concrete)
+		decor("Manivelle", Vector3.new(1, 1, 9), CFrame.new(90 * s + 7, 7, 0), S.Mustard)
+		sign("LE HACHOIR", funnel, Vector3.new(0, 4, 0), S.Mustard, 10)
+	else
+		for _, z in { -7, 7 } do
+			box("MurFumoir", Vector3.new(12, 10, 1), Vector3.new(90 * s, 5, z), Color3.fromRGB(110, 80, 60))
+		end
+		box("ToitFumoir", Vector3.new(14, 1, 16), Vector3.new(90 * s, 10.5, 0), Color3.fromRGB(80, 60, 45))
+		for i = -2, 2 do
+			sausage(90 * s, i * 2.5, 8.5, 9)
+		end
+	end
+end
+
+function MapBuilder.buildSaucisserie()
+	local map = prepareMap()
+
+	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 0), S.Concrete)
+	-- Murs d'usine tout autour (pas de mer ici)
+	local wall = Color3.fromRGB(150, 140, 130)
+	box("MurUsine", Vector3.new(344, 34, 2), Vector3.new(0, 17, -106), wall)
+	box("MurUsine", Vector3.new(344, 34, 2), Vector3.new(0, 17, 106), wall)
+	box("MurUsine", Vector3.new(2, 34, 214), Vector3.new(-171, 17, 0), wall)
+	box("MurUsine", Vector3.new(2, 34, 214), Vector3.new(171, 17, 0), wall)
+	for x = -150, 150, 50 do
+		decor("Poutre", Vector3.new(2, 2, 210), CFrame.new(x, 33, 0), S.Steel)
+	end
+
+	local spawns = {
+		Rouge = buildBase(-1, "Rouge", "SAUCISSES ROUGES"),
+		Bleu = buildBase(1, "Bleu", "SAUCISSES BLEUES"),
+	}
+	saucisserieHalf(-1)
+	saucisserieHalf(1)
+
+	-- Centre : la grande poêle surélevée (zone B), avec des rampes
+	cylinder("GrandePoele", 3, 28, Vector3.new(0, 1.5, 0), Color3.fromRGB(60, 60, 65))
+	decor("ManchePoele", Vector3.new(26, 2, 3), CFrame.new(0, 2.5, -27), Color3.fromRGB(40, 30, 25))
+	for _, x in { -16, 16 } do
+		part(
+			"Rampe",
+			Vector3.new(8, 1, 8),
+			CFrame.new(x, 1.2, 0) * CFrame.Angles(0, 0, math.rad(if x < 0 then 20 else -20)),
+			S.Steel
+		)
+	end
+	sausage(-5, 4, 4.5, 8, math.rad(30))
+	sausage(6, -4, 4.5, 8, math.rad(-20))
+	block("Bureau", Vector3.new(20, 14, 12), 0, -48, S.Tile)
+	block("Vestiaire", Vector3.new(20, 14, 12), 0, 48, S.Tile)
+	truss(14, 0, 55)
+	box("PasserelleCentrale", Vector3.new(50, 1, 8), Vector3.new(0, 14, 62), S.Steel)
+
+	-- Détails absurdes
+	local mascot = block("SocleMascotte", Vector3.new(6, 4, 6), 0, 82, S.Concrete)
+	decor(
+		"Mascotte",
+		Vector3.new(12, 5, 5),
+		CFrame.new(0, 10, 82) * CFrame.Angles(0, 0, math.rad(80)),
+		S.Sausage,
+		Enum.PartType.Cylinder
+	)
+	sign("SAUCISSE DU MOIS", mascot, Vector3.new(0, 16, 0), S.Mustard, 12)
+	cylinder("Moutarde", 12, 5, Vector3.new(-140, 6, -85), S.Mustard)
+	cylinder("Ketchup", 12, 5, Vector3.new(140, 6, -85), S.Ketchup)
+	local panel = box("Panneau", Vector3.new(30, 6, 1), Vector3.new(0, 24, -104.5), S.Ketchup)
+	sign("ZÉRO ACCIDENT DEPUIS 2 JOURS", panel, Vector3.new(0, 0, 1), Color3.new(1, 1, 1), 14)
+
+	local zones = makeZones(map, {
+		{ id = "A", position = Vector3.new(-90, 0, 0) },
+		{ id = "B", position = Vector3.new(0, 3, 0) },
+		{ id = "C", position = Vector3.new(90, 0, 0) },
+	})
+
+	-- Chemin de la Bétonnière : contourne le hachoir et la poêle par le sud
+	local payloadPath = {}
+	local half = {
+		Vector3.new(-122, 0, 0),
+		Vector3.new(-108, 0, 0),
+		Vector3.new(-90, 0, 16),
+		Vector3.new(-70, 0, 0),
+		Vector3.new(-40, 0, 0),
+		Vector3.new(-20, 0, 20),
+	}
+	for _, point in half do
+		table.insert(payloadPath, point)
+	end
+	table.insert(payloadPath, Vector3.new(0, 0, 22))
+	for i = #half, 1, -1 do
+		local point = half[i]
+		table.insert(payloadPath, Vector3.new(-point.X, point.Y, point.Z))
+	end
+
+	currentParent = workspace
+	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
+end
+
+-- Cartes en rotation (une partie sur chaque, à tour de rôle).
+MapBuilder.Maps = {
+	{ Id = "PortFrites", Name = "Port-Frites", build = MapBuilder.buildMap },
+	{ Id = "Saucisserie", Name = "La Saucisserie", build = MapBuilder.buildSaucisserie },
+}
 
 ----------------------------------------------------------------------
 -- Lobby « Place du Port » : on court, on saute, on tire tout de suite
