@@ -418,6 +418,8 @@ local function buildClassPicker()
 			ability.Name
 		)
 		refs.classButtons[entry.id] = b
+		refs.classTexts = refs.classTexts or {}
+		refs.classTexts[entry.id] = b.Text
 	end
 	refs.pickerHint = text(panel, {
 		Position = UDim2.fromOffset(16, 300),
@@ -433,7 +435,7 @@ local function buildResults()
 		Name = "Resultats",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(620, 420),
+		Size = UDim2.fromOffset(620, 470),
 		BackgroundTransparency = 0.1,
 		Visible = false,
 		ZIndex = 5,
@@ -476,6 +478,16 @@ local function buildResults()
 		Text = "",
 		ZIndex = 6,
 	})
+	refs.resultMe = text(panel, {
+		Position = UDim2.fromOffset(20, 340),
+		Size = UDim2.new(1, -40, 0, 46),
+		TextScaled = false,
+		TextSize = 22,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(140, 240, 140),
+		Text = "",
+		ZIndex = 6,
+	})
 	local replay = button(panel, "Rejouer", YELLOW, {
 		Position = UDim2.new(0.5, -250, 1, -76),
 		Size = UDim2.fromOffset(240, 60),
@@ -497,6 +509,33 @@ local function buildResults()
 end
 
 -- Outil de playtest : FPS, ping et mémoire (F3, ou bouton FPS sur mobile).
+-- Bandeau permanent : niveau, barre d'XP et monnaies.
+local function buildBand()
+	local band = frame(gui, {
+		Name = "Bandeau",
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.fromOffset(300, 42),
+		BackgroundTransparency = 0.3,
+	})
+	corner(band, 12)
+	refs.bandLevel = text(band, { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(70, 34), Text = "Niv. 1" })
+	local bar = frame(band, {
+		Position = UDim2.fromOffset(82, 15),
+		Size = UDim2.fromOffset(90, 12),
+		BackgroundColor3 = Color3.fromRGB(60, 50, 55),
+	})
+	corner(bar, 6)
+	refs.bandXp = frame(bar, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = YELLOW })
+	corner(refs.bandXp, 6)
+	refs.bandMoney = text(band, {
+		Position = UDim2.fromOffset(180, 6),
+		Size = UDim2.fromOffset(114, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "🪙 0  🐟 0",
+	})
+	refs.band = band
+end
+
 local function buildPerfOverlay()
 	refs.perf = text(gui, {
 		Name = "Perf",
@@ -559,7 +598,7 @@ local function buildTouchControls()
 	button(gui, "FPS", WHITE, {
 		Name = "BoutonPerf",
 		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0, 124, 0, 60),
+		Position = UDim2.new(0, 124, 0, 62),
 		Size = UDim2.fromOffset(60, 44),
 	}, function()
 		Hud.togglePerf()
@@ -575,7 +614,7 @@ local function buildTouchControls()
 	button(gui, "Classe", WHITE, {
 		Name = "BoutonClasse",
 		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0, 16, 0, 60),
+		Position = UDim2.new(0, 16, 0, 62),
 		Size = UDim2.fromOffset(100, 44),
 	}, function()
 		Hud.toggleMenu()
@@ -602,6 +641,7 @@ function Hud.init(cb: { [string]: (...any) -> () })
 	buildLobbyPanel()
 	buildClassPicker()
 	buildResults()
+	buildBand()
 	buildPerfOverlay()
 	buildTouchControls()
 end
@@ -636,9 +676,27 @@ end
 function Hud.setClass(className: string)
 	local class = Config.Classes[className]
 	refs.classLabel.Text = if class then class.DisplayName .. " · " .. Config.Weapons[class.Weapon].Name else className
+	Hud.refreshClasses()
+end
+
+-- Boutons de classe : classe choisie en jaune, classes verrouillées en gris avec leur niveau.
+function Hud.refreshClasses()
+	local level = player:GetAttribute("Level") or 1
+	local prestige = player:GetAttribute("Prestige") or 0
+	local pending = player:GetAttribute("PendingClass")
 	for id, b in refs.classButtons do
-		local pending = player:GetAttribute("PendingClass")
-		b.BackgroundColor3 = if id == pending then YELLOW else WHITE
+		local class = Config.Classes[id]
+		local unlocked = prestige > 0 or level >= (class.UnlockLevel or 1)
+		local classLevel = player:GetAttribute("ClassLevel_" .. id) or 1
+		if unlocked then
+			b.Text = refs.classTexts[id] .. string.format("\nNiveau de classe %d", classLevel)
+			b.BackgroundColor3 = if id == pending then YELLOW else WHITE
+			b.TextTransparency = 0
+		else
+			b.Text = refs.classTexts[id] .. string.format("\n🔒 Niveau %d", class.UnlockLevel)
+			b.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+			b.TextTransparency = 0.35
+		end
 	end
 end
 
@@ -819,6 +877,22 @@ function Hud.showResults(results: { [string]: any })
 		table.insert(titleLines, string.format("« %s » : %s", entry.title, entry.name))
 	end
 	refs.resultTitles.Text = table.concat(titleLines, "\n")
+	local me = results.me
+	if me then
+		local parts = { string.format("+%d XP", me.xp), string.format("+%d Pièces", me.coins) }
+		if me.levelAfter and me.levelBefore and me.levelAfter > me.levelBefore then
+			table.insert(parts, string.format("Niveau %d → %d", me.levelBefore, me.levelAfter))
+		end
+		for _, bonus in me.bonuses or {} do
+			table.insert(parts, bonus)
+		end
+		for _, name in me.unlocked or {} do
+			table.insert(parts, "Débloqué : " .. name)
+		end
+		refs.resultMe.Text = table.concat(parts, " · ")
+	else
+		refs.resultMe.Text = ""
+	end
 	resultsUntil = os.clock() + Config.Match.EndScreenTime
 	refs.results.Visible = player:GetAttribute("InMatch") == true
 end
@@ -908,6 +982,18 @@ function Hud.update(alive: boolean)
 	refs.crosshair.Visible = alive
 	refs.vitals.Visible = alive
 	refs.ability.Visible = alive
+
+	local level = player:GetAttribute("Level") or 1
+	local prestige = player:GetAttribute("Prestige") or 0
+	refs.bandLevel.Text = if prestige > 0 then string.format("P%d · %d", prestige, level) else "Niv. " .. level
+	local need = player:GetAttribute("LevelXpNext") or 0
+	refs.bandXp.Size =
+		UDim2.fromScale(if need > 0 then math.clamp((player:GetAttribute("LevelXp") or 0) / need, 0, 1) else 1, 1)
+	refs.bandMoney.Text =
+		string.format("🪙 %d  🐟 %d", player:GetAttribute("Coins") or 0, player:GetAttribute("Sardines") or 0)
+	if refs.picker.Visible then
+		Hud.refreshClasses()
+	end
 
 	if refs.perf.Visible then
 		refs.perfFrames += 1

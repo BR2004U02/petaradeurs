@@ -1,0 +1,257 @@
+--[[
+	DataService : sauvegarde des joueurs dans un DataStore.
+	- Chargement avec plusieurs essais et verrou de session (un seul serveur
+	  écrit les données d'un joueur à la fois, pour ne jamais perdre d'achat).
+	- Sauvegarde automatique, à la déconnexion et à l'arrêt du serveur.
+	- Dans Studio sans accès aux API (ou jeu non publié), on joue avec des
+	  données en mémoire et on prévient le joueur.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Signal = require(Shared.Signal)
+
+local DataService = {}
+DataService.Loaded = Signal.new() -- (player, data)
+DataService.available = true
+
+local DATA_VERSION = 1
+
+export type Data = {
+	version: number,
+	xp: number,
+	prestige: number,
+	coins: number,
+	sardines: number,
+	classXp: { [string]: number },
+	stats: { matches: number, wins: number, kills: number, deaths: number, captures: number },
+	lastFirstWinDay: number, -- jour (UTC) de la dernière « première victoire du jour »
+	receipts: { [string]: boolean }, -- achats Robux déjà crédités (jalon M4)
+	owned: { [string]: boolean }, -- cosmétiques possédés (jalon M4)
+	equipped: { [string]: any },
+	tutorialDone: boolean,
+	lock: { job: string, time: number }?,
+}
+
+local function defaultData(): Data
+	return {
+		version = DATA_VERSION,
+		xp = 0,
+		prestige = 0,
+		coins = 0,
+		sardines = 0,
+		classXp = {},
+		stats = { matches = 0, wins = 0, kills = 0, deaths = 0, captures = 0 },
+		lastFirstWinDay = 0,
+		receipts = {},
+		owned = {},
+		equipped = {},
+		tutorialDone = false,
+		lock = nil,
+	}
+end
+
+-- Complète les anciennes sauvegardes avec les champs ajoutés depuis.
+local function migrate(data: any): Data
+	local base = defaultData()
+	for key, value in base do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	for key, value in base.stats do
+		if data.stats[key] == nil then
+			data.stats[key] = value
+		end
+	end
+	data.version = DATA_VERSION
+	return data
+end
+
+local store: DataStore? = nil
+local save: (Player, boolean) -> boolean
+local profiles: { [Player]: Data } = {}
+local dirty: { [Player]: boolean } = {}
+
+local function keyFor(player: Player): string
+	return "u_" .. player.UserId
+end
+
+local function jobId(): string
+	return if game.JobId ~= "" then game.JobId else "studio"
+end
+
+local function initStore()
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.Data.StoreName)
+	end)
+	if ok then
+		store = result
+	else
+		DataService.available = false
+		warn("[Pétaradeurs] DataStore indisponible, données en mémoire seulement :", result)
+	end
+end
+
+----------------------------------------------------------------------
+-- Chargement
+----------------------------------------------------------------------
+local function tryLoad(player: Player, steal: boolean): Data?
+	local ds = store :: DataStore
+	local lockedByUs = false
+	local ok, result = pcall(function()
+		return ds:UpdateAsync(keyFor(player), function(old)
+			local data = migrate(old or defaultData())
+			local lock = data.lock
+			if
+				lock
+				and lock.job ~= jobId()
+				and os.time() - lock.time < Config.Data.SessionLockTimeout
+				and not steal
+			then
+				return nil -- un autre serveur tient ces données : on n'écrit pas
+			end
+			data.lock = { job = jobId(), time = os.time() }
+			lockedByUs = true
+			return data
+		end)
+	end)
+	if ok and lockedByUs and result then
+		return migrate(result)
+	end
+	if not ok then
+		warn("[Pétaradeurs] Échec de chargement pour", player.Name, result)
+		-- « Publish the place » / pas d'accès API : on passe en mémoire.
+		if typeof(result) == "string" and (result:find("publish") or result:find("API") or result:find("403")) then
+			DataService.available = false
+		end
+	end
+	return nil
+end
+
+function DataService.load(player: Player): Data
+	local data: Data? = nil
+	if store and DataService.available then
+		for attempt = 1, Config.Data.LoadAttempts do
+			-- Au dernier essai, on reprend le verrou : l'autre serveur est sans doute arrêté.
+			data = tryLoad(player, attempt == Config.Data.LoadAttempts)
+			if data or not DataService.available or not player.Parent then
+				break
+			end
+			task.wait(math.min(2 * attempt, 8))
+		end
+	end
+	if not data then
+		data = defaultData()
+		player:SetAttribute("DataInMemory", true)
+	end
+	profiles[player] = data :: Data
+	if player.Parent then
+		DataService.Loaded:Fire(player, data)
+	else
+		-- Le joueur est parti pendant le chargement : on rend le verrou tout de suite.
+		save(player, true)
+		profiles[player] = nil
+	end
+	return data :: Data
+end
+
+----------------------------------------------------------------------
+-- Sauvegarde
+----------------------------------------------------------------------
+function save(player: Player, release: boolean): boolean
+	local data = profiles[player]
+	if not data or not store or not DataService.available or player:GetAttribute("DataInMemory") then
+		return false
+	end
+	local ds = store :: DataStore
+	for attempt = 1, 3 do
+		local stolen = false
+		local ok, err = pcall(function()
+			ds:UpdateAsync(keyFor(player), function(old)
+				-- Ne jamais écraser des données reprises par un autre serveur.
+				if old and old.lock and old.lock.job ~= jobId() then
+					stolen = true
+					return nil
+				end
+				stolen = false
+				local copy = table.clone(data)
+				copy.lock = if release then nil else { job = jobId(), time = os.time() }
+				return copy
+			end)
+		end)
+		if ok and stolen then
+			-- Un autre serveur a repris le joueur : on arrête d'écrire ici.
+			warn("[Pétaradeurs] Données reprises par un autre serveur pour", player.Name)
+			player:SetAttribute("DataInMemory", true)
+			return false
+		end
+		if ok then
+			dirty[player] = nil
+			return true
+		end
+		warn("[Pétaradeurs] Échec de sauvegarde pour", player.Name, err)
+		task.wait(attempt)
+	end
+	return false
+end
+
+function DataService.get(player: Player): Data?
+	return profiles[player]
+end
+
+-- Modifie les données et les marque à sauvegarder.
+function DataService.update(player: Player, fn: (Data) -> ())
+	local data = profiles[player]
+	if data then
+		fn(data)
+		dirty[player] = true
+	end
+end
+
+-- Sauvegarde immédiate (après un achat, par exemple).
+function DataService.saveNow(player: Player): boolean
+	return save(player, false)
+end
+
+function DataService.init()
+	initStore()
+	Players.PlayerRemoving:Connect(function(player)
+		save(player, true)
+		profiles[player] = nil
+		dirty[player] = nil
+	end)
+	game:BindToClose(function()
+		if RunService:IsStudio() and not DataService.available then
+			return
+		end
+		local pending = 0
+		for player in profiles do
+			pending += 1
+			task.spawn(function()
+				save(player, true)
+				pending -= 1
+			end)
+		end
+		local started = os.clock()
+		while pending > 0 and os.clock() - started < 25 do
+			task.wait(0.2)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Config.Data.AutosaveInterval)
+			for player in profiles do
+				-- On rafraîchit aussi le verrou, même sans changement.
+				task.spawn(save, player, false)
+			end
+		end
+	end)
+end
+
+return DataService

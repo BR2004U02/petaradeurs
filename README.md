@@ -64,8 +64,29 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
    partie la rejoint en cours, à la place d'un bot.
 4. **Prise de chantier** : 3 zones (A manège, B grande roue tombée, C chamboule-tout).
    1 point toutes les 2 s par zone tenue, 300 points ou 8 minutes.
-5. Fin de manche : podium, titres rigolos, puis **Rejouer** (par défaut, nouvelle
+5. Fin de manche : podium, titres rigolos, **XP et Pièces gagnées**, puis **Rejouer** (par défaut, nouvelle
    partie 5 s plus tard) ou **Retour au lobby**.
+
+## Progression et sauvegarde
+
+- **Niveau de joueur** (1 à 100, puis prestige) et **niveau de classe** (1 à 20).
+  La progression débloque de la variété, jamais de la puissance : PV et dégâts
+  ne dépendent pas du niveau.
+- Classes de départ : Bagarreur et Pistonneur. Docteur Rustine au niveau 3,
+  Boumboum au 5, Fouine au 8, Gros Calibre au 10 (`Config.Classes.*.UnlockLevel`).
+- XP : kill, capture, soins (par tranche de 100 PV), titre de fin de manche,
+  manche terminée, victoire, première victoire du jour. L'objectif rapporte
+  autant que les kills. Pièces : manche terminée, victoire, kills (plafonnés),
+  passage de niveau. Toutes les valeurs sont dans `Config.Progression`.
+- Bandeau en haut à gauche : niveau, barre d'XP, Pièces et Sardines d'or.
+- **Sauvegarde** dans un DataStore (`Config.Data`), avec verrou de session
+  (un seul serveur écrit les données d'un joueur), essais multiples,
+  sauvegarde automatique toutes les 2 min, à la sortie et à l'arrêt du serveur.
+
+**Pour que la sauvegarde marche dans Studio**, il faut publier le jeu
+(File > Publish to Roblox) puis activer Game Settings > Security >
+*Enable Studio Access to API Services*. Sans ça, le jeu tourne avec des données
+en mémoire et l'affiche au joueur : rien n'est perdu côté code, mais rien n'est gardé.
 
 ## Organisation du code
 
@@ -75,6 +96,7 @@ src/shared/                 ReplicatedStorage.Shared
   Config.luau               TOUTES les valeurs de jeu (TTK, vitesses, règles, bots)
   WeaponMath.luau           Dégâts, chute de dégâts, dispersion, règles d'équipe
   Projectile.luau           Physique partagée des projectiles (rebonds, mèche)
+  Progression.luau          Courbes de niveau et règles de déblocage
   Net.luau                  RemoteEvents et dossier GameState
   Signal.luau, Sound.luau   Utilitaires
 src/server/                 ServerScriptService.Server
@@ -88,6 +110,8 @@ src/server/                 ServerScriptService.Server
   Services/GameService      Lobby, compte à rebours, partie, fin de manche
   Services/BotService       Bots basiques (pathfinding, visée imparfaite)
   Services/MapBuilder       Carte Port-Frites et lobby, construits en blocs
+  Services/DataService      Sauvegarde DataStore avec verrou de session
+  Services/ProgressionService XP, niveaux, Pièces, récompenses de fin de manche
 src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes

@@ -25,6 +25,8 @@ local BotService = require(script.Parent.BotService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
+local DataService = require(script.Parent.DataService)
+local ProgressionService = require(script.Parent.ProgressionService)
 
 local GameService = {}
 
@@ -110,7 +112,7 @@ end
 
 local function classFor(player: Player): string
 	local pending = player:GetAttribute("PendingClass")
-	if typeof(pending) == "string" and Config.Classes[pending] then
+	if typeof(pending) == "string" and Config.Classes[pending] and ProgressionService.isUnlocked(player, pending) then
 		return pending
 	end
 	return Config.DefaultClass
@@ -188,6 +190,7 @@ local function joinMatch(player: Player, team: string)
 	player.Neutral = false
 	player.Team = teamObjects[team]
 	statFor(player.DisplayName, team, false)
+	ProgressionService.joined(player)
 	spawnInMatch(player)
 end
 
@@ -199,6 +202,7 @@ local function startMatch(ready: { Player })
 	state.stats = {}
 	state.deaths = {}
 	CaptureMode.reset()
+	ProgressionService.matchStarted()
 	state.matchEnd = now() + Config.Match.Duration
 	gameState:SetAttribute("MatchEnd", state.matchEnd)
 
@@ -213,6 +217,7 @@ local function startMatch(ready: { Player })
 		player.Neutral = false
 		player.Team = teamObjects[team]
 		statFor(player.DisplayName, team, false)
+		ProgressionService.joined(player)
 	end
 	refillBots()
 	for _, player in ready do
@@ -296,7 +301,18 @@ local function endMatch(winner: string?)
 			player:SetAttribute("RespawnAt", nil)
 		end
 	end
-	remotes.MatchResults:FireAllClients(computeResults(winner))
+	local results = computeResults(winner)
+	-- Un titre de fin de manche rapporte de l'XP.
+	local titled = {}
+	for _, entry in results.titles do
+		titled[entry.name] = (titled[entry.name] or 0) + 1
+	end
+	local summaries = ProgressionService.matchEnded(winner, titled, matchTeamOf)
+	for _, player in Players:GetPlayers() do
+		local personal = table.clone(results)
+		personal.me = summaries[player]
+		remotes.MatchResults:FireClient(player, personal)
+	end
 end
 
 local function finishMatch()
@@ -368,6 +384,9 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 				stat.headshots += 1
 			end
 			if killer.player then
+				ProgressionService.kill(killer.player)
+			end
+			if killer.player then
 				local leaderstats = killer.player:FindFirstChild("leaderstats")
 				local kills = leaderstats and leaderstats:FindFirstChild("Kills")
 				if kills then
@@ -383,6 +402,11 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 		local deaths = leaderstats and leaderstats:FindFirstChild("Deaths")
 		if deaths and state.phase == "Match" then
 			(deaths :: IntValue).Value += 1
+		end
+		if state.phase == "Match" and player:GetAttribute("InMatch") then
+			DataService.update(player, function(data)
+				data.stats.deaths += 1
+			end)
 		end
 		if player:GetAttribute("InMatch") and state.phase == "Match" then
 			local at = now() + respawnDelay(player)
@@ -452,13 +476,20 @@ local function onPlayerAdded(player: Player)
 
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
-	for _, statName in { "Kills", "Deaths" } do
+	for _, statName in { "Niveau", "Kills", "Deaths" } do
 		local value = Instance.new("IntValue")
 		value.Name = statName
 		value.Parent = leaderstats
 	end
 	leaderstats.Parent = player
 
+	-- Les données se chargent pendant qu'on apparaît dans le lobby.
+	task.spawn(function()
+		DataService.load(player)
+		if player:GetAttribute("DataInMemory") then
+			notify(player, "Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)")
+		end
+	end)
 	spawnInLobby(player)
 end
 
@@ -474,6 +505,12 @@ end
 
 local function onChooseClass(player: Player, className: any)
 	if typeof(className) ~= "string" or not Config.Classes[className] then
+		return
+	end
+	if not ProgressionService.isUnlocked(player, className) then
+		local class = Config.Classes[className]
+		notify(player, class.DisplayName .. " se débloque au niveau " .. tostring(class.UnlockLevel))
+		player:SetAttribute("PendingClass", player:GetAttribute("Class"))
 		return
 	end
 	player:SetAttribute("PendingClass", className)
@@ -638,9 +675,17 @@ function GameService.init()
 
 	Combatants.Died:Connect(onDied)
 	Combatants.Damaged:Connect(onDamaged)
+	Combatants.Healed:Connect(function(target: Combatants.Info, amount: number, healer: Combatants.Info?)
+		if state.phase == "Match" and healer and healer.player and healer ~= target then
+			ProgressionService.healed(healer.player, amount)
+		end
+	end)
 	CaptureMode.ZoneCaptured:Connect(function(zoneId: string, team: string, capturers: { Combatants.Info })
 		for _, info in capturers do
 			statFor(info.name, team, info.isBot).captures += 1
+			if info.player then
+				ProgressionService.capture(info.player)
+			end
 		end
 		notify(nil, Config.Teams[team].Name .. " prend le chantier " .. zoneId .. " !")
 	end)

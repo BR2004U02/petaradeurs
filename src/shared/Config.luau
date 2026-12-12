@@ -206,6 +206,7 @@ Config.Weapons = {
 ----------------------------------------------------------------------
 Config.Classes = {
 	Bagarreur = {
+		UnlockLevel = 1,
 		DisplayName = "Bagarreur",
 		Role = "Assaut polyvalent",
 		Health = 150,
@@ -218,6 +219,7 @@ Config.Classes = {
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
 	},
 	Pistonneur = {
+		UnlockLevel = 1,
 		DisplayName = "Pistonneur",
 		Role = "Tireur d'élite",
 		Health = 110,
@@ -230,6 +232,7 @@ Config.Classes = {
 		Scale = { Height = 1.05, Width = 0.7, Depth = 0.75, Head = 0.95 },
 	},
 	GrosCalibre = {
+		UnlockLevel = 10,
 		DisplayName = "Gros Calibre",
 		Role = "Soldat lourd, tient une zone",
 		Health = 260,
@@ -242,6 +245,7 @@ Config.Classes = {
 		Scale = { Height = 1.05, Width = 1.0, Depth = 1.0, Head = 0.95 },
 	},
 	DocteurRustine = {
+		UnlockLevel = 3,
 		DisplayName = "Docteur Rustine",
 		Role = "Soigneur",
 		Health = 125,
@@ -253,6 +257,7 @@ Config.Classes = {
 		Scale = { Height = 1.0, Width = 0.85, Depth = 0.85, Head = 1.0 },
 	},
 	Boumboum = {
+		UnlockLevel = 5,
 		DisplayName = "Boumboum",
 		Role = "Démolisseur, dégâts de zone",
 		Health = 175,
@@ -265,6 +270,7 @@ Config.Classes = {
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
 	},
 	Fouine = {
+		UnlockLevel = 8,
 		DisplayName = "Fouine",
 		Role = "Flanqueur rapide",
 		Health = 100,
@@ -352,6 +358,42 @@ Config.Combat = {
 	-- Vérification grossière de la vitesse (anti-triche simple) :
 	MaxHorizontalSpeed = 120, -- studs/s, couvre sprint, glissade, Ruade, Perchoir, tyrolienne
 	SpeedStrikesBeforeReset = 3, -- mesures consécutives trop rapides avant de ramener le joueur
+}
+
+----------------------------------------------------------------------
+-- Progression (XP, niveaux, Pièces)
+----------------------------------------------------------------------
+Config.Progression = {
+	MaxLevel = 100, -- puis prestige
+	LevelBaseXp = 250, -- niveau 2 en une partie (~300 XP)
+	LevelStepXp = 60, -- niveau 10 en environ deux heures de jeu
+	MaxClassLevel = 20,
+	ClassLevelBaseXp = 400,
+	ClassLevelStepXp = 100,
+	Xp = {
+		MatchComplete = 100,
+		Win = 50,
+		Kill = 10,
+		HealPer100 = 5, -- assistance ou soin de 100 PV
+		Capture = 15,
+		Title = 25,
+		FirstWinOfDay = 200,
+	},
+	Coins = {
+		MatchComplete = 40,
+		Win = 20,
+		PerKill = 2,
+		MaxFromKills = 20, -- 40 à 80 Pièces par partie
+		PerLevelUp = 100,
+	},
+	MinMatchTimeForReward = 90, -- secondes jouées pour compter la partie
+}
+
+Config.Data = {
+	StoreName = "PlayerData_v1",
+	AutosaveInterval = 120,
+	SessionLockTimeout = 600, -- un verrou plus vieux que 10 min est considéré comme abandonné
+	LoadAttempts = 6,
 }
 
 ----------------------------------------------------------------------
