@@ -57,6 +57,8 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Choix de classe (libère la souris) | M | Bouton Classe |
 | Casier, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
+| Messages rapides à l'équipe | T, puis 1 à 6 | Bouton 💬 du bandeau |
+| Ping sur la carte (« ! » pour l'équipe) | G | — |
 
 ## Déroulé d'une session
 
@@ -167,6 +169,9 @@ renvoie `Spawns`, `Zones` et `PayloadPath`, puis une ligne dans `MapBuilder.Maps
 - **Onglets qui s'allument** : Casier après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
 - **Onglet Réglages** : sensibilité de la souris, volume des effets, mode économie (moins de confettis, sans ombres ni contours), mode daltonien (la Fanfare Rouge en orange). Gardés dans la sauvegarde.
 - **Statistiques Roblox** (`Analytics`) : entonnoir du tutoriel (Creator Dashboard > Analytics > Onboarding), entrées et sorties de Pièces et de Sardines (Economy), fins de partie (`FinDePartie` : mode, classe, victoire). Rien n'est envoyé depuis Studio.
+- **Anti-AFK** : 60 s sans bouger ni tirer en partie (temps mort exclu), avertissement à 45 s, puis retour au port sans récompense et un bot prend la place (`Config.Match.AfkTimeout`).
+- **Social** (`SocialService`, `client/Controllers/Social`) : messages rapides prédéfinis dans la discussion Roblox, ping sur la carte, signalement d'un joueur (onglet Groupe, bouton ⚑, gardé dans le DataStore `Reports_v1`), blocage par la fenêtre Roblox (bouton 🚫), +10 % d'XP en fin de partie quand un ami Roblox joue sur le serveur (`Config.Social`).
+- **Partie de test entre bots** (Studio, bouton Exécuter / F8) : dans la barre de commande, `workspace:SetAttribute("TestDuration", 75) workspace:SetAttribute("TestBots", "Chantier")` (ou `Melee`, `Betonniere`, `WeekEnd`, `Premiere`). Le résumé s'affiche dans la Sortie.
 - **Traduction** : le texte source est en français. Pour les autres langues, activer la traduction automatique dans le Creator Dashboard (Localization) : à faire une fois le jeu publié.
 
 ## Organisation du code

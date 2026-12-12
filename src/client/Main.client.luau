@@ -2,7 +2,8 @@
 	Point d'entrée client des Pétaradeurs (prototype).
 	Contrôles PC : souris pour viser/tirer, Maj sprint, Espace saut (deux fois :
 	double saut), C ou Ctrl glissade, E ou Q capacité, F ou V corps à corps,
-	1 à 6 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping. Mobile : joystick, glisser pour viser, boutons à l'écran.
+	1 à 6 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping,
+	T messages rapides (puis 1 à 6), G ping sur la carte. Mobile : joystick, glisser pour viser, boutons à l'écran.
 ]]
 
 local Players = game:GetService("Players")
@@ -26,6 +27,7 @@ local Projectiles = require(Controllers.Projectiles)
 local Menu = require(Controllers.Menu)
 local Settings = require(Controllers.Settings)
 local Tutorial = require(Controllers.Tutorial)
+local Social = require(Controllers.Social)
 
 local player = Players.LocalPlayer
 
@@ -81,10 +83,14 @@ Hud.init({
 	onCycleMode = function()
 		Menu.cycleMode()
 	end,
+	onQuickChat = function()
+		Social.toggle()
+	end,
 })
 Menu.init()
 Settings.init()
 Tutorial.init()
+Social.init()
 LocalCharacter.init()
 Movement.init()
 Weapon.init()
@@ -122,13 +128,19 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		Hud.toggleMenu()
 	elseif key == Enum.KeyCode.B then
 		Menu.toggle()
+	elseif key == Enum.KeyCode.T then
+		Social.toggle()
+	elseif key == Enum.KeyCode.G then
+		Social.ping()
 	elseif key == Enum.KeyCode.Return then
 		if not player:GetAttribute("InMatch") then
 			setReady(not player:GetAttribute("Ready"))
 		end
 	else
 		local digit = table.find(DIGITS, key)
-		if digit and classOrder[digit] then
+		if digit and Social.isOpen() then
+			Social.say(digit)
+		elseif digit and classOrder[digit] then
 			chooseClass(classOrder[digit])
 		end
 	end

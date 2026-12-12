@@ -60,6 +60,7 @@ type Stat = {
 }
 
 local state = {
+	activity = {} :: { [Player]: { pos: Vector3, shot: number, t: number, warned: boolean? } }, -- anti-AFK
 	testBots = false, -- Studio : partie de test entre bots seulement (attribut TestBots du Workspace)
 	phase = "Lobby",
 	mode = Modes.Default,
@@ -776,6 +777,7 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	state.activity[player] = nil
 	state.respawns[player] = nil
 	state.deaths[player] = nil
 	state.onPad[player] = nil
@@ -864,6 +866,45 @@ local function readyLobbyPlayers(): { Player }
 	return list
 end
 
+-- Anti-AFK (design doc) : 60 s sans bouger ni tirer en partie, retour au port et un bot
+-- prend la place. Le temps passé mort ne compte pas.
+local function checkAfk(t: number)
+	if state.phase ~= "Match" then
+		table.clear(state.activity)
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local info = Combatants.forPlayer(player)
+		if not player:GetAttribute("InMatch") or not info or not info.alive then
+			local entry = state.activity[player]
+			if entry then
+				entry.t = t
+			end
+			continue
+		end
+		local pos = info.root.Position
+		local entry = state.activity[player]
+		if not entry or (pos - entry.pos).Magnitude > 3 or info.fire.lastShot ~= entry.shot then
+			state.activity[player] = { pos = pos, shot = info.fire.lastShot, t = t }
+		elseif t - entry.t >= Config.Match.AfkTimeout then
+			state.activity[player] = nil
+			player:SetAttribute("InMatch", false)
+			player:SetAttribute("Ready", false)
+			player:SetAttribute("RespawnAt", nil)
+			state.respawns[player] = nil
+			ProgressionService.forfeit(player)
+			notify(player, "Tu étais inactif : retour au port. Un bot a pris ta place.")
+			if not (Places.role() == "match" and Matchmaking.toLobby(player)) then
+				task.spawn(spawnInLobby, player)
+			end
+			task.defer(refillBots)
+		elseif t - entry.t >= Config.Match.AfkTimeout - 15 and not entry.warned then
+			entry.warned = true
+			notify(player, "Tu ne bouges plus : retour au port dans 15 s si tu restes inactif.")
+		end
+	end
+end
+
 local function slowTick()
 	local t = now()
 	Combatants.checkSpeeds()
@@ -887,6 +928,7 @@ local function slowTick()
 		end
 		state.onPad[player] = inside
 	end
+	checkAfk(t)
 	-- Réapparitions
 	for player, at in state.respawns do
 		if t >= at then

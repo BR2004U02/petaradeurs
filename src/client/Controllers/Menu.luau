@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -63,6 +64,7 @@ local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
 local busy = false
 local warnedMemory = false
+local reportingUserId: number? = nil -- onglet Groupe : joueur en cours de signalement
 
 local ui = Hud.ui
 
@@ -832,21 +834,54 @@ local function renderGroupe()
 	end
 	for _, other in others do
 		local c = card(scroll, { Size = UDim2.new(1, -10, 0, 42) })
+		if reportingUserId == other.UserId then
+			-- Signaler : choix du motif
+			for i, reason in Config.Social.ReportReasons do
+				smallButton(c, reason, Color3.fromRGB(255, 190, 170), {
+					Position = UDim2.new((i - 1) / #Config.Social.ReportReasons, 4, 0, 5),
+					Size = UDim2.new(1 / #Config.Social.ReportReasons, -8, 0, 32),
+				}, function()
+					reportingUserId = nil
+					request("Report", other.UserId, i)
+					Menu.render()
+				end)
+			end
+			continue
+		end
 		label(c, {
 			Position = UDim2.fromOffset(10, 4),
-			Size = UDim2.new(0.6, -10, 1, -8),
+			Size = UDim2.new(1, -110 - (if leader and not full then 90 else 0), 1, -8),
 			Text = other.DisplayName,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, 18)
 		if leader and not full then
 			smallButton(c, "Inviter", YELLOW, {
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -6, 0.5, 0),
-				Size = UDim2.new(0.38, 0, 0, 32),
+				Position = UDim2.new(1, -94, 0.5, 0),
+				Size = UDim2.fromOffset(84, 32),
 			}, function()
 				request("PartyInvite", other.UserId)
 			end)
 		end
+		smallButton(c, "⚑", Color3.fromRGB(255, 190, 170), {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -50, 0.5, 0),
+			Size = UDim2.fromOffset(40, 32),
+		}, function()
+			reportingUserId = other.UserId
+			showToast("Pourquoi signaler " .. other.DisplayName .. " ?")
+			Menu.render()
+		end)
+		smallButton(c, "🚫", WHITE, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.fromOffset(40, 32),
+		}, function()
+			-- Fenêtre Roblox de blocage (le joueur ne verra plus ses messages)
+			pcall(function()
+				StarterGui:SetCore("PromptBlockPlayer", other)
+			end)
+		end)
 	end
 
 	local private = card(right, {

@@ -1,6 +1,6 @@
 --[[
 	Net : crée (serveur) ou récupère (client) les RemoteEvents du jeu.
-	Client -> serveur : Fire, Melee, FireProjectile, UseAbility, ChooseClass, SetReady, Meta (fonction)
+	Client -> serveur : Fire, Melee, FireProjectile, UseAbility, ChooseClass, SetReady, QuickChat, Ping, Meta (fonction)
 	Serveur -> client : tout le reste
 ]]
 
@@ -28,6 +28,10 @@ local RELIABLE = {
 	"MatchResults",
 	"Notify",
 	"Profile",
+	"QuickChat",
+	"QuickChatFx",
+	"Ping",
+	"PingFx",
 }
 local UNRELIABLE = { "ShotFx" }
 local FUNCTIONS = { "Meta" } -- client -> serveur, avec réponse (achats, Casier)

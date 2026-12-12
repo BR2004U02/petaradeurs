@@ -436,6 +436,7 @@ Config.Match = {
 	ReplayCountdown = 5,
 	EndScreenTime = 10,
 	FillWithBots = true,
+	AfkTimeout = 60, -- secondes sans bouger ni tirer en partie : retour au port, un bot prend la place
 }
 
 ----------------------------------------------------------------------
@@ -566,6 +567,22 @@ Config.Payload = {
 	RollbackDelay = 10, -- laissée seule plus de 10 s, elle recule…
 	RollbackSpeed = 1.5,
 	Checkpoints = { 1 / 3, 2 / 3 }, -- …mais jamais avant le dernier point de passage
+}
+
+----------------------------------------------------------------------
+-- Social (jalon M7) : messages rapides, ping, signalements, bonus entre amis
+----------------------------------------------------------------------
+Config.Social = {
+	-- T puis 1 à 6 (ou bouton 💬) : messages prédéfinis, envoyés à son équipe
+	QuickChat = { "Besoin de soin !", "Suivez-moi !", "Zone A !", "Zone B !", "Zone C !", "Bien joué !" },
+	QuickChatCooldown = 1.5,
+	PingCooldown = 2, -- G : marque l'endroit visé pour son équipe
+	PingDuration = 4,
+	PingMaxDistance = 600,
+	FriendXpBonus = 0.1, -- +10 % d'XP en fin de partie si un ami Roblox joue sur le serveur
+	ReportStore = "Reports_v1",
+	ReportCooldown = 60,
+	ReportReasons = { "Triche", "Insultes", "Antijeu", "Autre" },
 }
 
 ----------------------------------------------------------------------

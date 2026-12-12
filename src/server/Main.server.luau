@@ -9,10 +9,12 @@ local ProgressionService = require(Services.ProgressionService)
 local MetaService = require(Services.MetaService)
 local CombatService = require(Services.CombatService)
 local GameService = require(Services.GameService)
+local SocialService = require(Services.SocialService)
 
 DataService.init()
 ProgressionService.init()
 MetaService.init()
+SocialService.init()
 CombatService.init()
 GameService.init()
 

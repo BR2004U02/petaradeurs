@@ -538,7 +538,7 @@ local function buildBand()
 	local band = frame(gui, {
 		Name = "Bandeau",
 		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.fromOffset(392, 42),
+		Size = UDim2.fromOffset(436, 42),
 		BackgroundTransparency = 0.3,
 	})
 	corner(band, 12)
@@ -560,6 +560,15 @@ local function buildBand()
 	}, function()
 		if callbacks.onOpenMenu then
 			callbacks.onOpenMenu()
+		end
+	end)
+	button(band, "💬", Color3.new(1, 1, 1), {
+		Name = "BoutonMessages",
+		Position = UDim2.fromOffset(392, 4),
+		Size = UDim2.fromOffset(40, 34),
+	}, function()
+		if callbacks.onQuickChat then
+			callbacks.onQuickChat()
 		end
 	end)
 	refs.bandLevel = text(band, { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(70, 34), Text = "Niv. 1" })

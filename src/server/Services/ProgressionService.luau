@@ -94,12 +94,22 @@ end
 ----------------------------------------------------------------------
 -- Événements de partie
 ----------------------------------------------------------------------
+-- Bonus d'XP de fin de partie (fraction), branché par SocialService (+10 % entre amis).
+ProgressionService.xpBonus = function(_player: Player): (number, string?)
+	return 0, nil
+end
+
 function ProgressionService.matchStarted()
 	tallies = {}
 end
 
 function ProgressionService.joined(player: Player)
 	tally(player)
+end
+
+-- Renvoyé de la partie (inactif) : pas de récompense de fin de manche.
+function ProgressionService.forfeit(player: Player)
+	tallies[player] = nil
 end
 
 function ProgressionService.kill(player: Player)
@@ -146,6 +156,12 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				coins = P.Coins.MatchComplete
 					+ (if won then P.Coins.Win else 0)
 					+ math.min(P.Coins.MaxFromKills, t.kills * P.Coins.PerKill)
+			end
+
+			local bonus, bonusName = ProgressionService.xpBonus(player)
+			if bonus > 0 then
+				xp = math.floor(xp * (1 + bonus))
+				table.insert(bonuses, bonusName or ("+" .. math.floor(bonus * 100) .. " % d'XP"))
 			end
 
 			local factor = ProgressionService.rewardMultiplier
