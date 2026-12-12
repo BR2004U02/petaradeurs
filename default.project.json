@@ -36,6 +36,7 @@
     },
     "Lighting": {
       "$properties": {
+        "Technology": "Voxel",
         "ClockTime": 17.4,
         "Brightness": 2.2,
         "GlobalShadows": true,

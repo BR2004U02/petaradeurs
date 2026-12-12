@@ -106,7 +106,7 @@ function Tutorial.init()
 	card = ui.frame(gui, {
 		Name = "Contremaitre",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 150),
+		Position = UDim2.new(0.5, 0, 0, 66), -- juste sous la barre du haut
 		Size = UDim2.fromOffset(560, 92),
 		BackgroundColor3 = PAPER,
 		Visible = false,
@@ -143,7 +143,8 @@ function Tutorial.init()
 	scale.Parent = card
 	local function updateScale()
 		local viewport = workspace.CurrentCamera.ViewportSize
-		scale.Scale = math.min(1, (viewport.X - 20) / 560)
+		-- Téléphone à l'horizontale : écran bas, on réduit aussi selon la hauteur
+		scale.Scale = math.min(1, (viewport.X - 20) / 560, viewport.Y / 620)
 	end
 	updateScale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)

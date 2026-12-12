@@ -7,6 +7,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Stats = game:GetService("Stats")
@@ -541,6 +542,17 @@ local function buildBand()
 		BackgroundTransparency = 0.3,
 	})
 	corner(band, 12)
+	-- Dans la barre du haut de Roblox, à droite de ses boutons (sinon ils cachent le niveau).
+	local function place()
+		local inset = GuiService.TopbarInset
+		if inset.Width > 0 then
+			band.Position = UDim2.fromOffset(inset.Min.X + 8, inset.Min.Y + math.max(0, (inset.Height - 42) / 2))
+		else
+			band.Position = UDim2.fromOffset(16, 64)
+		end
+	end
+	place()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	button(band, "🎒 Menu", YELLOW, {
 		Name = "BoutonMenu",
 		Position = UDim2.fromOffset(300, 4),

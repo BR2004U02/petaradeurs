@@ -60,6 +60,7 @@ type Stat = {
 }
 
 local state = {
+	testBots = false, -- Studio : partie de test entre bots seulement (attribut TestBots du Workspace)
 	phase = "Lobby",
 	mode = Modes.Default,
 	mutator = nil :: { [string]: any }?,
@@ -269,6 +270,9 @@ end
 
 -- Mode de la prochaine manche : celui du serveur de partie, sinon le choix du chef.
 local function pickMode(ready: { Player }): string
+	if state.testBots and Modes.get(workspace:GetAttribute("TestBots")) then
+		return workspace:GetAttribute("TestBots") :: string
+	end
 	local serverMode = Matchmaking.serverMode()
 	if serverMode and Modes.available(serverMode) then
 		return serverMode
@@ -332,6 +336,10 @@ local function startMatch(ready: { Player })
 	CaptureMode.reset()
 	ProgressionService.matchStarted()
 	state.matchEnd = now() + mode.Duration
+	local testDuration = workspace:GetAttribute("TestDuration")
+	if state.testBots and typeof(testDuration) == "number" then
+		state.matchEnd = now() + testDuration
+	end
 	gameState:SetAttribute("MatchEnd", state.matchEnd)
 
 	-- Répartition équilibrée des joueurs prêts, sans jamais séparer un groupe
@@ -508,6 +516,17 @@ local function endMatch(winner: string?)
 		end
 	end
 	local results = computeResults(winner)
+	if state.testBots then
+		print(
+			string.format(
+				"[Pétaradeurs] Test bots terminé : mode %s, carte %d, gagnant %s, %d titres",
+				state.mode,
+				state.mapIndex,
+				tostring(winner),
+				#results.titles
+			)
+		)
+	end
 	-- Un titre de fin de manche rapporte de l'XP.
 	local titled = {}
 	for _, entry in results.titles do
@@ -549,6 +568,10 @@ local function endMatch(winner: string?)
 end
 
 local function finishMatch()
+	if state.testBots then
+		state.testBots = false
+		workspace:SetAttribute("TestBots", nil)
+	end
 	clearMode()
 	PayloadMode.clear()
 	BotService.clear()
@@ -919,6 +942,16 @@ local function step(dt: number)
 
 	if state.phase == "Lobby" and Places.role() == "lobby" then
 		return -- la Place du Port ne lance pas de partie : Matchmaking téléporte les joueurs
+	elseif
+		state.phase == "Lobby"
+		and RunService:IsStudio()
+		and typeof(workspace:GetAttribute("TestBots")) == "string"
+	then
+		-- Studio (bouton Exécuter / F8) : workspace:SetAttribute("TestBots", "Chantier") lance une
+		-- partie entre bots, pour vérifier modes et cartes sans jouer. TestDuration (s) la raccourcit.
+		state.testBots = true
+		print("[Pétaradeurs] Test bots : " .. tostring(workspace:GetAttribute("TestBots")))
+		startMatch({})
 	elseif state.phase == "Lobby" then
 		local ready = readyLobbyPlayers()
 		if #ready > 0 then
@@ -998,14 +1031,14 @@ local function step(dt: number)
 				else
 					endMatch(PayloadMode.winner())
 				end
-			elseif humansTotal() == 0 then
+			elseif humansTotal() == 0 and not state.testBots then
 				endMatch(nil)
 			end
 		elseif isFfa() then
 			local top = gameState:GetAttribute("FfaTop") or 0
 			if top >= (mode.KillTarget or 20) or t >= state.matchEnd then
 				endMatch(gameState:GetAttribute("FfaLeader"))
-			elseif humansTotal() == 0 then
+			elseif humansTotal() == 0 and not state.testBots then
 				endMatch(nil)
 			end
 		elseif
@@ -1018,7 +1051,7 @@ local function step(dt: number)
 				elseif scores.Bleu > scores.Rouge then "Bleu"
 				else nil
 			endMatch(winner)
-		elseif humansTotal() == 0 then
+		elseif humansTotal() == 0 and not state.testBots then
 			endMatch(nil) -- plus aucun joueur humain
 		end
 	elseif state.phase == "End" then
