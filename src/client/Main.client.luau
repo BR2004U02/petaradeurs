@@ -1,9 +1,11 @@
 --[[
 	Point d'entrée client des Pétaradeurs (prototype).
-	Contrôles PC : souris pour viser/tirer, Maj sprint, Espace saut (deux fois :
-	double saut), C ou Ctrl glissade, E ou Q capacité, F ou V corps à corps,
-	1 à 6 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping,
-	T messages rapides (puis 1 à 6), G ping sur la carte. Mobile : joystick, glisser pour viser, boutons à l'écran.
+	Contrôles PC et manette : touches du registre Shared.Controls (modifiables
+	dans Réglages > Commandes). Par défaut : souris pour viser/tirer, Maj sprint,
+	Espace saut (deux fois : double saut), C ou Ctrl glissade, E ou Q capacité,
+	F ou V corps à corps, Entrée JOUER, M classes, B menu, F3 FPS et ping,
+	T messages rapides, G ping sur la carte. Fixes : 1 à 6 classe ou message rapide.
+	Mobile : joystick, glisser pour viser, boutons à l'écran.
 ]]
 
 local Players = game:GetService("Players")
@@ -29,6 +31,7 @@ local Settings = require(Controllers.Settings)
 local Tutorial = require(Controllers.Tutorial)
 local Social = require(Controllers.Social)
 local Translator = require(Controllers.Translator)
+local Input = require(Controllers.Input)
 
 local player = Players.LocalPlayer
 
@@ -100,59 +103,59 @@ Ability.init()
 Projectiles.init()
 
 ----------------------------------------------------------------------
--- Entrées clavier / souris
+-- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
+-- Les touches viennent du registre et des Réglages > Commandes du joueur.
 ----------------------------------------------------------------------
-UserInputService.InputBegan:Connect(function(input, processed)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if not processed then
-			Weapon.setTrigger(true)
+local function onPress(fn: () -> ()): (boolean) -> ()
+	return function(pressed: boolean)
+		if pressed then
+			fn()
 		end
-		return
 	end
-	if processed then
-		return
-	end
-	local key = input.KeyCode
-	if key == Enum.KeyCode.LeftShift then
-		Movement.setSprintHeld(true)
-	elseif key == Enum.KeyCode.C or key == Enum.KeyCode.LeftControl then
-		Movement.slide()
-	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.Q then
-		Ability.use()
-	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.V then
-		Weapon.melee()
-	elseif key == Config.Debug.PerfOverlayKey then
-		Hud.togglePerf()
-	elseif key == Enum.KeyCode.M then
+end
+
+Input.init({
+	Fire = function(pressed: boolean)
+		Weapon.setTrigger(pressed)
+	end,
+	Ability = onPress(Ability.use),
+	Melee = onPress(Weapon.melee),
+	Jump = onPress(Movement.jump),
+	Sprint = function(pressed: boolean)
+		Movement.setSprintHeld(pressed)
+	end,
+	Slide = onPress(Movement.slide),
+	Ready = onPress(function()
+		if not player:GetAttribute("InMatch") then
+			setReady(not player:GetAttribute("Ready"))
+		end
+	end),
+	ClassMenu = onPress(function()
 		if Menu.isOpen() then
 			Menu.setOpen(false)
 		end
 		Hud.toggleMenu()
-	elseif key == Enum.KeyCode.B then
+	end),
+	Menu = onPress(function()
 		Menu.toggle()
-	elseif key == Enum.KeyCode.T then
+	end),
+	QuickChat = onPress(function()
 		Social.toggle()
-	elseif key == Enum.KeyCode.G then
-		Social.ping()
-	elseif key == Enum.KeyCode.Return then
-		if not player:GetAttribute("InMatch") then
-			setReady(not player:GetAttribute("Ready"))
-		end
-	else
-		local digit = table.find(DIGITS, key)
-		if digit and Social.isOpen() then
-			Social.say(digit)
-		elseif digit and classOrder[digit] then
-			chooseClass(classOrder[digit])
-		end
-	end
-end)
+	end),
+	Ping = onPress(Social.ping),
+	Perf = onPress(Hud.togglePerf),
+})
 
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		Weapon.setTrigger(false)
-	elseif input.KeyCode == Enum.KeyCode.LeftShift then
-		Movement.setSprintHeld(false)
+-- Chiffres 1 à 6 (fixes) : classe, ou message rapide quand la roue est ouverte.
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or Input.isCapturing() then
+		return
+	end
+	local digit = table.find(DIGITS, input.KeyCode)
+	if digit and Social.isOpen() then
+		Social.say(digit)
+	elseif digit and classOrder[digit] then
+		chooseClass(classOrder[digit])
 	end
 end)
 

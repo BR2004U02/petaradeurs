@@ -4,7 +4,9 @@
 	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
-	- Groupe : inviter, parties privées. Réglages : sensibilité, qualité, daltonien, son.
+	- Groupe : inviter, parties privées.
+	- Réglages : Général (sensibilité, qualité, daltonien, son, langue) et
+	  Commandes (touches du registre Shared.Controls, changées par le joueur).
 	Les onglets s'allument au fil des premières parties (Config.Onboarding.TabUnlocks).
 	Le serveur envoie le profil à chaque changement ; le menu ne fait que l'afficher
 	et demander des actions (le serveur vérifie tout).
@@ -26,6 +28,8 @@ local Clock = require(Shared.Clock)
 local Modes = require(Shared.Modes)
 local Hud = require(script.Parent.Hud)
 local Settings = require(script.Parent.Settings)
+local Input = require(script.Parent.Input)
+local Controls = require(Shared.Controls)
 
 local Menu = {}
 
@@ -65,6 +69,8 @@ local productPrices: { [number]: number } = {}
 local busy = false
 local warnedMemory = false
 local reportingUserId: number? = nil -- onglet Groupe : joueur en cours de signalement
+local reglagesPage = "general" -- onglet Réglages : "general" ou "commandes"
+local waitingKey: { id: string, slot: string }? = nil -- Commandes : touche en attente
 
 local ui = Hud.ui
 
@@ -941,14 +947,14 @@ local function saveSettings(values: any)
 	Menu.render()
 end
 
-local function renderReglages()
+local function renderGeneral(body: ScrollingFrame)
 	local values = table.clone(Settings.values)
 	local list = Instance.new("UIListLayout")
 	list.Padding = UDim.new(0, 10)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = content
+	list.Parent = body
 	local function row(order: number, title: string, hint: string): Frame
-		local r = card(content, { Size = UDim2.new(1, 0, 0, 70), LayoutOrder = order })
+		local r = card(body, { Size = UDim2.new(1, -14, 0, 70), LayoutOrder = order })
 		label(r, {
 			Position = UDim2.fromOffset(14, 6),
 			Size = UDim2.new(0.55, 0, 0, 32),
@@ -1029,6 +1035,154 @@ local function renderReglages()
 		values.lang = LANG_NEXT[current]
 		saveSettings(values)
 	end)
+end
+
+-- Copie modifiable des touches actuelles.
+local function copyBinds(): Controls.Binds
+	local out = {}
+	for id, b in Input.binds() do
+		out[id] = table.clone(b)
+	end
+	return out
+end
+
+local function renderCommandes(body: ScrollingFrame)
+	local values = table.clone(Settings.values)
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 6)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = body
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	local top =
+		ui.frame(body, { Size = UDim2.new(1, -14, 0, 56), LayoutOrder = nextOrder(), BackgroundTransparency = 1 })
+	label(top, {
+		Size = UDim2.new(1, -200, 1, 0),
+		Text = if Hud.isTouch()
+			then "Sur téléphone, les commandes sont les boutons à l'écran. Ces touches servent avec un clavier ou une manette."
+			else "Clique sur une touche puis appuie sur la nouvelle. Échap : annuler · Retour arrière : effacer.",
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 17)
+	smallButton(top, "↺ Tout réinitialiser", WHITE, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(190, 44),
+	}, function()
+		values.binds = {}
+		saveSettings(values)
+		showToast("Touches par défaut remises", true)
+	end)
+
+	local COLUMNS = { k1 = "Touche 1", k2 = "Touche 2", g = "Manette" }
+	local function slotX(slot: string): number
+		return if slot == "g" then -8 elseif slot == "k2" then -156 else -304
+	end
+	local header =
+		ui.frame(body, { Size = UDim2.new(1, -14, 0, 26), LayoutOrder = nextOrder(), BackgroundTransparency = 1 })
+	for _, slot in Controls.Slots do
+		label(header, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, slotX(slot), 0, 0),
+			Size = UDim2.fromOffset(140, 26),
+			Text = COLUMNS[slot],
+			TextColor3 = GREY,
+		}, 16)
+	end
+
+	local binds = Input.binds()
+	for _, category in Controls.Categories do
+		label(body, {
+			Size = UDim2.new(1, -14, 0, 30),
+			LayoutOrder = nextOrder(),
+			Text = category,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 22)
+		for _, action in Controls.Actions do
+			if action.Category == category then
+				local r = card(body, { Size = UDim2.new(1, -14, 0, 52), LayoutOrder = nextOrder() })
+				label(r, {
+					Position = UDim2.fromOffset(14, 0),
+					Size = UDim2.new(1, -470, 1, 0),
+					Text = action.Name,
+					TextWrapped = true,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}, 19)
+				for _, slot in Controls.Slots do
+					local name = (binds[action.Id] :: any)[slot]
+					local waiting = waitingKey ~= nil and waitingKey.id == action.Id and waitingKey.slot == slot
+					local text = if waiting
+						then "Appuie…"
+						elseif slot == "g" then Controls.keyName(name)
+						else (if name == "" then "—" else Input.keyText(name))
+					smallButton(r, text, if waiting then YELLOW else WHITE, {
+						AnchorPoint = Vector2.new(1, 0.5),
+						Position = UDim2.new(1, slotX(slot), 0.5, 0),
+						Size = UDim2.fromOffset(140, 40),
+					}, function()
+						local id = action.Id
+						waitingKey = { id = id, slot = slot }
+						Menu.render()
+						Input.capture(Controls.slotKind(slot), function(key: string?)
+							waitingKey = nil
+							if key == nil then
+								Menu.render()
+								return
+							end
+							if not Controls.allowed(slot, key) then
+								showToast("Cette touche est réservée", false)
+								Menu.render()
+								return
+							end
+							local edited = copyBinds()
+							local swapped = Controls.assign(edited, id, slot, key)
+							values.binds = Controls.diff(edited)
+							saveSettings(values)
+							local other = swapped and Controls.get(swapped)
+							if other then
+								local shown = if slot == "g" then Controls.keyName(key) else Input.keyText(key)
+								showToast(string.format("Touche %s retirée de « %s »", shown, other.Name), true)
+							end
+						end)
+					end)
+				end
+			end
+		end
+	end
+end
+
+local function renderReglages()
+	local pages = { { "general", "⚙️ Général" }, { "commandes", "🎮 Commandes" } }
+	for i, page in pages do
+		smallButton(content, page[2], if reglagesPage == page[1] then YELLOW else WHITE, {
+			Position = UDim2.fromOffset((i - 1) * 170, 0),
+			Size = UDim2.fromOffset(160, 40),
+		}, function()
+			reglagesPage = page[1]
+			Menu.render()
+		end)
+	end
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "Page"
+	body.Position = UDim2.fromOffset(0, 50)
+	body.Size = UDim2.new(1, 0, 1, -50)
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ScrollBarThickness = 8
+	body.ScrollBarImageColor3 = INK
+	body.CanvasSize = UDim2.new()
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.Parent = content
+	if reglagesPage == "commandes" then
+		renderCommandes(body)
+	else
+		renderGeneral(body)
+	end
 end
 
 ----------------------------------------------------------------------

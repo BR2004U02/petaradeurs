@@ -6,6 +6,7 @@
 	- Mode daltonien : la Fanfare Rouge passe en orange, chez ce joueur seulement.
 	- Volume des effets sonores.
 	- Langue : automatique (langue du compte Roblox), français ou anglais.
+	- Commandes : touches changées par le joueur (registre Shared.Controls).
 	Les valeurs sont gardées dans la sauvegarde (action Meta « SaveSettings »).
 ]]
 
@@ -24,12 +25,20 @@ local Controllers = script.Parent
 local Effects = require(Controllers.Effects)
 local Translator = require(Controllers.Translator)
 local Hud = require(Controllers.Hud)
+local Input = require(Controllers.Input)
 
 local Settings = {}
 
-export type Values = { sens: number, low: boolean, colorblind: boolean, volume: number, lang: string? }
+export type Values = {
+	sens: number,
+	low: boolean,
+	colorblind: boolean,
+	volume: number,
+	lang: string?,
+	binds: { [string]: { [string]: string } }?, -- seulement les touches changées
+}
 
-Settings.values = { sens = 1, low = false, colorblind = false, volume = 1, lang = "auto" } :: Values
+Settings.values = { sens = 1, low = false, colorblind = false, volume = 1, lang = "auto", binds = {} } :: Values
 
 local RED = Config.Teams.Rouge.Color
 local ORANGE = Color3.fromRGB(255, 150, 20)
@@ -91,6 +100,7 @@ function Settings.apply(values: Values, fromUser: boolean?)
 	Config.Teams.Rouge.Color = if values.colorblind then ORANGE else RED
 	applyToAll()
 	Translator.setChoice(values.lang)
+	Input.setBinds(values.binds)
 end
 
 -- Mesure les images par seconde une fois en jeu ; sous le seuil, mode économie.

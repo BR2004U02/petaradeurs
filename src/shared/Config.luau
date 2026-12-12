@@ -412,7 +412,7 @@ Config.Zipline = {
 ----------------------------------------------------------------------
 Config.Debug = {
 	ShowTtkOnDummies = true, -- annonce le temps pour abattre un mannequin du stand de tir
-	PerfOverlayKey = Enum.KeyCode.F3,
+	-- La touche du compteur FPS/ping (F3 par défaut) est dans Shared.Controls.
 }
 
 ----------------------------------------------------------------------

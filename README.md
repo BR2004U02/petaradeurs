@@ -40,7 +40,18 @@ Réglage conseillé dans **Game Settings > Avatar** : type d'avatar **R15**.
 
 Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou plus.
 
+> **Ajouter une fonctionnalité ?** Suivre le carnet de procédures
+> [docs/AJOUTER-UNE-FONCTIONNALITE.md](docs/AJOUTER-UNE-FONCTIONNALITE.md) (touches,
+> traduction, schéma pour l'admin, tests, publication).
+
 ## Contrôles
+
+Touches par défaut ci-dessous. Chaque joueur peut les changer dans
+**Menu > Réglages > Commandes** (deux touches clavier et un bouton de manette par
+action, sauvegardés dans son profil). Elles viennent toutes du registre
+`src/shared/Controls.luau`. À la manette : RT tirer, LB capacité, RB corps à corps,
+A sauter, B glissade, L3 sprint, X JOUER, Y menu, croix haut classes, gauche
+messages rapides, droite ping.
 
 | Action | PC | Mobile |
 |---|---|---|
@@ -299,3 +310,16 @@ deux fois, même quand la sauvegarde échoue.
   (Objet, Materiau) : « Caisse / Metal » habille tous les renforts de toutes les caisses.
 - **Mode économie automatique** : si l'appareil tourne sous 35 FPS après l'arrivée en jeu
   (`Config.Performance`), le mode économie s'active et le joueur est prévenu.
+
+## Commandes et données pour l'admin (M8)
+
+- `src/shared/Controls.luau` : registre unique des actions du joueur (touches
+  clavier, manette). `src/client/Controllers/Input.luau` les branche
+  (ContextActionService au-dessus des contrôles Roblox), et l'onglet
+  Réglages > Commandes les affiche et les fait changer (échange automatique si la
+  touche est déjà prise, Retour arrière pour effacer, « Tout réinitialiser »).
+  Le serveur ne garde que les changements valides (`Controls.sanitize`).
+- `src/shared/Schema.luau` : description de chaque champ des fiches d'armes, de
+  capacités et de classes (type, limites, unité, groupe) et liste des matériaux
+  des objets 3D. La future plateforme admin en tirera ses formulaires ;
+  `tests/schema.test.luau` vérifie que chaque champ de `Config` y est déclaré.

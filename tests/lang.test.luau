@@ -36,9 +36,15 @@ same(
 	"🔒 🎒 Locker opens after 2 more matches.\nGo have some fun first!"
 )
 same(
-	"Bien ! Maintenant, tire sur trois mannequins différents (clic gauche).  (2/3)",
-	"Good! Now shoot three different dummies (left click).  (2/3)"
+	"Bien ! Maintenant, tire sur trois mannequins différents (Clic gauche).  (2/3)",
+	"Good! Now shoot three different dummies (Left click).  (2/3)"
 )
+same(
+	"Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · M : classes · B : menu et groupe",
+	"Yellow circle or Enter: PLAY · 1 to 6: class · M: classes · B: menu and party"
+)
+same("Perchoir [Clic droit]", "Perch [Right click]")
+same("Touche F retirée de « Corps à corps »", "Key F removed from “Melee”")
 same("⭐ Passe premium : 800 🐟", "⭐ Premium pass: 800 🐟")
 same("Lulu Rivet", "Lulu Rivet") -- les noms restent
 same("12:30", "12:30")
@@ -89,7 +95,12 @@ local IGNORE = {
 	["Partie entre amis +"] = true,
 	["ta prochaine partie"] = true,
 }
-local LOG_FILES = { ["server/Services/Analytics.luau"] = true, ["shared/Lang.luau"] = true }
+-- Fichiers sans texte affiché aux joueurs (journaux, et libellés de la future admin en français).
+local LOG_FILES = {
+	["server/Services/Analytics.luau"] = true,
+	["shared/Lang.luau"] = true,
+	["shared/Schema.luau"] = true,
+}
 
 local function scan(dir, rel)
 	for _, name in fs.readDir(dir) do

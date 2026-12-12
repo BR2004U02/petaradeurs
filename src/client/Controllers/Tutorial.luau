@@ -7,7 +7,6 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,6 +15,8 @@ local Net = require(Shared.Net)
 local Controllers = script.Parent
 local Hud = require(Controllers.Hud)
 local LocalCharacter = require(Controllers.LocalCharacter)
+local Movement = require(Controllers.Movement)
+local Input = require(Controllers.Input)
 
 local Tutorial = {}
 
@@ -42,10 +43,17 @@ local function lines(): { [number]: string }
 	return {
 		[1] = if touch
 			then "Salut l'apprenti ! Je suis le contremaître. Cours jusqu'au stand de tir avec le joystick, et saute un coup !"
-			else "Salut l'apprenti ! Je suis le contremaître. Cours jusqu'au stand de tir (Maj pour sprinter) et saute un coup (Espace) !",
+			else string.format(
+				"Salut l'apprenti ! Je suis le contremaître. Cours jusqu'au stand de tir (%s pour sprinter) et saute un coup (%s) !",
+				Input.label("Sprint"),
+				Input.label("Jump")
+			),
 		[2] = if touch
 			then "Bien ! Maintenant, tire sur trois mannequins différents avec le gros bouton de tir."
-			else "Bien ! Maintenant, tire sur trois mannequins différents (clic gauche).",
+			else string.format(
+				"Bien ! Maintenant, tire sur trois mannequins différents (%s).",
+				Input.label("Fire")
+			),
 		[3] = "Parfait, t'es prêt. Entre dans le cercle JOUER pour ta première partie !",
 		[4] = "Prends les cercles A, B et C. Les bots sont gentils aujourd'hui, profites-en !",
 	}
@@ -176,6 +184,7 @@ function Tutorial.init()
 		refresh()
 	end)
 	player:GetAttributeChangedSignal("TutorialHits"):Connect(refresh)
+	Input.Changed:Connect(refresh)
 	player:GetAttributeChangedSignal("InMatch"):Connect(function()
 		if player:GetAttribute("InMatch") and currentStep() == 4 then
 			matchCardUntil = os.clock() + 10
@@ -183,7 +192,7 @@ function Tutorial.init()
 		refresh()
 	end)
 
-	UserInputService.JumpRequest:Connect(function()
+	Movement.Jumped:Connect(function()
 		if currentStep() == 1 then
 			jumped = true
 		end

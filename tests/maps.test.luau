@@ -10,6 +10,28 @@ H.services.Lighting = game:GetService("Lighting")
 H.globals = { workspace = workspace, Instance = roblox.Instance, Random = H.Random }
 
 local MapBuilder = H.load("server/Services", "MapBuilder")
+local Schema = H.load("shared", "Schema")
+
+-- Objets 3D découpés par matériau : chaque pièce porte un Materiau connu du
+-- schéma (l'admin posera une texture par couple Objet / Materiau).
+local function checkProps(mapName, root)
+	local objects = 0
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and d:GetAttribute("Objet") then
+			objects += 1
+			for _, p in d:GetChildren() do
+				if p:IsA("BasePart") then
+					local m = p:GetAttribute("Materiau")
+					check(
+						m ~= nil and table.find(Schema.Materials, m) ~= nil and p.Name == m,
+						mapName .. " : pièce " .. d.Name .. "/" .. p.Name .. " sans Materiau du schéma"
+					)
+				end
+			end
+		end
+	end
+	return objects
+end
 
 local function countParts(root)
 	local n = 0
@@ -31,7 +53,7 @@ for _, def in MapBuilder.Maps do
 		local map = workspace:FindFirstChild("Map")
 		check(map ~= nil and map:FindFirstChild("Zones") ~= nil, def.Name .. " : dossier Map.Zones")
 		local parts = countParts(map)
-		print(def.Name, parts, "pièces")
+		print(def.Name, parts, "pièces", checkProps(def.Name, map), "objets découpés")
 		check(parts < 2500, def.Name .. " : budget de pièces (" .. parts .. ")")
 		-- Symétrie du chemin
 		local path = result.PayloadPath

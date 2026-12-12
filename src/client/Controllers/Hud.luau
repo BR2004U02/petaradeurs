@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Modes = require(Shared.Modes)
 local Net = require(Shared.Net)
+local Input = require(script.Parent.Input)
 
 local player = Players.LocalPlayer
 local gameState = Net.gameState()
@@ -366,9 +367,7 @@ local function buildLobbyPanel()
 		Position = UDim2.fromOffset(12, 36),
 		Size = UDim2.new(1, -24, 0, 22),
 		TextColor3 = Color3.fromRGB(220, 220, 220),
-		Text = if isTouch
-			then "Entre dans le cercle jaune ou appuie sur JOUER"
-			else "Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · M : classes · B : menu et groupe",
+		Text = "",
 	})
 	refs.lobbyPanel = panel
 
@@ -697,6 +696,10 @@ function Hud.init(cb: { [string]: (...any) -> () })
 	buildBand()
 	buildPerfOverlay()
 	buildTouchControls()
+	Hud.refreshKeys()
+	Input.Changed:Connect(function()
+		Hud.refreshKeys()
+	end)
 end
 
 function Hud.togglePerf()
@@ -770,8 +773,40 @@ function Hud.refreshClasses()
 	end
 end
 
+-- Rappel des touches au lobby (suit Réglages > Commandes).
+local function lobbyHintText(): string
+	if isTouch then
+		return "Entre dans le cercle jaune ou appuie sur JOUER"
+	end
+	local parts = {}
+	local ready, classes, menu = Input.label("Ready"), Input.label("ClassMenu"), Input.label("Menu")
+	table.insert(parts, if ready ~= "" then "Cercle jaune ou " .. ready .. " : JOUER" else "Cercle jaune : JOUER")
+	table.insert(parts, "1 à 6 : classe")
+	if classes ~= "" then
+		table.insert(parts, classes .. " : classes")
+	end
+	if menu ~= "" then
+		table.insert(parts, menu .. " : menu et groupe")
+	end
+	return table.concat(parts, " · ")
+end
+
+local abilityState = { name = "", remaining = 0, cooldown = 1 }
+
+-- Les touches ont changé (Réglages > Commandes, ou passage à la manette).
+function Hud.refreshKeys()
+	if refs.lobbyHint then
+		refs.lobbyHint.Text = lobbyHintText()
+	end
+	if refs.abilityText and abilityState.name ~= "" then
+		Hud.setAbility(abilityState.name, abilityState.remaining, abilityState.cooldown)
+	end
+end
+
 function Hud.setAbility(name: string, remaining: number, cooldown: number)
-	local key = if isTouch then "" else " [E]"
+	abilityState.name, abilityState.remaining, abilityState.cooldown = name, remaining, cooldown
+	local label = Input.label("Ability")
+	local key = if isTouch or label == "" then "" else " [" .. label .. "]"
 	if remaining <= 0 then
 		refs.abilityText.Text = name .. key
 		refs.abilityFill.Size = UDim2.fromScale(1, 1)

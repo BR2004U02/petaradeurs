@@ -22,6 +22,9 @@ local M = Config.Movement
 
 local Movement = {}
 
+local jumpedEvent = Instance.new("BindableEvent")
+Movement.Jumped = jumpedEvent.Event -- chaque saut du personnage (tutoriel)
+
 local sprintHeld = false
 local firingHeld = false
 local sprinting = false
@@ -205,6 +208,20 @@ local function onJumpRequest()
 	end
 end
 
+-- Touche de saut du registre (Input) : la touche Espace de Roblox est prise
+-- par Input, on fait donc le saut nous-mêmes, puis le double saut.
+function Movement.jump()
+	local humanoid = LocalCharacter.humanoid
+	local riding = ride ~= nil
+	onJumpRequest()
+	if humanoid and not riding and LocalCharacter.alive() and not frozen() then
+		local state = humanoid:GetState()
+		if state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping then
+			humanoid.Jump = true
+		end
+	end
+end
+
 local function hookHumanoid()
 	local humanoid = LocalCharacter.humanoid
 	if not humanoid then
@@ -218,6 +235,7 @@ local function hookHumanoid()
 		if new == Enum.HumanoidStateType.Jumping then
 			jumpStartedAt = os.clock()
 			Sound.play("Jump", nil, 0.1)
+			jumpedEvent:Fire()
 		elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running then
 			doubleJumped = false
 		end

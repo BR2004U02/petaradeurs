@@ -15,6 +15,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Clock = require(Shared.Clock)
 local Season = require(Shared.Season)
+local Controls = require(Shared.Controls)
 local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local MissionService = require(script.Parent.MissionService)
@@ -117,6 +118,7 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 				colorblind = settings.colorblind == true,
 				volume = number(settings.volume, 0, 1, 1),
 				lang = if settings.lang == "fr" or settings.lang == "en" then settings.lang else "auto",
+				binds = Controls.sanitize(settings.binds),
 			}
 		end)
 		return true, ""
