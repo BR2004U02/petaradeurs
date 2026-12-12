@@ -77,6 +77,7 @@ Hud.init({
 		Weapon.setTrigger(held)
 	end,
 	onAbility = Ability.use,
+	onAim = Weapon.toggleAim,
 	onMelee = Weapon.melee,
 	onSlide = Movement.slide,
 	onChooseClass = chooseClass,
@@ -117,6 +118,9 @@ end
 Input.init({
 	Fire = function(pressed: boolean)
 		Weapon.setTrigger(pressed)
+	end,
+	Aim = function(pressed: boolean)
+		Weapon.setAim(pressed)
 	end,
 	Ability = onPress(Ability.use),
 	Melee = onPress(Weapon.melee),

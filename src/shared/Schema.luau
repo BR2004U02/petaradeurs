@@ -50,7 +50,19 @@ end
 
 -- Matériaux des pièces d'objets 3D (attribut « Materiau » posé par Props) :
 -- l'admin posera une texture par couple (Objet, Materiau).
-Schema.Materials = { "Bois", "BoisFonce", "Metal", "Toile", "Caoutchouc", "Verre", "Sucre", "Pierre", "Plastique" }
+Schema.Materials = {
+	"Bois",
+	"BoisFonce",
+	"Metal",
+	"Toile",
+	"Caoutchouc",
+	"Verre",
+	"Sucre",
+	"Pierre",
+	"Plastique",
+	"Laiton",
+	"Peinture", -- pièce aux couleurs de l'équipe ou de la peinture du Casier
+}
 
 Schema.Types = {
 	Weapon = {
@@ -80,7 +92,6 @@ Schema.Types = {
 			num("FireRate", "Cadence", "Cadence", 0.1, 30, "tirs/s"),
 			num("Cooldown", "Temps entre deux tirs", "Cadence", 0, 10, "s"),
 			num("ChargeTime", "Temps de charge", "Cadence", 0, 5, "s"),
-			num("ChargeFov", "Zoom pendant la charge", "Cadence", 20, 90, "°"),
 			num("SpinUpTime", "Montée en cadence", "Cadence", 0, 5, "s"),
 			num("SpinUpStartRate", "Cadence au départ", "Cadence", 0, 30, "tirs/s"),
 			int("BurstCount", "Tirs par rafale", "Cadence", 1, 10),
@@ -97,9 +108,16 @@ Schema.Types = {
 			num("SpreadPerShot", "Dispersion par tir", "Précision", 0, 10, "°"),
 			num("SpreadMax", "Dispersion maximale", "Précision", 0, 20, "°"),
 			num("SpreadResetTime", "Retour de la précision", "Précision", 0, 3, "s"),
+			num("HipSpread", "Dispersion sans lunette", "Précision", 0, 20, "°"),
+			num("ScopeFov", "Zoom de la lunette", "Lunette", 5, 70, "°"),
+			num("ScopeTime", "Temps pour épauler", "Lunette", 0, 1, "s"),
+			num("ScopeSensitivity", "Sensibilité dans la lunette", "Lunette", 0.1, 1, "×"),
+			num("ScopeSway", "Balancement de la lunette", "Lunette", 0, 3, "°"),
+			num("ScopeSwayRate", "Vitesse du balancement", "Lunette", 0, 3, "Hz"),
 			num("RecoilPitch", "Recul vertical", "Recul", 0, 20, "°"),
 			num("RecoilYaw", "Recul horizontal", "Recul", 0, 10, "°"),
 			num("RecoilReturnTime", "Retour du recul", "Recul", 0, 1, "s"),
+			num("RecoilShake", "Secousse de la caméra", "Recul", 0, 10, "°"),
 			num("ViewmodelKick", "Secousse de l'arme", "Recul", 0, 2),
 			num("Speed", "Vitesse du projectile", "Projectile", 1, 1000, "studs/s"),
 			num("Gravity", "Gravité du projectile", "Projectile", 0, 400, "studs/s²"),

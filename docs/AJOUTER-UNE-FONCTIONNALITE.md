@@ -72,7 +72,12 @@ modifiables et sauvegardées, sans rien coder de plus.
    Trajectoire partagée : `src/shared/Projectile.luau`.
 4. Visuels client : `Projectiles.luau`, `Effects.luau` (et le mode économie :
    `Effects.lowQuality` doit réduire les particules).
-5. Modèle 3D : objet découpé par matériau (section 3.5).
+5. Modèle 3D : `src/shared/WeaponModels.luau` (une pièce par matériau, attribut
+   `Objet` = `Arme_<Id>`, `Role` = `Bolt`, `Lens`, `Muzzle`), placement à l'écran
+   dans `VIEW` de `Weapon.luau`. Un modèle importé (Meshy retravaillé dans Blender,
+   une pièce par matériau) rangé dans `ReplicatedStorage.Assets.Armes.<Id>` remplace
+   les pièces Roblox sans toucher au code. `tests/weapons.test.luau` vérifie
+   matériaux et budget de pièces (45 max par arme).
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 
