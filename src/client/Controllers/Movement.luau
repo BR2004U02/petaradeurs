@@ -208,17 +208,20 @@ local function onJumpRequest()
 	end
 end
 
--- Touche de saut du registre (Input) : la touche Espace de Roblox est prise
--- par Input, on fait donc le saut nous-mêmes, puis le double saut.
+-- Saut sur une touche choisie par le joueur (Input). Espace et A restent gérés
+-- par Roblox (JumpRequest). Roblox réécrit Humanoid.Jump à chaque image : on
+-- passe donc directement le personnage en état de saut.
 function Movement.jump()
 	local humanoid = LocalCharacter.humanoid
 	local riding = ride ~= nil
-	onJumpRequest()
-	if humanoid and not riding and LocalCharacter.alive() and not frozen() then
-		local state = humanoid:GetState()
-		if state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping then
-			humanoid.Jump = true
-		end
+	onJumpRequest() -- double saut en l'air, lâcher la tyrolienne
+	if not humanoid or riding or not LocalCharacter.alive() or frozen() then
+		return
+	end
+	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Seated
+	if grounded and humanoid.JumpHeight > 0 then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 	end
 end
 

@@ -20,7 +20,8 @@ local Input = {}
 
 local PRIORITY = Enum.ContextActionPriority.High.Value
 local PREFIX = "Peta_"
--- Touches de saut de Roblox : coupées si le saut a été déplacé ailleurs.
+-- Touches de saut de Roblox : laissées à Roblox tant qu'elles servent au saut,
+-- coupées si le saut a été déplacé ailleurs.
 local DEFAULT_JUMP = { "Space", "ButtonA" }
 
 type Handler = (pressed: boolean) -> ()
@@ -120,7 +121,9 @@ local function rebind()
 			local name = (binds[action.Id] :: any)[slot]
 			if name ~= "" then
 				used[name] = true
-				if name:find("^MouseButton") then
+				if Controls.robloxHandles(action.Id, name) then
+					continue -- Roblox s'en charge (saut sur Espace / A)
+				elseif name:find("^MouseButton") then
 					mouseMap[name] = mouseMap[name] or action.Id
 				else
 					table.insert(codes, (Enum.KeyCode :: any)[name])

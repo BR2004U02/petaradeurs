@@ -160,6 +160,16 @@ for _, name in Controls.GamepadButtons do
 	gamepadSet[name] = true
 end
 
+-- Touches que les contrôles de Roblox gèrent déjà eux-mêmes : on ne les prend pas
+-- (le saut sur Espace et sur A de la manette garde le saut maintenu de Roblox ;
+-- Roblox réécrit Humanoid.Jump à chaque image, un saut forcé d'ailleurs serait perdu).
+Controls.RobloxDefaults = { Jump = { Space = true, ButtonA = true } }
+
+function Controls.robloxHandles(id: string, name: string): boolean
+	local keys = Controls.RobloxDefaults[id]
+	return keys ~= nil and keys[name] == true
+end
+
 function Controls.get(id: string): Action?
 	return byId[id]
 end

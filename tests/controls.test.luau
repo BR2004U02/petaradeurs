@@ -91,5 +91,13 @@ Controls.assign(binds, "Jump", "k1", "")
 check(binds.Jump.k1 == "", "effacer une touche")
 check(Controls.diff(binds).Jump.k1 == "", "effacement sauvegardé")
 
+-- Saut : Espace et A restent à Roblox (sinon plus de saut, Humanoid.Jump étant
+-- réécrit par Roblox à chaque image).
+local jumpDefault = Controls.default("Jump")
+check(Controls.robloxHandles("Jump", jumpDefault.k1), "Espace laissé à Roblox pour le saut")
+check(Controls.robloxHandles("Jump", jumpDefault.g), "A laissé à Roblox pour le saut")
+check(not Controls.robloxHandles("Jump", "X"), "autre touche de saut gérée par le jeu")
+check(not Controls.robloxHandles("Slide", "Space"), "Espace donné à la glissade géré par le jeu")
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)
