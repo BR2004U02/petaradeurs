@@ -24,6 +24,7 @@ end
 
 local remotes = {
 	Fire = Net.get("Fire"),
+	Melee = Net.get("Melee"),
 	ShotFx = Net.get("ShotFx"),
 	UseAbility = Net.get("UseAbility"),
 	AbilityFx = Net.get("AbilityFx"),
@@ -143,6 +144,58 @@ local function onFire(
 end
 
 ----------------------------------------------------------------------
+-- Corps à corps (poêle, clé à molette)
+----------------------------------------------------------------------
+local function onMelee(player: Player, target: any)
+	local attacker = Combatants.forPlayer(player)
+	if not attacker or not attacker.alive or not CombatService.canFight(attacker) then
+		return
+	end
+	local class = Config.Classes[attacker.class]
+	local meleeId = class and class.Melee
+	local weapon = meleeId and Config.Weapons[meleeId]
+	if not weapon then
+		return
+	end
+	local t = Combatants.now()
+	local last = attacker.meleeLast or 0
+	if t - last < weapon.Cooldown * 0.85 then
+		return
+	end
+	attacker.meleeLast = t
+	attacker.spawnProtectedUntil = 0
+
+	local victim = Combatants.get(target)
+	if not victim or victim == attacker or not victim.alive or not WeaponMath.canDamage(attacker.team, victim.team) then
+		return
+	end
+	-- Portée : on accepte la position actuelle ou une position récente (latence).
+	local reach = weapon.Range + Config.Combat.MeleeTolerance
+	local origin = attacker.root.Position
+	local closest = (victim.root.Position - origin).Magnitude
+	for _, sample in victim.history do
+		if sample.t >= t - Config.Combat.LagCompensation then
+			closest = math.min(closest, (sample.root - origin).Magnitude)
+		end
+	end
+	if closest > reach then
+		return
+	end
+	-- Pas de coup dans le dos de l'attaquant : la cible doit être plutôt devant lui.
+	local toVictim = (victim.root.Position - origin) * Vector3.new(1, 0, 1)
+	if toVictim.Magnitude > 2 and attacker.root.CFrame.LookVector:Dot(toVictim.Unit) < -0.2 then
+		return
+	end
+	local direction = if toVictim.Magnitude > 0.1 then toVictim.Unit else attacker.root.CFrame.LookVector
+	Combatants.damage(victim, WeaponMath.damage(meleeId, 0, false, nil), {
+		attacker = attacker,
+		weaponId = meleeId,
+		headshot = false,
+		direction = direction,
+	})
+end
+
+----------------------------------------------------------------------
 -- Tirs des bots (décidés entièrement côté serveur)
 ----------------------------------------------------------------------
 function CombatService.botShoot(
@@ -223,6 +276,7 @@ end
 
 function CombatService.init()
 	remotes.Fire.OnServerEvent:Connect(onFire)
+	remotes.Melee.OnServerEvent:Connect(onMelee)
 	remotes.UseAbility.OnServerEvent:Connect(onAbility)
 end
 

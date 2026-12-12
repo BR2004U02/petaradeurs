@@ -390,6 +390,13 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 	elseif victim.isBot then
 		BotService.onDeath(victim)
 	elseif victim.isDummy then
+		-- Outil de playtest : temps pour abattre le mannequin (cible du design doc : 0,6 à 0,9 s).
+		if Config.Debug.ShowTtkOnDummies and killer and killer.player and victim.firstHitAt then
+			local ttk = now() - victim.firstHitAt
+			local weapon = hit and Config.Weapons[hit.weaponId]
+			local label = string.format("%.2f", ttk):gsub("%.", ",")
+			notify(killer.player, ("Mannequin abattu en %s s (%s)"):format(label, if weapon then weapon.Name else "?"))
+		end
 		local spot = victim.model:GetAttribute("SpotIndex")
 		task.delay(2, function()
 			GameService.spawnDummy(spot)
@@ -503,6 +510,7 @@ end
 
 local function slowTick()
 	local t = now()
+	Combatants.checkSpeeds()
 	-- Tomber à l'eau
 	for _, info in Combatants.byModel do
 		if info.alive and info.root.Position.Y < Config.Combat.KillHeight then

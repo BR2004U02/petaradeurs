@@ -81,6 +81,27 @@ Config.Weapons = {
 		ViewmodelKick = 0.5,
 		Color = Color3.fromRGB(90, 90, 110),
 	},
+	-- Objets de corps à corps comiques : 55 dégâts, un coup toutes les 0,6 s.
+	Poele = {
+		Name = "Poêle",
+		Kind = "Melee",
+		Damage = 55,
+		HeadMultiplier = 1,
+		Cooldown = 0.6,
+		Range = 7,
+		MaxRange = 7,
+		Color = Color3.fromRGB(60, 60, 70),
+	},
+	Cle = {
+		Name = "Clé à molette",
+		Kind = "Melee",
+		Damage = 55,
+		HeadMultiplier = 1,
+		Cooldown = 0.6,
+		Range = 7,
+		MaxRange = 7,
+		Color = Color3.fromRGB(170, 170, 180),
+	},
 }
 
 ----------------------------------------------------------------------
@@ -94,6 +115,7 @@ Config.Classes = {
 		SpeedMultiplier = 1.0,
 		Weapon = "Rivets",
 		Ability = "Ruade",
+		Melee = "Poele",
 		Order = 1,
 		-- Silhouette : carré et trapu
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
@@ -105,6 +127,7 @@ Config.Classes = {
 		SpeedMultiplier = 1.05,
 		Weapon = "Piston",
 		Ability = "Perchoir",
+		Melee = "Cle",
 		Order = 2,
 		-- Silhouette : grand et maigre
 		Scale = { Height = 1.05, Width = 0.7, Depth = 0.75, Head = 0.95 },
@@ -149,6 +172,31 @@ Config.Combat = {
 	RagdollImpulse = 70,
 	KillHeight = -12, -- tomber à l'eau = mort
 	MobileAimAssistRadius = 0.8, -- rayon du spherecast sur mobile
+	MobileAimAssistAngle = 5, -- degrés : aimantation si la cible est à moins de 5° du viseur
+	MobileAimAssistRate = 10, -- degrés par seconde vers la cible, seulement en tirant
+	MeleeTolerance = 3, -- studs de marge serveur sur la portée du corps à corps
+	-- Vérification grossière de la vitesse (anti-triche simple) :
+	MaxHorizontalSpeed = 120, -- studs/s, couvre sprint, glissade, Ruade, Perchoir, tyrolienne
+	SpeedStrikesBeforeReset = 3, -- mesures consécutives trop rapides avant de ramener le joueur
+}
+
+----------------------------------------------------------------------
+-- Tyrolienne
+----------------------------------------------------------------------
+Config.Zipline = {
+	Speed = 50,
+	GrabRadius = 4,
+	Sag = 2, -- creux de la corde au milieu
+	HangOffset = 4, -- le personnage pend sous la corde
+	Cooldown = 1,
+}
+
+----------------------------------------------------------------------
+-- Outils de playtest
+----------------------------------------------------------------------
+Config.Debug = {
+	ShowTtkOnDummies = true, -- annonce le temps pour abattre un mannequin du stand de tir
+	PerfOverlayKey = Enum.KeyCode.F3,
 }
 
 ----------------------------------------------------------------------
@@ -215,6 +263,8 @@ Config.Sounds = {
 	Ability = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.7, Pitch = 1 },
 	Capture = { Id = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1 },
 	Splash = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.8, Pitch = 1 },
+	Swing = { Id = "rbxasset://sounds/swordslash.wav", Volume = 0.6, Pitch = 0.9 },
+	Bonk = { Id = "rbxasset://sounds/collide.wav", Volume = 0.9, Pitch = 0.7 },
 	Hurt = { Id = "rbxasset://sounds/uuhhh.mp3", Volume = 0.5, Pitch = 1.3 },
 }
 

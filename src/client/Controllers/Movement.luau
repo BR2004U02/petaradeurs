@@ -37,6 +37,11 @@ local slideDir = Vector3.zero
 local slideSpeed = 0
 local externalControlUntil = 0 -- capacités qui pilotent la vitesse (Ruade, Perchoir)
 
+-- Tyrolienne
+type Ride = { from: Vector3, to: Vector3, length: number, distance: number }
+local ride: Ride? = nil
+local zipReadyAt = 0
+
 function Movement.setSprintHeld(held: boolean)
 	sprintHeld = held
 end
@@ -89,12 +94,102 @@ function Movement.slide()
 	Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 1.2)
 end
 
+----------------------------------------------------------------------
+-- Tyrolienne : on l'attrape en passant près d'une poignée, on lâche avec Saut.
+----------------------------------------------------------------------
+local Z = Config.Zipline
+
+local function zipPoint(r: Ride, distance: number): Vector3
+	local alpha = math.clamp(distance / r.length, 0, 1)
+	local sag = Z.Sag * 4 * alpha * (1 - alpha)
+	return r.from:Lerp(r.to, alpha) - Vector3.new(0, sag + Z.HangOffset, 0)
+end
+
+local function endRide(boost: boolean)
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	local r = ride
+	ride = nil
+	zipReadyAt = os.clock() + Z.Cooldown
+	if humanoid then
+		humanoid.PlatformStand = false
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	end
+	if root and r then
+		local dir = ((r.to - r.from) * Vector3.new(1, 0, 1)).Unit
+		root.AssemblyLinearVelocity = dir * (if boost then Z.Speed * 0.6 else Z.Speed * 0.4) + Vector3.new(0, 25, 0)
+	end
+	Movement.takeControl(0.3)
+end
+
+function Movement.isRiding(): boolean
+	return ride ~= nil
+end
+
+local function tryGrabZipline(root: BasePart)
+	if ride or os.clock() < zipReadyAt then
+		return
+	end
+	local map = workspace:FindFirstChild("Map")
+	local folder = map and map:FindFirstChild("Tyroliennes")
+	if not folder then
+		return
+	end
+	for _, rope in folder:GetChildren() do
+		if rope:GetAttribute("Zipline") then
+			for _, side in { "A", "B" } do
+				local grab = rope:GetAttribute("Grab" .. side)
+				if typeof(grab) == "Vector3" then
+					local offset = root.Position - grab
+					local flat = Vector3.new(offset.X, 0, offset.Z).Magnitude
+					if flat <= Z.GrabRadius and math.abs(offset.Y) < 4 then
+						local from = rope:GetAttribute("End" .. side)
+						local to = rope:GetAttribute(if side == "A" then "EndB" else "EndA")
+						if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+							ride = { from = from, to = to, length = (to - from).Magnitude, distance = 0 }
+							sliding = false
+							if LocalCharacter.humanoid then
+								LocalCharacter.humanoid.PlatformStand = true
+								LocalCharacter.humanoid.CameraOffset = Vector3.zero
+							end
+							Sound.play("Ability", nil, 0.05)
+							return
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function updateRide(dt: number, root: BasePart)
+	local r = ride
+	if not r then
+		return
+	end
+	r.distance += Z.Speed * dt
+	if r.distance >= r.length then
+		endRide(true)
+		return
+	end
+	local pos = zipPoint(r, r.distance)
+	local ahead = zipPoint(r, math.min(r.length, r.distance + 1))
+	local dir = ahead - pos
+	-- On garde l'orientation horizontale de la caméra (vue à la première personne).
+	root.CFrame = CFrame.lookAt(pos, pos + flatLook())
+	root.AssemblyLinearVelocity = if dir.Magnitude > 0 then dir.Unit * Z.Speed else Vector3.zero
+	Movement.takeControl(0.1)
+end
+
 local function onJumpRequest()
 	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
 	local t = os.clock()
 	local newPress = t - lastJumpRequest > 0.12
 	lastJumpRequest = t
 	if not humanoid or not root or not LocalCharacter.alive() or frozen() or not newPress then
+		return
+	end
+	if ride then
+		endRide(false) -- Saut : on lâche la tyrolienne
 		return
 	end
 	local state = humanoid:GetState()
@@ -117,6 +212,7 @@ local function hookHumanoid()
 	end
 	doubleJumped = false
 	sliding = false
+	ride = nil
 	humanoid.CameraOffset = Vector3.zero
 	humanoid.StateChanged:Connect(function(_, new)
 		if new == Enum.HumanoidStateType.Jumping then
@@ -131,12 +227,25 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function step(_dt: number)
+local function step(dt: number)
 	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
 	if not humanoid or not root or not LocalCharacter.alive() then
 		sprinting = false
+		if ride then
+			ride = nil
+		end
 		return
 	end
+	if ride then
+		if frozen() then
+			endRide(false)
+		else
+			updateRide(dt, root)
+		end
+		sprinting = false
+		return
+	end
+	tryGrabZipline(root)
 	if frozen() then
 		humanoid.WalkSpeed = 0
 		humanoid.JumpHeight = 0

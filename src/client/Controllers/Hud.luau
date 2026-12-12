@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local Stats = game:GetService("Stats")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -347,7 +348,7 @@ local function buildLobbyPanel()
 		TextColor3 = Color3.fromRGB(220, 220, 220),
 		Text = if isTouch
 			then "Entre dans le cercle jaune ou appuie sur JOUER"
-			else "Cercle jaune ou Entrée : JOUER · 1 / 2 : classe · M : menu",
+			else "Cercle jaune ou Entrée : JOUER · 1 / 2 : classe · F : poêle · M : menu",
 	})
 	refs.lobbyPanel = panel
 
@@ -486,6 +487,21 @@ local function buildResults()
 	refs.results = panel
 end
 
+-- Outil de playtest : FPS, ping et mémoire (F3, ou bouton FPS sur mobile).
+local function buildPerfOverlay()
+	refs.perf = text(gui, {
+		Name = "Perf",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -96),
+		Size = UDim2.fromOffset(300, 22),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+		Visible = false,
+	})
+	refs.perfFrames = 0
+	refs.perfClock = os.clock()
+end
+
 local function buildTouchControls()
 	if not isTouch then
 		return
@@ -522,6 +538,22 @@ local function buildTouchControls()
 		Size = UDim2.fromOffset(76, 76),
 	}, function()
 		callbacks.onAbility()
+	end)
+	button(gui, "Coup", WHITE, {
+		Name = "BoutonCorpsACorps",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -260, 1, -190),
+		Size = UDim2.fromOffset(70, 60),
+	}, function()
+		callbacks.onMelee()
+	end)
+	button(gui, "FPS", WHITE, {
+		Name = "BoutonPerf",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0, 124, 0, 60),
+		Size = UDim2.fromOffset(60, 44),
+	}, function()
+		Hud.togglePerf()
 	end)
 	button(gui, "Glisse", WHITE, {
 		Name = "BoutonGlissade",
@@ -561,7 +593,12 @@ function Hud.init(cb: { [string]: (...any) -> () })
 	buildLobbyPanel()
 	buildClassPicker()
 	buildResults()
+	buildPerfOverlay()
 	buildTouchControls()
+end
+
+function Hud.togglePerf()
+	refs.perf.Visible = not refs.perf.Visible
 end
 
 function Hud.isTouch(): boolean
@@ -663,7 +700,7 @@ function Hud.killFeed(entry: { [string]: any })
 	local line
 	if entry.killer then
 		local weapon = entry.weapon and Config.Weapons[entry.weapon]
-		local icon = if entry.headshot then "💥" else "🔩"
+		local icon = if entry.headshot then "💥" elseif weapon and weapon.Kind == "Melee" then "🍳" else "🔩"
 		line = string.format(
 			'<font color="%s">%s</font> %s %s %s',
 			teamHex(entry.killerTeam),
@@ -855,6 +892,20 @@ function Hud.update(alive: boolean)
 	refs.crosshair.Visible = alive
 	refs.vitals.Visible = alive
 	refs.ability.Visible = alive
+
+	if refs.perf.Visible then
+		refs.perfFrames += 1
+		local elapsed = os.clock() - refs.perfClock
+		if elapsed >= 0.5 then
+			local fps = refs.perfFrames / elapsed
+			refs.perfFrames = 0
+			refs.perfClock = os.clock()
+			local ping = math.floor(player:GetNetworkPing() * 1000 + 0.5)
+			local memory = math.floor(Stats:GetTotalMemoryUsageMb() + 0.5)
+			refs.perf.Text = string.format("%d FPS · %d ms · %d Mo", math.floor(fps + 0.5), ping, memory)
+			refs.perf.TextColor3 = if fps < 30 then Color3.fromRGB(255, 90, 90) else WHITE
+		end
+	end
 
 	if os.clock() > refs.notifyUntil and refs.notify.TextTransparency < 1 then
 		refs.notify.TextTransparency = math.min(1, refs.notify.TextTransparency + 0.05)

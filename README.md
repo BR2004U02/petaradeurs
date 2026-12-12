@@ -36,6 +36,9 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 | Saut / double saut | Espace, deux fois | Bouton saut, deux fois |
 | Glissade (après un sprint) | C ou Ctrl | Bouton Glisse |
 | Capacité | E ou Q | Bouton Capa |
+| Corps à corps (poêle, clé à molette) | F ou V | Bouton Coup |
+| Tyrolienne | Passer près de la poignée jaune, Saut pour lâcher | Pareil |
+| FPS, ping, mémoire | F3 | Bouton FPS |
 | Classe | 1 Bagarreur, 2 Pistonneur | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Menu (libère la souris) | M | Toujours visible |
@@ -85,6 +88,14 @@ marqueur), le serveur décide. Il vérifie la cadence (seau de jetons), l'origin
 du tir, la portée, la ligne de vue et la position passée de la cible (historique
 de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
+## Outils de playtest
+
+- **Mesure du TTK** : au stand de tir, abattre un mannequin affiche le temps écoulé
+  depuis le premier coup (cible du design doc : 0,6 à 0,9 s avec le Fusil à rivets).
+- **F3** (ou bouton FPS sur mobile) : images par seconde, ping et mémoire.
+  Le chiffre passe en rouge sous 30 FPS.
+- La console serveur signale les vitesses de déplacement impossibles.
+
 ## Régler le jeu
 
 Tout se passe dans `src/shared/Config.luau`. Exemples :
@@ -110,7 +121,7 @@ rojo build -o petaradeurs.rbxlx
 - Code testé par build Rojo, StyLua et Selene, et relu, mais **pas encore lancé
   dans Studio** : le premier playtest servira à corriger les réglages et les bugs.
 - Sons : sons intégrés au client Roblox en attendant les nôtres (`Config.Sounds`).
-- Pas encore : tyrolienne, contrôle en l'air à 70 %, assistance de visée par
-  ralentissement, objet de corps à corps, chargeur et rechargement,
-  vérification serveur de la vitesse de déplacement, mode strict de Luau.
+- Pas encore : contrôle en l'air à 70 %, tir automatique optionnel sur mobile,
+  chargeur et rechargement, mode strict de Luau. Les bots ne prennent ni la
+  tyrolienne ni le corps à corps.
 - Les bots n'ont qu'une animation de course et une de repos.

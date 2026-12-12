@@ -23,6 +23,7 @@ local Hud = require(script.Parent.Hud)
 
 local remotes = {
 	Fire = Net.get("Fire"),
+	Melee = Net.get("Melee"),
 	HitConfirm = Net.get("HitConfirm"),
 	ShotFx = Net.get("ShotFx"),
 }
@@ -49,6 +50,12 @@ local bobClock = 0
 local viewmodel: Model? = nil
 local muzzle: Attachment? = nil
 local flash: BasePart? = nil
+
+-- Corps à corps
+local meleeModel: Model? = nil
+local meleeReadyAt = 0
+local swingStart = -1
+local SWING_TIME = 0.28
 
 local function weaponId(): string
 	return LocalCharacter.class().Weapon
@@ -163,6 +170,81 @@ local function buildViewmodel()
 	viewmodel = model
 end
 
+----------------------------------------------------------------------
+-- Objet de corps à corps (poêle ou clé à molette), visible pendant le coup
+----------------------------------------------------------------------
+local function buildMelee()
+	if meleeModel then
+		meleeModel:Destroy()
+		meleeModel = nil
+	end
+	local meleeId = LocalCharacter.class().Melee
+	local def = meleeId and Config.Weapons[meleeId]
+	if not def then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "Melee"
+	vmPart(model, "Manche", Vector3.new(0.25, 0.25, 1.8), CFrame.new(0, 0, 0.6), Color3.fromRGB(120, 80, 50))
+	if meleeId == "Poele" then
+		vmPart(
+			model,
+			"Poele",
+			Vector3.new(0.15, 1.7, 1.7),
+			CFrame.new(0, 0, -0.9) * CFrame.Angles(0, 0, math.rad(90)),
+			def.Color,
+			Enum.PartType.Cylinder
+		)
+	else
+		vmPart(model, "Tete", Vector3.new(0.3, 0.9, 0.6), CFrame.new(0, 0.1, -0.5), def.Color)
+		vmPart(model, "Machoire", Vector3.new(0.3, 0.25, 0.5), CFrame.new(0, 0.45, -0.75), def.Color)
+	end
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+	model.Parent = camera
+	meleeModel = model
+end
+
+local function swingAlpha(): number?
+	if swingStart < 0 then
+		return nil
+	end
+	local alpha = (os.clock() - swingStart) / SWING_TIME
+	if alpha >= 1 then
+		swingStart = -1
+		return nil
+	end
+	return alpha
+end
+
+local function updateMelee(alpha: number?)
+	local model = meleeModel
+	if not model then
+		return
+	end
+	local visible = alpha ~= nil
+	local swing = CFrame.new()
+	if alpha then
+		-- Grand arc de droite à gauche, avec un peu d'anticipation
+		local eased = 1 - (1 - alpha) ^ 3
+		swing = CFrame.new(1.4 - 2.6 * eased, -0.4 + 0.3 * math.sin(eased * math.pi), -2)
+			* CFrame.Angles(math.rad(-20), math.rad(70 - 150 * eased), math.rad(-30))
+	end
+	local base = camera.CFrame * swing
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			local offset = part:GetAttribute("Offset")
+			if typeof(offset) == "CFrame" then
+				part.CFrame = base * offset
+			end
+			part.LocalTransparencyModifier = if visible then 0 else 1
+		end
+	end
+end
+
 local function updateViewmodel(dt: number)
 	local model = viewmodel
 	if not model then
@@ -184,7 +266,12 @@ local function updateViewmodel(dt: number)
 		local alpha = math.clamp((os.clock() - chargeStart) / def.ChargeTime, 0, 1)
 		chargePull = CFrame.new(-0.35 * alpha, 0.1 * alpha, 0.2 * alpha) -- on épaule pour viser
 	end
-	local base = camera.CFrame * CFrame.new(0.9, -0.85, -1.6) * chargePull * sprintPose * bob * kick
+	local dip = CFrame.new()
+	local alpha = swingAlpha()
+	if alpha then
+		dip = CFrame.new(0.3, -1.2 * math.sin(alpha * math.pi), 0)
+	end
+	local base = camera.CFrame * CFrame.new(0.9, -0.85, -1.6) * chargePull * sprintPose * bob * kick * dip
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
 			local offset = part:GetAttribute("Offset")
@@ -350,6 +437,43 @@ local function shoot(charge: number?)
 	remotes.Fire:FireServer(origin, direction, workspace:GetServerTimeNow(), target, headshot, charge)
 end
 
+----------------------------------------------------------------------
+-- Aimantation légère sur mobile : en tirant, le viseur glisse doucement
+-- vers un ennemi visible à moins de quelques degrés. Désactivée à la souris.
+----------------------------------------------------------------------
+local function aimAssist(dt: number)
+	if not Hud.isTouch() or not triggerHeld or not LocalCharacter.alive() then
+		return
+	end
+	local camCF = camera.CFrame
+	local look = camCF.LookVector
+	local maxAngle = math.rad(Config.Combat.MobileAimAssistAngle)
+	local bestAngle, bestDir = maxAngle, nil
+	local params = shotParams()
+	for _, model in CollectionService:GetTagged("Combatant") do
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and enemyModelFrom(root) == model then
+			local offset = (root.Position + Vector3.new(0, 0.5, 0)) - camCF.Position
+			local distance = offset.Magnitude
+			if distance > 1 and distance < 250 then
+				local dir = offset.Unit
+				local angle = math.acos(math.clamp(look:Dot(dir), -1, 1))
+				if angle < bestAngle then
+					local hit = workspace:Raycast(camCF.Position, offset, params)
+					if not hit or hit.Instance:IsDescendantOf(model) then
+						bestAngle, bestDir = angle, dir
+					end
+				end
+			end
+		end
+	end
+	if bestDir and bestAngle > 1e-3 then
+		local step = math.min(bestAngle, math.rad(Config.Combat.MobileAimAssistRate) * dt)
+		local newLook = look:Lerp(bestDir, step / bestAngle).Unit
+		camera.CFrame = CFrame.lookAt(camCF.Position, camCF.Position + newLook)
+	end
+end
+
 local function canShoot(): boolean
 	return LocalCharacter.alive() and Movement.canFire() and not Hud.menuOpen()
 end
@@ -391,6 +515,50 @@ local function updateFiring()
 		end
 	end
 	Hud.setSpread(WeaponMath.spread(def, consecutive) * 6 + (if Movement.isSprinting() then 8 else 0))
+end
+
+-- Coup de poêle (ou de clé à molette) : touche F ou V, bouton Coup sur mobile.
+function Weapon.melee()
+	local meleeId = LocalCharacter.class().Melee
+	local def = meleeId and Config.Weapons[meleeId]
+	local t = os.clock()
+	if not def or t < meleeReadyAt or not LocalCharacter.alive() or Hud.menuOpen() then
+		return
+	end
+	meleeReadyAt = t + def.Cooldown
+	swingStart = t
+	charging = false
+	Sound.play("Swing", nil, 0.1)
+	local origin = camera.CFrame.Position
+	local direction = camera.CFrame.LookVector
+	local result = workspace:Spherecast(origin, 1.5, direction * def.Range, shotParams())
+	local target = if result then enemyModelFrom(result.Instance) else nil
+	local hitPos = if result then result.Position else nil
+	if not target then
+		-- Ennemi collé à nous (le spherecast ne voit pas ce qui touche déjà la sphère) :
+		-- on prend l'ennemi le plus proche dans un cône devant la caméra.
+		local best = def.Range + 1
+		for _, model in CollectionService:GetTagged("Combatant") do
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and enemyModelFrom(root) == model then
+				local offset = root.Position - origin
+				if offset.Magnitude < best and offset.Magnitude > 0 and offset.Unit:Dot(direction) > 0.6 then
+					best = offset.Magnitude
+					target = model
+					hitPos = root.Position
+				end
+			end
+		end
+	end
+	if target and hitPos then
+		Effects.flash(target)
+		Effects.confetti(hitPos, direction, 8, 18)
+		Hud.hitmarker("hit")
+		Sound.play("Bonk", nil, 0.1)
+		viewKick += 0.3
+		recoilPitch -= 1.5 -- petit choc dans la caméra
+	end
+	remotes.Melee:FireServer(target)
 end
 
 function Weapon.setTrigger(held: boolean)
@@ -444,11 +612,14 @@ function Weapon.init()
 		readyAt = 0
 		consecutive = 0
 		buildViewmodel()
+		buildMelee()
 	end)
 	RunService:BindToRenderStep("PetaradeursWeapon", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		updateRecoil(dt)
+		aimAssist(dt)
 		updateFiring()
 		updateViewmodel(dt)
+		updateMelee(swingAlpha())
 	end)
 	remotes.HitConfirm.OnClientEvent:Connect(onHitConfirm)
 	remotes.ShotFx.OnClientEvent:Connect(onShotFx)

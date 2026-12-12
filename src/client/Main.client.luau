@@ -1,8 +1,8 @@
 --[[
 	Point d'entrée client des Pétaradeurs (prototype).
 	Contrôles PC : souris pour viser/tirer, Maj sprint, Espace saut (deux fois :
-	double saut), C ou Ctrl glissade, E ou Q capacité, 1/2 classe, Entrée JOUER,
-	M menu (libère la souris). Mobile : joystick, glisser pour viser, boutons à l'écran.
+	double saut), C ou Ctrl glissade, E ou Q capacité, F ou V corps à corps,
+	1/2 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping. Mobile : joystick, glisser pour viser, boutons à l'écran.
 ]]
 
 local Players = game:GetService("Players")
@@ -58,6 +58,7 @@ Hud.init({
 		Weapon.setTrigger(held)
 	end,
 	onAbility = Ability.use,
+	onMelee = Weapon.melee,
 	onSlide = Movement.slide,
 	onChooseClass = chooseClass,
 	onReady = setReady,
@@ -87,6 +88,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		Movement.slide()
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.Q then
 		Ability.use()
+	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.V then
+		Weapon.melee()
+	elseif key == Config.Debug.PerfOverlayKey then
+		Hud.togglePerf()
 	elseif key == Enum.KeyCode.M then
 		Hud.toggleMenu()
 	elseif key == Enum.KeyCode.Return then

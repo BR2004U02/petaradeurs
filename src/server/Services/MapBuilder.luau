@@ -278,6 +278,47 @@ local function buildFerrisWheel()
 end
 
 ----------------------------------------------------------------------
+-- Tyrolienne au-dessus de la place : d'un toit de la rangée sud à l'autre
+----------------------------------------------------------------------
+local function buildZipline()
+	local folder = Instance.new("Folder")
+	folder.Name = "Tyroliennes"
+	folder.Parent = currentParent
+	local previous = currentParent
+	currentParent = folder
+
+	local roofY = 14 -- toits des maisons de la rangée sud (X = ±70, Z = 44)
+	local topY = roofY + 12
+	local z = 44
+	local ends = {}
+	for _, s in { -1, 1 } do
+		box("PoteauTyrolienne", Vector3.new(1.5, 12, 1.5), Vector3.new(66 * s, roofY + 6, z - 3), C.DarkWood)
+		box("PoteauTyrolienne", Vector3.new(1.5, 12, 1.5), Vector3.new(66 * s, roofY + 6, z + 3), C.DarkWood)
+		decor("Traverse", Vector3.new(1, 1, 7.5), CFrame.new(66 * s, topY, z), C.DarkWood)
+		local grab = decor(
+			"Poignee",
+			Vector3.new(1.6, 1.6, 1.6),
+			CFrame.new(62 * s, roofY + 3.5, z),
+			C.Yellow,
+			Enum.PartType.Ball
+		)
+		grab.Material = Enum.Material.Neon
+		sign("Tyrolienne", grab, Vector3.new(0, 3, 0), C.Yellow, 7)
+		table.insert(ends, Vector3.new(64 * s, topY - 0.5, z))
+	end
+	local a, b = ends[1], ends[2]
+	local rope = decor("Corde", Vector3.new(0.25, 0.25, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), C.DarkWood)
+	rope:SetAttribute("Zipline", true)
+	rope:SetAttribute("EndA", a)
+	rope:SetAttribute("EndB", b)
+	-- Zones où l'on attrape la tyrolienne (près des poignées, sur les toits)
+	rope:SetAttribute("GrabA", Vector3.new(-62, roofY + 3, z))
+	rope:SetAttribute("GrabB", Vector3.new(62, roofY + 3, z))
+
+	currentParent = previous
+end
+
+----------------------------------------------------------------------
 -- Moitié de carte (miroir) : rangées de bâtiments, marché, quais, toits
 ----------------------------------------------------------------------
 local function buildHalf(s: number)
@@ -378,6 +419,7 @@ function MapBuilder.buildMap()
 	block("MaisonCentrale", Vector3.new(20, 14, 12), 0, 44, C.Wood)
 	truss(14, 0, 51)
 	buildFerrisWheel()
+	buildZipline()
 	block("ImmeubleCentral", Vector3.new(26, 20, 22), 0, 85, C.Olive)
 	truss(20, 0, 73)
 	block("BateauCentral", Vector3.new(30, 7, 10), 0, -80, C.Wood)

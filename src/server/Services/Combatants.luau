@@ -39,6 +39,9 @@ export type Info = {
 	fire: { tokens: number, last: number, lastShot: number },
 	abilityReadyAt: number,
 	lastDamagedAt: number,
+	firstHitAt: number?, -- début de la série de coups en cours (mesure du TTK)
+	meleeLast: number?,
+	speedCheck: { pos: Vector3, t: number, strikes: number, safe: CFrame }?,
 }
 
 local Combatants = {}
@@ -163,6 +166,9 @@ function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number,
 	local before = humanoid.Health
 	local applied = math.min(before, amount)
 	target.lastHit = hit
+	if target.firstHitAt == nil or now() - target.lastDamagedAt > 2.9 then
+		target.firstHitAt = now()
+	end
 	target.lastDamagedAt = now()
 	humanoid.Health = math.max(0, before - amount)
 	local killed = humanoid.Health <= 0
@@ -234,6 +240,48 @@ function Combatants.closestToRay(target: Info, origin: Vector3, direction: Vecto
 	end
 	test(target.root.Position, target.head.Position)
 	return bestBody, bestHead, bestAlong
+end
+
+-- Vérification grossière de la vitesse horizontale des joueurs (appelée 4 fois par seconde).
+-- Le mouvement est géré par le client : on ne fait que repérer les téléportations
+-- et vitesses impossibles, et on ramène le joueur à sa dernière position valide.
+function Combatants.checkSpeeds()
+	local t = now()
+	for _, info in Combatants.byModel do
+		if info.player and info.alive then
+			local pos = info.root.Position
+			local check = info.speedCheck
+			if not check then
+				info.speedCheck = { pos = pos, t = t, strikes = 0, safe = info.root.CFrame }
+			else
+				local dt = t - check.t
+				if dt > 0.05 then
+					local flat = (pos - check.pos) * Vector3.new(1, 0, 1)
+					local speed = flat.Magnitude / dt
+					if speed > Config.Combat.MaxHorizontalSpeed then
+						check.strikes += 1
+						if check.strikes >= Config.Combat.SpeedStrikesBeforeReset then
+							warn(
+								("[Pétaradeurs] Vitesse suspecte pour %s : %d studs/s, retour en arrière"):format(
+									info.name,
+									math.floor(speed)
+								)
+							)
+							info.root.CFrame = check.safe
+							info.root.AssemblyLinearVelocity = Vector3.zero
+							check.strikes = 0
+							pos = check.safe.Position
+						end
+					else
+						check.strikes = 0
+						check.safe = info.root.CFrame
+					end
+					check.pos = pos
+					check.t = t
+				end
+			end
+		end
+	end
 end
 
 -- Historique de positions (Heartbeat), gardé sur Config.Combat.HistoryLength secondes.
