@@ -139,7 +139,7 @@ RunService.Heartbeat:Connect(function(dt)
 			table.remove(picnics, i)
 		else
 			for _, info in Combatants.byModel do
-				if info.alive and info.team == picnic.team then
+				if info.alive and (info == picnic.healer or WeaponMath.allies(info.team, picnic.team)) then
 					local offset = info.root.Position - picnic.position
 					if Vector3.new(offset.X, 0, offset.Z).Magnitude <= def.Radius and math.abs(offset.Y) < 8 then
 						Combatants.heal(info, def.HealPerSecond * step, picnic.healer)

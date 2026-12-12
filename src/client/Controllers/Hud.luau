@@ -912,6 +912,35 @@ function Hud.showResults(results: { [string]: any })
 	end
 	refs.resultRed.Text = Config.Teams.Rouge.Name .. "\n" .. podium(results.podium and results.podium.Rouge)
 	refs.resultBlue.Text = Config.Teams.Bleu.Name .. "\n" .. podium(results.podium and results.podium.Bleu)
+	if results.ranking then
+		-- Mêlée générale : un gagnant et un classement, pas d'équipes
+		local lines, myRank = {}, nil
+		for i, entry in results.ranking do
+			if entry.name == player.DisplayName then
+				myRank = i
+			end
+			if i <= 4 then
+				table.insert(
+					lines,
+					string.format(
+						"%d. %s%s  %d K / %d M",
+						i,
+						entry.name,
+						if entry.isBot then " 🤖" else "",
+						entry.kills,
+						entry.deaths
+					)
+				)
+			end
+		end
+		refs.resultTitle.Text = if winner and winner ~= ""
+			then winner .. " gagne la Mêlée générale !"
+			else "Mêlée générale"
+		refs.resultTitle.TextColor3 = YELLOW
+		refs.resultScore.Text = if myRank then string.format("Tu finis %de sur %d", myRank, #results.ranking) else ""
+		refs.resultRed.Text = "Classement\n" .. table.concat(lines, "\n")
+		refs.resultBlue.Text = ""
+	end
 	local titleLines = {}
 	for _, entry in results.titles or {} do
 		table.insert(titleLines, string.format("« %s » : %s", entry.title, entry.name))
@@ -951,8 +980,15 @@ function Hud.update(alive: boolean)
 	local showScore = phase ~= "Lobby" or inMatch
 	refs.scoreboard.Visible = showScore
 	if showScore then
-		refs.scoreRed.Text = tostring(gameState:GetAttribute("ScoreRouge") or 0)
-		refs.scoreBlue.Text = tostring(gameState:GetAttribute("ScoreBleu") or 0)
+		local currentMode = Modes.get(gameState:GetAttribute("Mode"))
+		if currentMode and currentMode.Kind == "FFA" then
+			-- Mêlée générale : mes éliminations contre celles du meneur
+			refs.scoreRed.Text = "Toi " .. tostring(player:GetAttribute("MatchKills") or 0)
+			refs.scoreBlue.Text = "1er " .. tostring(gameState:GetAttribute("FfaTop") or 0)
+		else
+			refs.scoreRed.Text = tostring(gameState:GetAttribute("ScoreRouge") or 0)
+			refs.scoreBlue.Text = tostring(gameState:GetAttribute("ScoreBleu") or 0)
+		end
 		local matchEnd = gameState:GetAttribute("MatchEnd")
 		refs.timer.Text = if phase == "Match" and matchEnd then formatTime(matchEnd - now) else "--:--"
 		local zonesFolder = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Zones")

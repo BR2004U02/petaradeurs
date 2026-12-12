@@ -37,6 +37,7 @@ local SKIN = Color3.fromRGB(255, 205, 160)
 local DARK = Color3.fromRGB(60, 55, 60)
 local LOBBY_COLOR = Color3.fromRGB(150, 150, 150)
 local DUMMY_COLOR = Color3.fromRGB(210, 180, 120)
+local MELEE_COLOR = Color3.fromRGB(240, 140, 40) -- Mêlée générale : tout le monde en orange
 
 local function folder(name: string): Folder
 	local f = workspace:FindFirstChild(name)
@@ -55,6 +56,9 @@ local function teamColor(team: string): Color3
 	end
 	if team == "Neutre" then
 		return DUMMY_COLOR
+	end
+	if team == "Melee" then
+		return MELEE_COLOR
 	end
 	return LOBBY_COLOR
 end

@@ -111,9 +111,17 @@ local function randomSpawn(list: { CFrame }): CFrame
 	return list[math.random(1, #list)]
 end
 
+local function isFfa(): boolean
+	local mode = Modes.List[state.mode]
+	return mode ~= nil and mode.Kind == "FFA"
+end
+
 local function matchTeamOf(player: Player): string?
 	if not player:GetAttribute("InMatch") then
 		return nil
+	end
+	if isFfa() then
+		return "Melee"
 	end
 	local team = player.Team
 	return team and team:GetAttribute("TeamId") :: string?
@@ -138,6 +146,40 @@ local function spawnInLobby(player: Player, at: CFrame?)
 	CharacterService.spawnPlayer(player, "Lobby", classFor(player), at or randomSpawn(state.lobby.Spawns), 0)
 end
 
+-- Mêlée générale : le point d'apparition le plus éloigné des adversaires vivants.
+local function ffaSpawn(): CFrame
+	local candidates = {}
+	for _, list in state.map.Spawns do
+		for _, cf in list do
+			table.insert(candidates, cf)
+		end
+	end
+	for _, zone in state.map.Zones do
+		table.insert(candidates, CFrame.new(zone.position + Vector3.new(0, 1, 0)))
+	end
+	local best, bestScore = candidates[1], -1
+	for _, cf in candidates do
+		local nearest = math.huge
+		for _, info in Combatants.byModel do
+			if info.alive and info.team == "Melee" then
+				nearest = math.min(nearest, (info.root.Position - cf.Position).Magnitude)
+			end
+		end
+		local score = nearest + math.random() * 20 -- un peu de hasard entre les bons endroits
+		if score > bestScore then
+			best, bestScore = cf, score
+		end
+	end
+	return best
+end
+
+local function spawnFor(team: string): CFrame
+	if team == "Melee" then
+		return ffaSpawn()
+	end
+	return randomSpawn(state.map.Spawns[team])
+end
+
 local function spawnInMatch(player: Player)
 	local team = matchTeamOf(player)
 	if not team then
@@ -145,13 +187,7 @@ local function spawnInMatch(player: Player)
 	end
 	state.respawns[player] = nil
 	player:SetAttribute("RespawnAt", nil)
-	CharacterService.spawnPlayer(
-		player,
-		team,
-		classFor(player),
-		randomSpawn(state.map.Spawns[team]),
-		Config.Combat.SpawnProtection
-	)
+	CharacterService.spawnPlayer(player, team, classFor(player), spawnFor(team), Config.Combat.SpawnProtection)
 end
 
 local function humansIn(team: string): number
@@ -164,13 +200,27 @@ local function humansIn(team: string): number
 	return n
 end
 
+local function humansTotal(): number
+	return humansIn("Rouge") + humansIn("Bleu") + humansIn("Melee")
+end
+
 -- Ajuste le nombre de bots pour que chaque équipe ait TeamSize membres.
 local function refillBots()
 	if state.phase ~= "Match" then
 		return
 	end
-	for team in Config.Teams do
-		local wanted = if Config.Match.FillWithBots then math.max(0, Config.Match.TeamSize - humansIn(team)) else 0
+	local counts = {}
+	if isFfa() then
+		counts.Melee = Config.Matchmaking.MaxPlayers - humansIn("Melee")
+		counts.Rouge, counts.Bleu = 0, 0
+	else
+		counts.Melee = 0
+		for team in Config.Teams do
+			counts[team] = Config.Match.TeamSize - humansIn(team)
+		end
+	end
+	for team, missing in counts do
+		local wanted = if Config.Match.FillWithBots then math.max(0, missing) else 0
 		local current = BotService.count(team)
 		while current < wanted do
 			BotService.add(team)
@@ -200,7 +250,7 @@ end
 ----------------------------------------------------------------------
 local function joinMatch(player: Player, team: string)
 	player:SetAttribute("InMatch", true)
-	player.Neutral = false
+	player.Neutral = team == "Melee"
 	player.Team = teamObjects[team]
 	statFor(player.DisplayName, team, false)
 	ProgressionService.joined(player)
@@ -286,9 +336,9 @@ local function startMatch(ready: { Player })
 		end
 	end
 	for _, player in ready do
-		local team = teamOf[player]
+		local team = if mode.Kind == "FFA" then "Melee" else teamOf[player]
 		player:SetAttribute("InMatch", true)
-		player.Neutral = false
+		player.Neutral = team == "Melee"
 		player.Team = teamObjects[team]
 		statFor(player.DisplayName, team, false)
 		ProgressionService.joined(player)
@@ -297,7 +347,15 @@ local function startMatch(ready: { Player })
 	for _, player in ready do
 		task.spawn(spawnInMatch, player)
 	end
-	if state.mutator then
+	BotService.mode = mode.Kind
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("MatchKills", nil)
+	end
+	gameState:SetAttribute("FfaTop", if mode.Kind == "FFA" then 0 else nil)
+	gameState:SetAttribute("FfaLeader", nil)
+	if mode.Kind == "FFA" then
+		notify(nil, string.format("Mêlée générale ! Premier à %d éliminations.", mode.KillTarget or 20))
+	elseif state.mutator then
 		notify(nil, "Mode du week-end : " .. state.mutator.Name .. " !")
 	elseif mode.Training then
 		notify(nil, "Entraînement contre les bots : tenez les zones A, B et C.")
@@ -352,13 +410,34 @@ local function computeResults(winner: string?)
 	award("Aimant à rivets", "deaths")
 
 	local scores = CaptureMode.scores()
-	return {
+	local results: { [string]: any } = {
 		winner = winner,
 		scoreRouge = scores.Rouge,
 		scoreBleu = scores.Bleu,
 		podium = byTeam,
 		titles = titles,
+		mode = state.mode,
 	}
+	if isFfa() then
+		-- Classement complet de la Mêlée générale (8 joueurs au plus)
+		local ranking = {}
+		for _, stat in state.stats do
+			if stat.team == "Melee" then
+				table.insert(
+					ranking,
+					{ name = stat.name, kills = stat.kills, deaths = stat.deaths, isBot = stat.isBot }
+				)
+			end
+		end
+		table.sort(ranking, function(a, b)
+			if a.kills ~= b.kills then
+				return a.kills > b.kills
+			end
+			return a.deaths < b.deaths
+		end)
+		results.ranking = ranking
+	end
+	return results
 end
 
 local function endMatch(winner: string?)
@@ -370,7 +449,7 @@ local function endMatch(winner: string?)
 	gameState:SetAttribute("Winner", winner or "")
 	state.respawns = {}
 	for _, info in Combatants.byModel do
-		if info.team == "Rouge" or info.team == "Bleu" then
+		if info.team == "Rouge" or info.team == "Bleu" or info.team == "Melee" then
 			info.humanoid.WalkSpeed = 0
 			info.humanoid.JumpHeight = 0
 		end
@@ -387,7 +466,20 @@ local function endMatch(winner: string?)
 	for _, entry in results.titles do
 		titled[entry.name] = (titled[entry.name] or 0) + 1
 	end
-	local summaries = ProgressionService.matchEnded(winner, titled, matchTeamOf)
+	local summaries
+	if isFfa() then
+		local podium = {}
+		for i, entry in results.ranking or {} do
+			if i <= 3 then
+				podium[entry.name] = true
+			end
+		end
+		summaries = ProgressionService.matchEnded("Podium", titled, function(player: Player)
+			return if podium[player.DisplayName] then "Podium" else "Hors"
+		end)
+	else
+		summaries = ProgressionService.matchEnded(winner, titled, matchTeamOf)
+	end
 	MetaService.matchEnded(summaries)
 	for _, player in Players:GetPlayers() do
 		local personal = table.clone(results)
@@ -460,13 +552,22 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 	remotes.DeathFx:FireAllClients(victim.root.Position, direction)
 	CharacterService.ragdoll(victim.model, direction)
 
-	if state.phase == "Match" and (victim.team == "Rouge" or victim.team == "Bleu") then
+	if state.phase == "Match" and (victim.team == "Rouge" or victim.team == "Bleu" or victim.team == "Melee") then
 		statFor(victim.name, victim.team, victim.isBot).deaths += 1
 		if killer and killer ~= victim then
 			local stat = statFor(killer.name, killer.team, killer.isBot)
 			stat.kills += 1
 			if hit and hit.headshot then
 				stat.headshots += 1
+			end
+			if killer.team == "Melee" then
+				if killer.player then
+					killer.player:SetAttribute("MatchKills", stat.kills)
+				end
+				if stat.kills > (gameState:GetAttribute("FfaTop") or 0) then
+					gameState:SetAttribute("FfaTop", stat.kills)
+					gameState:SetAttribute("FfaLeader", stat.name)
+				end
 			end
 			if killer.player then
 				ProgressionService.kill(killer.player)
@@ -721,7 +822,7 @@ local function step(dt: number)
 	if advertiseClock >= 5 and Places.role() == "match" then
 		advertiseClock = 0
 		local timeLeft = if state.phase == "Match" then state.matchEnd - t else Config.Match.Duration
-		Matchmaking.advertise(humansIn("Rouge") + humansIn("Bleu"), timeLeft, state.phase)
+		Matchmaking.advertise(humansTotal(), timeLeft, state.phase)
 	end
 
 	if state.phase == "Lobby" and Places.role() == "lobby" then
@@ -753,14 +854,23 @@ local function step(dt: number)
 			end
 			if Modes.List[state.mode].Training then
 				team = "Rouge"
+			elseif isFfa() then
+				team = "Melee"
 			end
 			joinMatch(player, team)
 			refillBots()
-			notify(player, "Tu rejoins la " .. Config.Teams[team].Name .. " en cours de manche !")
+			notify(
+				player,
+				if Config.Teams[team]
+					then "Tu rejoins la " .. Config.Teams[team].Name .. " en cours de manche !"
+					else "Tu rejoins la Mêlée générale en cours !"
+			)
 		end
 
 		zoneClock += dt
-		if zoneClock >= 0.1 then
+		if isFfa() then
+			zoneClock = 0
+		elseif zoneClock >= 0.1 then
 			local alive = {}
 			for _, info in Combatants.byModel do
 				if info.alive and (info.team == "Rouge" or info.team == "Bleu") then
@@ -777,13 +887,25 @@ local function step(dt: number)
 		end
 
 		local scores = CaptureMode.scores()
-		if scores.Rouge >= Config.Match.ScoreToWin or scores.Bleu >= Config.Match.ScoreToWin or t >= state.matchEnd then
+		local mode = Modes.List[state.mode]
+		if isFfa() then
+			local top = gameState:GetAttribute("FfaTop") or 0
+			if top >= (mode.KillTarget or 20) or t >= state.matchEnd then
+				endMatch(gameState:GetAttribute("FfaLeader"))
+			elseif humansTotal() == 0 then
+				endMatch(nil)
+			end
+		elseif
+			scores.Rouge >= Config.Match.ScoreToWin
+			or scores.Bleu >= Config.Match.ScoreToWin
+			or t >= state.matchEnd
+		then
 			local winner = if scores.Rouge > scores.Bleu
 				then "Rouge"
 				elseif scores.Bleu > scores.Rouge then "Bleu"
 				else nil
 			endMatch(winner)
-		elseif humansIn("Rouge") + humansIn("Bleu") == 0 then
+		elseif humansTotal() == 0 then
 			endMatch(nil) -- plus aucun joueur humain
 		end
 	elseif state.phase == "End" then
@@ -836,7 +958,7 @@ function GameService.init()
 		return state.phase == "Match"
 	end
 	BotService.getSpawn = function(team)
-		return randomSpawn(state.map.Spawns[team])
+		return spawnFor(team)
 	end
 	BotService.isActive = function()
 		return state.phase == "Match"

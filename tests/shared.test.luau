@@ -170,5 +170,13 @@ for _, m in Modes.Mutators do
 	end
 end
 
+-- Règles d'équipe (Mêlée générale)
+local WeaponMath = H.load("shared", "WeaponMath")
+check(WeaponMath.canDamage("Melee", "Melee"), "Mêlée : tout le monde se touche")
+check(not WeaponMath.allies("Melee", "Melee"), "Mêlée : pas d'alliés")
+check(WeaponMath.allies("Rouge", "Rouge") and not WeaponMath.canDamage("Rouge", "Rouge"), "équipes classiques")
+check(not WeaponMath.canDamage("Melee", "Lobby") and WeaponMath.canDamage("Melee", "Neutre"), "lobby et mannequins")
+check(Modes.available("Melee") and Modes.List.Melee.KillTarget == 20, "Mêlée générale disponible, 20 éliminations")
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

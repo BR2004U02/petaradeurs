@@ -19,6 +19,7 @@ local CaptureMode = require(script.Parent.CaptureMode)
 local BotService = {}
 
 -- Branchés par GameService
+BotService.mode = "Capture" -- "FFA" en Mêlée générale (posé par GameService)
 BotService.getSpawn = function(_team: string): CFrame
 	return CFrame.new(0, 10, 0)
 end
@@ -203,8 +204,8 @@ local function findTarget(brain: Brain): Combatants.Info?
 		if
 			other.alive
 			and other ~= me
-			and (other.team == "Rouge" or other.team == "Bleu")
-			and other.team ~= me.team
+			and (other.team == "Rouge" or other.team == "Bleu" or other.team == "Melee")
+			and WeaponMath.canDamage(me.team, other.team)
 			and not other.invisibleUntil -- la Fouine invisible n'est pas repérée
 		then
 			local dist = (other.root.Position - me.root.Position).Magnitude
@@ -219,7 +220,30 @@ end
 ----------------------------------------------------------------------
 -- Déplacement
 ----------------------------------------------------------------------
+-- Mêlée générale : on va vers l'adversaire le plus proche, sinon vers un point de la carte.
+local function chooseHuntGoal(brain: Brain)
+	local me = brain.info :: Combatants.Info
+	local best, bestDist = nil, math.huge
+	for _, other in Combatants.byModel do
+		if other ~= me and other.alive and other.team == "Melee" then
+			local dist = (other.root.Position - me.root.Position).Magnitude
+			if dist < bestDist then
+				best, bestDist = other, dist
+			end
+		end
+	end
+	local target = if best then best.root.Position else BotService.getSpawn(brain.team).Position
+	brain.goal = target + Vector3.new(math.random(-10, 10), 0, math.random(-10, 10))
+	brain.goalZone = nil
+	brain.goalUntil = now() + 4
+	brain.nextRepath = 0
+end
+
 local function chooseGoal(brain: Brain)
+	if brain.team == "Melee" then
+		chooseHuntGoal(brain)
+		return
+	end
 	local me = brain.info :: Combatants.Info
 	local zones = CaptureMode.zones()
 	if #zones == 0 then

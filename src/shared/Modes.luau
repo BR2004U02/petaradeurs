@@ -42,6 +42,15 @@ Modes.List = {
 		Duration = 6 * 60,
 		WeekendOnly = true,
 	},
+	Melee = {
+		Id = "Melee",
+		Name = "Mêlée générale",
+		Short = "Chacun pour soi · premier à 20 éliminations · 6 min",
+		Kind = "FFA",
+		Order = 3,
+		Duration = 6 * 60,
+		KillTarget = 20,
+	},
 	Entrainement = {
 		Id = "Entrainement",
 		Name = "Entraînement",

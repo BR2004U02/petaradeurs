@@ -62,7 +62,7 @@ local function paramsFor(p: Live): RaycastParams
 	end
 	if not p.weapon.Heal then
 		for model, info in Combatants.byModel do
-			if info.team == p.team then
+			if WeaponMath.allies(info.team, p.team) then
 				table.insert(exclude, model)
 			end
 		end
@@ -155,7 +155,7 @@ RunService.Heartbeat:Connect(function(dt)
 			if weapon.Heal then
 				-- Lance-pansements : soigne un allié, blesse un ennemi.
 				if victim and victim.alive then
-					if victim.team == p.team and victim ~= p.shooter then
+					if WeaponMath.allies(victim.team, p.team) and victim ~= p.shooter then
 						Combatants.heal(victim, weapon.Heal, p.shooter)
 					elseif WeaponMath.canDamage(p.team, victim.team) then
 						Combatants.damage(victim, weapon.Damage, {

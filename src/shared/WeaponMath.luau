@@ -64,7 +64,15 @@ function WeaponMath.canDamage(attackerTeam: string?, targetTeam: string?): boole
 	if attackerTeam == "Lobby" or targetTeam == "Lobby" then
 		return false
 	end
+	if attackerTeam == "Melee" and targetTeam == "Melee" then
+		return true -- Mêlée générale : chacun pour soi (l'appelant exclut le tireur lui-même)
+	end
 	return attackerTeam ~= targetTeam
+end
+
+-- Deux combattants sont-ils alliés (soins, tirs qui traversent) ? Jamais en Mêlée générale.
+function WeaponMath.allies(teamA: string?, teamB: string?): boolean
+	return teamA ~= nil and teamA == teamB and teamA ~= "Melee"
 end
 
 return WeaponMath
