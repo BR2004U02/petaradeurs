@@ -55,6 +55,10 @@ affiche ; le jeu reste **privé** tant que BRU n'a pas donné son feu vert.
 4. Si un texte montre la touche (HUD, tutoriel) : utiliser `Input.label("MonAction")`,
    jamais une lettre écrite en dur (le joueur a pu la changer, ou jouer en AZERTY).
 5. Bouton mobile dans `Hud.luau` si besoin.
+6. Attention aux actions que Roblox gère déjà (déplacements, saut sur Espace/A) :
+   les laisser à Roblox (`Controls.RobloxDefaults`). Roblox réécrit `Humanoid.Jump`
+   à chaque image, donc un saut se déclenche avec `Humanoid:ChangeState(Jumping)`.
+   Tester dans Studio que l'action marche **et** que sauter et courir marchent encore.
 
 L'onglet **Réglages > Commandes** affiche alors l'action, avec ses touches
 modifiables et sauvegardées, sans rien coder de plus.
