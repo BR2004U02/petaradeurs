@@ -523,15 +523,15 @@ Config.Season = {
 	PremiumSardines = 800,
 }
 
--- Produits développeur (packs de Sardines d'or). ProductId = 0 : pas encore créé
--- dans le Creator Dashboard, le bouton affiche « Bientôt ».
+-- Produits développeur (packs de Sardines d'or), créés le 12 déc. 2026 dans le Creator
+-- Dashboard de l'expérience 10785392337. ProductId = 0 : le bouton affiche « Bientôt ».
 Config.Products = {
 	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
 	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
-	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 0 },
-	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 0 },
-	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 0 },
-	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 0 },
+	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
+	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
+	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 3743612161 },
+	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
 }
 
 ----------------------------------------------------------------------
@@ -540,8 +540,8 @@ Config.Products = {
 -- serveur : lobby et partie au même endroit, comme dans le prototype.
 ----------------------------------------------------------------------
 Config.Places = {
-	Lobby = 0, -- PlaceId de la place de départ (la Place du Port)
-	Match = 0, -- PlaceId de la place « Partie » (serveurs réservés)
+	Lobby = 83963343925437, -- PlaceId de la place de départ (la Place du Port)
+	Match = 90392099647365, -- PlaceId de la place « Partie » (serveurs réservés)
 }
 
 Config.Matchmaking = {
