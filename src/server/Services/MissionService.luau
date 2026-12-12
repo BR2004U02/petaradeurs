@@ -118,7 +118,7 @@ function MissionService.login(player: Player)
 		count = d.login.count
 	end)
 	local index = ((count - 1) % #Missions.LoginRewards) + 1
-	Economy.grant(player, Missions.LoginRewards[index], "Connexion, jour " .. index)
+	Economy.grant(player, Missions.LoginRewards[index], "Connexion, jour " .. index, "TimedReward")
 end
 
 return MissionService

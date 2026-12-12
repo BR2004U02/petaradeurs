@@ -29,6 +29,8 @@ local PayloadMode = require(script.Parent.PayloadMode)
 local DataService = require(script.Parent.DataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local MetaService = require(script.Parent.MetaService)
+local OnboardingService = require(script.Parent.OnboardingService)
+local Analytics = require(script.Parent.Analytics)
 local PartyService = require(script.Parent.PartyService)
 local Matchmaking = require(script.Parent.Matchmaking)
 local Places = require(Shared.Places)
@@ -291,6 +293,7 @@ local function applyMode(modeId: string)
 		then state.mutator.DamageMultiplier
 		else 1
 	ProgressionService.rewardMultiplier = mode.RewardMultiplier or 1
+	BotService.skill = if mode.Easy then 0.45 else 1
 	return mode
 end
 
@@ -299,6 +302,7 @@ local function clearMode()
 	workspace.Gravity = state.baseGravity
 	Combatants.damageMultiplier = 1
 	ProgressionService.rewardMultiplier = 1
+	BotService.skill = 1
 	gameState:SetAttribute("Mutator", nil)
 end
 
@@ -395,6 +399,8 @@ local function startMatch(ready: { Player })
 		)
 	elseif state.mutator then
 		notify(nil, "Mode du week-end : " .. state.mutator.Name .. " !")
+	elseif mode.Easy then
+		notify(nil, "Ta première partie ! Entre dans les cercles A, B et C pour les prendre.")
 	elseif mode.Training then
 		notify(nil, "Entraînement contre les bots : tenez les zones A, B et C.")
 	else
@@ -522,6 +528,19 @@ local function endMatch(winner: string?)
 		summaries = ProgressionService.matchEnded(winner, titled, matchTeamOf)
 	end
 	MetaService.matchEnded(summaries)
+	local hidden = Modes.List[state.mode] and Modes.List[state.mode].Hidden
+	for player, summary in summaries do
+		OnboardingService.matchEnded(player, summary.counted)
+		Analytics.custom(player, "FinDePartie", 1, {
+			[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = state.mode,
+			[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = summary.class or "",
+			[Enum.AnalyticsCustomFieldKeys.CustomField03.Name] = if summary.won then "Victoire" else "Défaite",
+		})
+		-- Après la première partie, retour à la Place du Port pour découvrir le Casier.
+		if hidden and Places.role() == "match" then
+			player:SetAttribute("Ready", false)
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		local personal = table.clone(results)
 		personal.me = summaries[player]
@@ -690,8 +709,12 @@ function GameService.spawnDummy(index: number)
 	end
 end
 
-local function onDamaged(victim: Combatants.Info)
+local function onDamaged(victim: Combatants.Info, _amount: number, hit: Combatants.HitInfo?)
 	if victim.isDummy then
+		local attacker = hit and hit.attacker
+		if attacker and attacker.player then
+			OnboardingService.dummyHit(attacker.player, victim.model)
+		end
 		-- Les mannequins se soignent 3 s après le dernier coup.
 		task.delay(3, function()
 			if victim.alive and now() - victim.lastDamagedAt >= 2.9 then
@@ -779,6 +802,10 @@ local function onSetReady(player: Player, ready: any)
 			end
 			player:SetAttribute("Ready", false)
 			return
+		end
+		if ready then
+			-- Tutoriel : entrer dans le cercle JOUER lance la première partie (bots faciles)
+			OnboardingService.ready(player)
 		end
 		if Places.role() == "lobby" then
 			-- Place du Port : on cherche une partie sur un autre serveur
@@ -1015,7 +1042,7 @@ function GameService.init()
 	end)
 	MetaService.register("PrivateCreate", Matchmaking.createPrivate)
 	MetaService.register("SetMode", function(player: Player, modeId: any)
-		if not Modes.available(modeId) then
+		if not Modes.available(modeId) or Modes.List[modeId].Hidden then
 			return false, "Ce mode n'est pas disponible en ce moment"
 		end
 		if Matchmaking.isSearching(player) then
@@ -1031,6 +1058,9 @@ function GameService.init()
 		player:SetAttribute("ModeChoice", if Modes.available(data.lastMode) then data.lastMode else Modes.Default)
 	end)
 	MetaService.register("PrivateJoin", Matchmaking.joinPrivate)
+	MetaService.register("TutorialMoved", OnboardingService.moved)
+	MetaService.register("TutorialSkip", OnboardingService.skip)
+	OnboardingService.init()
 	createTeams()
 	-- La Place du Port (rôle lobby) n'a pas besoin de carte de combat : moins de pièces à charger.
 	if Places.role() ~= "lobby" then

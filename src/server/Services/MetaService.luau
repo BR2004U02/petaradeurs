@@ -50,6 +50,9 @@ local function buildProfile(player: Player)
 		shop = ShopService.current(),
 		seasonActive = Clock.seasonActive(),
 		inMemory = player:GetAttribute("DataInMemory") == true,
+		settings = data.settings,
+		matches = data.stats.matches, -- les onglets du menu s'allument au fil des parties
+		tutorialDone = data.tutorialDone,
 	}
 end
 
@@ -98,6 +101,24 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	end,
 	BuyPremium = function(player: Player)
 		return ShopService.buyPremium(player)
+	end,
+	-- Onglet Réglages : valeurs bornées, appliquées par le client, gardées dans la sauvegarde.
+	SaveSettings = function(player: Player, settings: any)
+		if typeof(settings) ~= "table" then
+			return false, ""
+		end
+		local function number(value: any, low: number, high: number, default: number): number
+			return if typeof(value) == "number" and value == value then math.clamp(value, low, high) else default
+		end
+		DataService.update(player, function(d)
+			d.settings = {
+				sens = number(settings.sens, 0.2, 3, 1),
+				low = settings.low == true,
+				colorblind = settings.colorblind == true,
+				volume = number(settings.volume, 0, 1, 1),
+			}
+		end)
+		return true, ""
 	end,
 	Refresh = function(player: Player)
 		MetaService.push(player)
@@ -148,6 +169,7 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 				Economy.addPassXp(player, summary.xp)
 				summary.passXp = summary.xp
 			end
+			MetaService.push(player) -- nombre de parties : de nouveaux onglets peuvent s'allumer
 		end
 	end
 end

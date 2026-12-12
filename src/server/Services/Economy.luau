@@ -14,6 +14,7 @@ local Season = require(Shared.Season)
 local Clock = require(Shared.Clock)
 local DataService = require(script.Parent.DataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local Analytics = require(script.Parent.Analytics)
 
 local Economy = {}
 
@@ -32,6 +33,13 @@ function Economy.ensureSeason(data: any)
 		data.pass = { season = Config.Season.Id, xp = 0, premium = false, free = 0, prem = 0 }
 	end
 end
+
+-- Statistiques : ce qui est entré dans les deux monnaies depuis (coins, sardines).
+local function logGain(player: Player, data: any, coins: number, sardines: number, transaction: string, sku: string?)
+	Analytics.economy(player, "Source", "Pieces", data.coins - coins, data.coins, transaction, sku)
+	Analytics.economy(player, "Source", "Sardines", data.sardines - sardines, data.sardines, transaction, sku)
+end
+Economy.logGain = logGain
 
 -- Applique une récompense aux données (sans sauvegarder). Un objet déjà possédé
 -- est remplacé par des Pièces selon sa rareté, pour ne jamais rien perdre.
@@ -63,15 +71,18 @@ local function apply(player: Player, data: any, reward: { [string]: any }, notes
 end
 
 -- Donne une récompense, avec un message optionnel. Retourne false si les données ne sont pas chargées.
-function Economy.grant(player: Player, reward: { [string]: any }, message: string?): boolean
+-- transaction (statistiques) : "Gameplay" par défaut, "TimedReward", "Onboarding"…
+function Economy.grant(player: Player, reward: { [string]: any }, message: string?, transaction: string?): boolean
 	local data = DataService.get(player)
 	if not data then
 		return false
 	end
 	local notes = {}
+	local coins, sardines = data.coins, data.sardines
 	DataService.update(player, function(d)
 		apply(player, d, reward, notes)
 	end)
+	logGain(player, data, coins, sardines, transaction or "Gameplay", reward.item)
 	if reward.passXp then
 		Economy.addPassXp(player, reward.passXp)
 	end
@@ -96,6 +107,7 @@ function Economy.claimPass(player: Player)
 	local tier = Season.tierFromXp(data.pass.xp)
 	local notes = {}
 	local gained = {}
+	local coins, sardines = data.coins, data.sardines
 	DataService.update(player, function(d)
 		while d.pass.free < tier do
 			d.pass.free += 1
@@ -116,6 +128,7 @@ function Economy.claimPass(player: Player)
 			end
 		end
 	end)
+	logGain(player, data, coins, sardines, "Gameplay", "Passe")
 	if #gained > 0 then
 		Economy.notify(player, "Passe : " .. table.concat(gained, " · "))
 	end
@@ -147,7 +160,7 @@ function Economy.addPassXp(player: Player, amount: number)
 end
 
 -- Dépense des monnaies si le joueur en a assez.
-function Economy.spend(player: Player, coins: number, sardines: number): boolean
+function Economy.spend(player: Player, coins: number, sardines: number, sku: string?): boolean
 	local data = DataService.get(player)
 	if not data or data.coins < coins or data.sardines < sardines then
 		return false
@@ -156,6 +169,8 @@ function Economy.spend(player: Player, coins: number, sardines: number): boolean
 		d.coins -= coins
 		d.sardines -= sardines
 	end)
+	Analytics.economy(player, "Sink", "Pieces", coins, data.coins, "Shop", sku)
+	Analytics.economy(player, "Sink", "Sardines", sardines, data.sardines, "Shop", sku)
 	ProgressionService.publish(player)
 	return true
 end

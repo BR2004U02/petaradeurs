@@ -54,7 +54,7 @@ function ShopService.buy(player: Player, itemId: any, currency: any): (boolean, 
 	end
 	local coins = if currency == "Coins" then cost else 0
 	local sardines = if currency == "Sardines" then cost else 0
-	if not Economy.spend(player, coins, sardines) then
+	if not Economy.spend(player, coins, sardines, item.Id) then
 		return false, if currency == "Coins" then "Pas assez de Pièces" else "Pas assez de Sardines d'or"
 	end
 	DataService.update(player, function(d)
@@ -77,7 +77,7 @@ function ShopService.buyPremium(player: Player): (boolean, string)
 	if data.pass.premium then
 		return false, "Tu as déjà le passe premium"
 	end
-	if not Economy.spend(player, 0, Config.Season.PremiumSardines) then
+	if not Economy.spend(player, 0, Config.Season.PremiumSardines, "PassePremium") then
 		return false, "Pas assez de Sardines d'or"
 	end
 	DataService.update(player, function(d)
@@ -185,6 +185,7 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 			pruneReceipts(d.receipts)
 		end)
 		pendingSave[purchaseId] = true
+		Economy.logGain(player, data, data.coins, data.sardines - product.Sardines, "IAP", tostring(receipt.ProductId))
 		Economy.notify(player, "Merci ! +" .. product.Sardines .. " 🐟 Sardines d'or")
 		ProgressionService.publish(player)
 		Economy.onChanged(player)

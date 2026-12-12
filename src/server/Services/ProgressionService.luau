@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Progression = require(Shared.Progression)
 local DataService = require(script.Parent.DataService)
+local Analytics = require(script.Parent.Analytics)
 
 local ProgressionService = {}
 ProgressionService.rewardMultiplier = 1 -- 0,5 en Entraînement
@@ -187,6 +188,10 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				end
 			end)
 			ProgressionService.publish(player)
+			local saved = DataService.get(player)
+			if saved then
+				Analytics.economy(player, "Source", "Pieces", coins, saved.coins, "Gameplay", "FinDePartie")
+			end
 			local unlocked = {}
 			for _, class in Config.Classes do
 				local need = class.UnlockLevel or 1

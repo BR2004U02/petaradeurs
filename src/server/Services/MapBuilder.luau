@@ -809,6 +809,37 @@ function MapBuilder.buildLobby()
 	sign("LA PLACE DU PORT", title, Vector3.new(0, 0, 0), C.White, 20)
 	crates(o.X + 40, o.Z + 5, 4, 7)
 
+	-- Le contremaître (tutoriel) : bonhomme en briques, casque de chantier et gilet orange
+	local foremanPos = o + Vector3.new(-12, 0, 30)
+	local face = CFrame.lookAt(foremanPos, foremanPos + Vector3.new(1, 0, 1))
+	local foreman = Instance.new("Model")
+	foreman.Name = "Contremaitre"
+	foreman.Parent = lobby
+	currentParent = foreman
+	local skin = Color3.fromRGB(240, 190, 150)
+	part("Jambes", Vector3.new(2, 2.4, 1), face * CFrame.new(0, 1.2, 0), C.DarkWood)
+	local torso = part("Gilet", Vector3.new(2.6, 2.4, 1.4), face * CFrame.new(0, 3.6, 0), Color3.fromRGB(255, 140, 20))
+	part("Bande", Vector3.new(2.7, 0.3, 1.5), face * CFrame.new(0, 3.4, 0), C.Yellow, { Material = Enum.Material.Neon })
+	part("BrasG", Vector3.new(0.8, 2.2, 0.8), face * CFrame.new(-1.7, 3.7, 0), skin)
+	part(
+		"BrasD",
+		Vector3.new(0.8, 2.2, 0.8),
+		face * CFrame.new(1.8, 4.4, -0.4) * CFrame.Angles(math.rad(-40), 0, math.rad(25)),
+		skin
+	)
+	part("Tete", Vector3.new(1.6, 1.6, 1.6), face * CFrame.new(0, 5.6, 0), skin)
+	part("Moustache", Vector3.new(1.2, 0.25, 0.2), face * CFrame.new(0, 5.35, -0.82), C.DarkWood)
+	local helmet = part("Casque", Vector3.new(2, 0.8, 2), face * CFrame.new(0, 6.6, 0), C.Yellow)
+	helmet.Shape = Enum.PartType.Ball
+	part("Visiere", Vector3.new(2.2, 0.15, 2.4), face * CFrame.new(0, 6.3, -0.2), C.Yellow)
+	part("Socle", Vector3.new(5, 0.4, 5), CFrame.new(foremanPos + Vector3.new(0, 0.2, 0)), C.Stone)
+	sign("Le contremaître", torso, Vector3.new(0, 6, 0), C.Yellow, 8)
+	currentParent = lobby
+	-- Repères du tutoriel lus par le client (flèches, objectifs)
+	lobby:SetAttribute("TutoForeman", foremanPos)
+	lobby:SetAttribute("TutoRange", o + Vector3.new(-20, 0, -5))
+	lobby:SetAttribute("TutoPlay", playPos)
+
 	currentParent = workspace
 
 	local spawns = {}

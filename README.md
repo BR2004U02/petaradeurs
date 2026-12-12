@@ -160,6 +160,15 @@ machines au centre avec la grande poêle, passerelles au sud). Même gabarit pou
 garder les repères. Ajouter une carte : une fonction dans `MapBuilder.luau` qui
 renvoie `Spawns`, `Zones` et `PayloadPath`, puis une ligne dans `MapBuilder.Maps`.
 
+## Accueil des nouveaux joueurs et réglages (jalon M7)
+
+- **Tutoriel du contremaître** (`OnboardingService`, `client/Controllers/Tutorial`) : à la première connexion, le contremaître de la Place du Port fait faire trois gestes (courir et sauter, tirer sur trois mannequins, entrer dans le cercle JOUER), avec une bulle et une flèche. Bouton « Passer » à tout moment.
+- **Première partie** : mode caché `Premiere` (4 min, Prise de chantier) contre des bots faciles (`BotService.skill = 0.45`). À la fin : niveau 2 garanti et le *Casque d'apprenti* offert, puis retour au port.
+- **Onglets qui s'allument** : Casier après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
+- **Onglet Réglages** : sensibilité de la souris, volume des effets, mode économie (moins de confettis, sans ombres ni contours), mode daltonien (la Fanfare Rouge en orange). Gardés dans la sauvegarde.
+- **Statistiques Roblox** (`Analytics`) : entonnoir du tutoriel (Creator Dashboard > Analytics > Onboarding), entrées et sorties de Pièces et de Sardines (Economy), fins de partie (`FinDePartie` : mode, classe, victoire). Rien n'est envoyé depuis Studio.
+- **Traduction** : le texte source est en français. Pour les autres langues, activer la traduction automatique dans le Creator Dashboard (Localization) : à faire une fois le jeu publié.
+
 ## Organisation du code
 
 ```

@@ -17,6 +17,7 @@ if not fx then
 	fx.Parent = workspace
 end
 Effects.folder = fx
+Effects.lowQuality = false -- onglet Réglages : moins de confettis et de nuages
 
 local CONFETTI_COLORS = {
 	Color3.fromRGB(255, 90, 90),
@@ -110,6 +111,9 @@ end
 ----------------------------------------------------------------------
 function Effects.confetti(position: Vector3, direction: Vector3?, count: number?, power: number?)
 	local n = count or 20
+	if Effects.lowQuality then
+		n = math.ceil(n * 0.35)
+	end
 	local strength = power or 30
 	local push = (direction or Vector3.zero) * strength * 0.6
 	for _ = 1, n do

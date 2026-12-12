@@ -111,7 +111,7 @@ function Matchmaking.toLobby(player: Player): boolean
 end
 
 -- Entraînement : un serveur réservé rien que pour le groupe, avec des bots.
-local function startTraining(player: Player): (boolean, string)
+local function startTraining(player: Player, mode: string): (boolean, string)
 	local ok, access = safe("entraînement", function()
 		return TeleportService:ReserveServer(Config.Places.Match)
 	end)
@@ -122,7 +122,7 @@ local function startTraining(player: Player): (boolean, string)
 		party = PartyService.keyOf(player),
 		code = access,
 		private = true,
-		mode = "Entrainement",
+		mode = mode,
 	})
 	return true, "Entraînement : téléportation…"
 end
@@ -150,7 +150,7 @@ function Matchmaking.setSearching(player: Player, on: boolean): (boolean, string
 	end
 	local mode = Matchmaking.modeOf(player)
 	if on and Modes.List[mode].Training then
-		return startTraining(player)
+		return startTraining(player, mode)
 	end
 	if on and not searching[key] then
 		local now = os.time()
@@ -286,7 +286,7 @@ end
 
 local function conduct()
 	for _, mode in Modes.ordered() do
-		if not mode.Training and Modes.available(mode.Id) then
+		if not mode.Training and not mode.Hidden and Modes.available(mode.Id) then
 			conductMode(mode.Id)
 		end
 	end

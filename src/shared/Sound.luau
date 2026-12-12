@@ -7,17 +7,19 @@ local Config = require(script.Parent.Config)
 
 local Sound = {}
 
+Sound.masterVolume = 1 -- onglet Réglages (côté client)
+
 local MAX_SIMULTANEOUS = 16
 local playing = 0
 
 function Sound.play(name: string, parent: Instance?, pitchJitter: number?)
 	local def = Config.Sounds[name]
-	if not def or def.Id == "" or playing >= MAX_SIMULTANEOUS then
+	if not def or def.Id == "" or playing >= MAX_SIMULTANEOUS or Sound.masterVolume <= 0 then
 		return
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = def.Id
-	sound.Volume = def.Volume
+	sound.Volume = def.Volume * Sound.masterVolume
 	local jitter = pitchJitter or 0
 	sound.PlaybackSpeed = def.Pitch * (1 + (math.random() * 2 - 1) * jitter)
 	sound.RollOffMaxDistance = 250

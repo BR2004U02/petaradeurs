@@ -21,6 +21,8 @@ export type Mode = {
 	Training: boolean?, -- contre des bots, sans file d'attente
 	RewardMultiplier: number?,
 	WeekendOnly: boolean?,
+	Easy: boolean?, -- bots faciles
+	Hidden: boolean?, -- jamais proposé dans le choix du mode
 	KillTarget: number?,
 }
 
@@ -58,6 +60,18 @@ Modes.List = {
 		Order = 3,
 		Duration = 6 * 60,
 		KillTarget = 20,
+	},
+	-- Première partie d'un nouveau joueur : contre des bots faciles, courte, gagnée presque à coup sûr.
+	Premiere = {
+		Id = "Premiere",
+		Name = "Première partie",
+		Short = "Contre des bots faciles",
+		Kind = "Capture",
+		Order = 99,
+		Duration = 4 * 60,
+		Training = true,
+		Easy = true,
+		Hidden = true,
 	},
 	Entrainement = {
 		Id = "Entrainement",

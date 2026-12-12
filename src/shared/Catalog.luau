@@ -401,6 +401,18 @@ hat(
 	concat(ring(0.8, 0.65, 7, 0.45, rgb(255, 110, 150), "Neon"), ring(1.2, 0.5, 5, 0.35, rgb(255, 170, 200), "Neon"))
 )
 
+-- Cadeau de fin de tutoriel
+hat("CasqueApprenti", "Casque d'apprenti", "Commun", "onboarding", "⛑️", {
+	{
+		size = Vector3.new(1.45, 0.9, 1.45),
+		offset = at(0, 0.55, 0),
+		color = rgb(255, 150, 30),
+		shape = "Ball",
+	},
+	{ size = Vector3.new(0.15, 1.9, 1.9), offset = up(0.3), color = rgb(255, 150, 30), shape = "Cylinder" },
+	{ size = Vector3.new(0.5, 0.3, 0.1), offset = at(0, 0.7, -0.72), color = rgb(255, 255, 255) },
+})
+
 -- Récompense du 7e jour de connexion
 hat("BobPecheur", "Bob de pêcheur", "Rare", "login", "🎣", {
 	{

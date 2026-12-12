@@ -4,6 +4,8 @@
 	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
+	- Groupe : inviter, parties privées. Réglages : sensibilité, qualité, daltonien, son.
+	Les onglets s'allument au fil des premières parties (Config.Onboarding.TabUnlocks).
 	Le serveur envoie le profil à chaque changement ; le menu ne fait que l'afficher
 	et demander des actions (le serveur vérifie tout).
 ]]
@@ -22,6 +24,7 @@ local Season = require(Shared.Season)
 local Clock = require(Shared.Clock)
 local Modes = require(Shared.Modes)
 local Hud = require(script.Parent.Hud)
+local Settings = require(script.Parent.Settings)
 
 local Menu = {}
 
@@ -36,13 +39,14 @@ local GREEN = Color3.fromRGB(120, 220, 110)
 local GREY = Color3.fromRGB(170, 170, 170)
 local GOLD = Color3.fromRGB(255, 190, 60)
 
-local TABS = { "Casier", "Boutique", "Missions", "Passe", "Groupe" }
+local TABS = { "Casier", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
 local TAB_LABELS = {
 	Casier = "🎒 Casier",
 	Boutique = "🛒 Boutique",
 	Missions = "📋 Missions",
 	Passe = "🎟️ Passe",
 	Groupe = "👥 Groupe",
+	Reglages = "⚙️ Réglages",
 }
 local SOURCE_LABELS = { shop = "Boutique", pass = "Passe de combat", login = "Connexion 7 jours" }
 
@@ -893,7 +897,124 @@ local function renderGroupe()
 	end)
 end
 
+----------------------------------------------------------------------
+-- Réglages
+----------------------------------------------------------------------
+local function saveSettings(values: any)
+	Settings.apply(values)
+	request("SaveSettings", values)
+	Menu.render()
+end
+
+local function renderReglages()
+	local values = table.clone(Settings.values)
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 10)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = content
+	local function row(order: number, title: string, hint: string): Frame
+		local r = card(content, { Size = UDim2.new(1, 0, 0, 70), LayoutOrder = order })
+		label(r, {
+			Position = UDim2.fromOffset(14, 6),
+			Size = UDim2.new(0.55, 0, 0, 32),
+			Text = title,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 22)
+		label(r, {
+			Position = UDim2.fromOffset(14, 38),
+			Size = UDim2.new(0.55, 0, 0, 24),
+			Text = hint,
+			TextColor3 = GREY,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 16)
+		return r
+	end
+	local function stepper(r: Frame, text: string, onMinus: () -> (), onPlus: () -> ())
+		smallButton(r, "−", WHITE, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -190, 0.5, 0),
+			Size = UDim2.fromOffset(46, 44),
+		}, onMinus)
+		label(r, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -66, 0.5, 0),
+			Size = UDim2.fromOffset(118, 40),
+			Text = text,
+		}, 24)
+		smallButton(r, "+", WHITE, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(46, 44),
+		}, onPlus)
+	end
+	local function toggle(r: Frame, on: boolean, onClick: () -> ())
+		smallButton(r, if on then "Activé" else "Désactivé", if on then GREEN else WHITE, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(140, 44),
+		}, onClick)
+	end
+
+	local sens = row(1, "🖱️ Sensibilité de la souris", "Vitesse de la visée à la souris")
+	stepper(sens, string.format("%.1f", values.sens), function()
+		values.sens = math.max(0.2, math.floor(values.sens * 10 - 1 + 0.5) / 10)
+		saveSettings(values)
+	end, function()
+		values.sens = math.min(3, math.floor(values.sens * 10 + 1 + 0.5) / 10)
+		saveSettings(values)
+	end)
+	local volume = row(2, "🔊 Volume des effets", "Tirs, touches, captures")
+	stepper(volume, math.floor(values.volume * 100 + 0.5) .. " %", function()
+		values.volume = math.max(0, math.floor(values.volume * 10 - 1 + 0.5) / 10)
+		saveSettings(values)
+	end, function()
+		values.volume = math.min(1, math.floor(values.volume * 10 + 1 + 0.5) / 10)
+		saveSettings(values)
+	end)
+	local low =
+		row(3, "🔋 Mode économie", "Moins de confettis, sans ombres ni contours : pour les petits téléphones")
+	toggle(low, values.low, function()
+		values.low = not values.low
+		saveSettings(values)
+	end)
+	local colorblind = row(4, "🎨 Mode daltonien", "La Fanfare Rouge s'affiche en orange")
+	toggle(colorblind, values.colorblind, function()
+		values.colorblind = not values.colorblind
+		saveSettings(values)
+	end)
+end
+
+----------------------------------------------------------------------
+-- Onglets verrouillés pendant les premières parties
+----------------------------------------------------------------------
+local function unlockAt(tab: string): number
+	return Config.Onboarding.TabUnlocks[tab] or 0
+end
+
+local function tabLocked(tab: string): boolean
+	if not profile then
+		return false
+	end
+	-- Un joueur qui a déjà des Sardines (achat) garde l'accès à tout.
+	return (profile.matches or 0) < unlockAt(tab) and (profile.sardines or 0) == 0
+end
+
+local function renderLocked()
+	local need = unlockAt(currentTab)
+	local left = need - (profile.matches or 0)
+	label(content, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.new(0.8, 0, 0, 90),
+		Text = "🔒 " .. TAB_LABELS[currentTab] .. " s'ouvre après " .. (if left <= 1
+			then "ta prochaine partie"
+			else left .. " parties de plus") .. ".\nVa d'abord t'amuser un peu !",
+		TextWrapped = true,
+	}, 28)
+end
+
 local RENDERERS = {
+	Reglages = renderReglages,
 	Casier = renderCasier,
 	Boutique = renderBoutique,
 	Missions = renderMissions,
@@ -906,7 +1027,11 @@ function Menu.render()
 		return
 	end
 	for name, b in tabButtons do
-		b.BackgroundColor3 = if name == currentTab then YELLOW else WHITE
+		local locked = tabLocked(name)
+		b.BackgroundColor3 = if name == currentTab then YELLOW elseif locked then GREY else WHITE
+		b.Text = if locked
+			then "🔒" .. TAB_LABELS[name]:sub(#TAB_LABELS[name]:match("^%S+") + 1)
+			else TAB_LABELS[name]
 	end
 	table.clear(timers)
 	clear(content)
@@ -915,7 +1040,11 @@ function Menu.render()
 		return
 	end
 	money.Text = string.format("🪙 %d   🐟 %d", profile.coins, profile.sardines)
-	RENDERERS[currentTab]()
+	if tabLocked(currentTab) then
+		renderLocked()
+	else
+		RENDERERS[currentTab]()
+	end
 	if profile.inMemory and not warnedMemory then
 		warnedMemory = true
 		showToast("Sauvegarde désactivée ici : rien ne sera gardé", false)
@@ -926,7 +1055,7 @@ end
 function Menu.cycleMode()
 	local list = {}
 	for _, mode in Modes.ordered() do
-		if Modes.available(mode.Id) then
+		if Modes.available(mode.Id) and not mode.Hidden then
 			table.insert(list, mode.Id)
 		end
 	end
@@ -1008,8 +1137,8 @@ function Menu.init()
 
 	for i, name in TABS do
 		tabButtons[name] = smallButton(panel, TAB_LABELS[name], WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 118, 14),
-			Size = UDim2.fromOffset(112, 44),
+			Position = UDim2.fromOffset(16 + (i - 1) * 104, 14),
+			Size = UDim2.fromOffset(100, 44),
 		}, function()
 			currentTab = name
 			Menu.render()
@@ -1018,7 +1147,7 @@ function Menu.init()
 	money = label(panel, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -68, 0, 18),
-		Size = UDim2.fromOffset(170, 36),
+		Size = UDim2.fromOffset(150, 36),
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, 24)
@@ -1046,7 +1175,20 @@ function Menu.init()
 	}, 20)
 
 	Net.get("Profile").OnClientEvent:Connect(function(newProfile: any)
+		local before = profile
 		profile = newProfile
+		if newProfile.settings then
+			Settings.apply(newProfile.settings)
+		end
+		-- Nouvel onglet allumé après une partie : on le dit.
+		if before then
+			for _, name in TABS do
+				local was = (before.matches or 0) < unlockAt(name) and (before.sardines or 0) == 0
+				if was and not tabLocked(name) then
+					Hud.notify("Nouvel onglet dans le Menu : " .. TAB_LABELS[name] .. " !")
+				end
+			end
+		end
 		Menu.render()
 	end)
 

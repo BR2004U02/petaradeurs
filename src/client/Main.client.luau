@@ -24,6 +24,8 @@ local Weapon = require(Controllers.Weapon)
 local Ability = require(Controllers.Ability)
 local Projectiles = require(Controllers.Projectiles)
 local Menu = require(Controllers.Menu)
+local Settings = require(Controllers.Settings)
+local Tutorial = require(Controllers.Tutorial)
 
 local player = Players.LocalPlayer
 
@@ -81,6 +83,8 @@ Hud.init({
 	end,
 })
 Menu.init()
+Settings.init()
+Tutorial.init()
 LocalCharacter.init()
 Movement.init()
 Weapon.init()

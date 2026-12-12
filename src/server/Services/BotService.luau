@@ -19,6 +19,7 @@ local CaptureMode = require(script.Parent.CaptureMode)
 local BotService = {}
 
 -- Branchés par GameService
+BotService.skill = 1 -- 0,45 pour la toute première partie d'un nouveau joueur (bots faciles)
 BotService.mode = "Capture" -- "FFA" en Mêlée générale, "Payload" pour la Bétonnière (posé par GameService)
 BotService.getObjective = function(): Vector3?
 	return nil
@@ -385,7 +386,7 @@ local function engage(brain: Brain, target: Combatants.Info)
 	local approach = if distance > wanted + 10 then 1 elseif distance < wanted - 15 then -1 else 0
 	me.humanoid:MoveTo(myPos + right * brain.strafeSide * 8 + forward * approach * 8)
 
-	if t - brain.targetSince < Config.Bots.ReactionTime then
+	if t - brain.targetSince < Config.Bots.ReactionTime / BotService.skill then
 		return
 	end
 
@@ -397,7 +398,7 @@ local function engage(brain: Brain, target: Combatants.Info)
 				brain.chargeStart = t
 			end
 		elseif t - brain.chargeStart >= Config.Bots.PistonChargeTime then
-			local willHit = math.random() < Config.Bots.PistonAccuracy
+			local willHit = math.random() < Config.Bots.PistonAccuracy * BotService.skill
 			local head = willHit and math.random() < 0.25
 			CombatService.botShoot(me, target, willHit, head, t - brain.chargeStart)
 			brain.chargeStart = nil
@@ -418,7 +419,7 @@ local function engage(brain: Brain, target: Combatants.Info)
 			return
 		end
 		local falloff = WeaponMath.falloff(weapon, distance)
-		local chance = Config.Bots.Accuracy * math.clamp(1.2 - distance / 150, 0.3, 1) * falloff
+		local chance = Config.Bots.Accuracy * BotService.skill * math.clamp(1.2 - distance / 150, 0.3, 1) * falloff
 		local willHit = math.random() < chance
 		local head = willHit and math.random() < Config.Bots.HeadshotChance
 		CombatService.botShoot(me, target, willHit, head, nil)

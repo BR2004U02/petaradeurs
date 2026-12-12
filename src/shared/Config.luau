@@ -568,4 +568,12 @@ Config.Payload = {
 	Checkpoints = { 1 / 3, 2 / 3 }, -- …mais jamais avant le dernier point de passage
 }
 
+----------------------------------------------------------------------
+-- Accueil des nouveaux joueurs (jalon M7)
+----------------------------------------------------------------------
+Config.Onboarding = {
+	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
+	TabUnlocks = { Casier = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+}
+
 return Config
