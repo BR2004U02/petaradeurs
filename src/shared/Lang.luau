@@ -75,6 +75,7 @@ Lang.EN = {
 	["Une balle, un kill"] = "One shot, one kill",
 	["Port-Frites"] = "Fry Harbor",
 	["La Saucisserie"] = "The Sausage Works",
+	["La Fête Foraine"] = "The Funfair",
 	["La Place du Port"] = "Harbor Square",
 	["LA PLACE DU PORT"] = "HARBOR SQUARE",
 	["Saison 1 : Marée haute"] = "Season 1: High Tide",
@@ -98,6 +99,17 @@ Lang.EN = {
 	["STAND DE TIR"] = "SHOOTING RANGE",
 	["Le contremaître"] = "The foreman",
 	["Mannequin {}"] = "Dummy {1}",
+	["CONSERVERIE"] = "CANNERY",
+	["CHANTIER NAVAL"] = "SHIPYARD",
+	["SAUCISSES ROUGES"] = "RED SAUSAGES",
+	["SAUCISSES BLEUES"] = "BLUE SAUSAGES",
+	["ROULOTTES ROUGES"] = "RED CARAVANS",
+	["ROULOTTES BLEUES"] = "BLUE CARAVANS",
+	["TRAIN FANTÔME"] = "GHOST TRAIN",
+	["GRAND CHAPITEAU"] = "BIG TOP",
+	["TICKETS"] = "TICKETS",
+	["AUTOS TAMPONNEUSES"] = "BUMPER CARS",
+	["zzz"] = "zzz",
 
 	----------------------------------------------------------------------
 	-- Casier, boutique, objets
@@ -411,6 +423,7 @@ Lang.EN = {
 	["Volume des effets"] = "Effects volume",
 	["Tirs, touches, captures"] = "Shots, hits, captures",
 	["Mode économie"] = "Battery saver",
+	["Mode économie activé : ton appareil rame un peu (Réglages pour le couper)"] = "Battery saver on: your device is struggling a bit (Settings to turn it off)",
 	["Moins de confettis, sans ombres ni contours : pour les petits téléphones"] = "Less confetti, no shadows or outlines: for small phones",
 	["Mode daltonien"] = "Colorblind mode",
 	["La Fanfare Rouge s'affiche en orange"] = "The Red Brass Band shows in orange",

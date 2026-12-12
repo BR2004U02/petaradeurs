@@ -122,6 +122,18 @@ local function scan(dir, rel)
 end
 scan("src", "")
 
+-- Panneaux de la carte (souvent en capitales, donc pas vus par le balayage)
+local mapSrc = fs.readFile("src/server/Services/MapBuilder.luau")
+for text in mapSrc:gmatch('sign%(%s*"([^"]+)"') do
+	check(Lang.known(text), "panneau pas traduit : " .. text)
+end
+for text in mapSrc:gmatch('buildBase%(%-?1, "%a+", "([^"]+)"%)') do
+	check(Lang.known(text), "base pas traduite : " .. text)
+end
+for text in mapSrc:gmatch('Name = "([^"]+)", build') do
+	check(Lang.known(text), "carte pas traduite : " .. text)
+end
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 if H.failures > 0 then
 	error("tests en échec")

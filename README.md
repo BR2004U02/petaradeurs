@@ -287,3 +287,15 @@ deux fois, même quand la sauvegarde échoue.
   Réglages > Langue : Auto, Français ou English (gardé dans la sauvegarde).
 - Nouveau texte affiché : ajouter sa ligne dans `Lang.EN`. `tests/lang.test.luau` balaie
   le code et échoue si une phrase affichée n'a pas de traduction.
+
+## Contenu M8
+
+- **3e carte « La Fête Foraine »** (`MapBuilder.buildFoire`) : chapiteau (zone A), autos
+  tamponneuses (zone B), train fantôme (zone C), montagnes russes au nord, allée des stands
+  au sud. Même gabarit que les deux autres cartes, en rotation avec elles.
+- **Objets découpés par matériau** (`server/Services/Props.luau`) : chaque objet est un Model
+  (attribut `Objet`, ex. `Caisse`) dont chaque pièce porte l'attribut `Materiau` (`Bois`,
+  `Metal`, `Toile`, `Caoutchouc`, `Verre`…). La plateforme admin posera une texture par couple
+  (Objet, Materiau) : « Caisse / Metal » habille tous les renforts de toutes les caisses.
+- **Mode économie automatique** : si l'appareil tourne sous 35 FPS après l'arrivée en jeu
+  (`Config.Performance`), le mode économie s'active et le joueur est prévenu.

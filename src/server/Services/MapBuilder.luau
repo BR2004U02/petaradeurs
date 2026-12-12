@@ -11,6 +11,8 @@
 
 local Lighting = game:GetService("Lighting")
 
+local Props = require(script.Parent.Props)
+
 local MapBuilder = {}
 
 local C = {
@@ -141,7 +143,8 @@ local function crates(x: number, z: number, count: number, seed: number)
 		local cx = x + rng:NextNumber(-6, 6)
 		local cz = z + rng:NextNumber(-6, 6)
 		local stackY = if i > 2 and rng:NextNumber() < 0.4 then 8 else 0
-		block("Caisse", Vector3.new(size, size, size), cx, cz, if i % 2 == 0 then C.Wood else C.DarkWood, stackY)
+		-- Caisse en deux matériaux (bois + renforts métal), texturables séparément.
+		Props.crate(currentParent, CFrame.new(cx, stackY, cz), size, if i % 2 == 0 then C.Wood else C.DarkWood)
 	end
 end
 
@@ -710,10 +713,273 @@ function MapBuilder.buildSaucisserie()
 	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
 end
 
+----------------------------------------------------------------------
+-- Troisième carte : La Fête Foraine
+-- Même gabarit (bases à X = ±130..161, trois couloirs, zones A / B / C) :
+-- couloir nord = montagnes russes (voie surélevée), couloir central = chapiteau
+-- (zone A), autos tamponneuses (zone B) et train fantôme (zone C), couloir sud =
+-- allée des stands (couvertures basses, toits accessibles).
+-- Les objets passent par Props : une pièce par matériau, prête pour les textures.
+----------------------------------------------------------------------
+local F = {
+	Grass = Color3.fromRGB(120, 180, 90),
+	Path = Color3.fromRGB(225, 205, 160),
+	Rail = Color3.fromRGB(230, 60, 60),
+	Pole = Color3.fromRGB(70, 70, 80),
+	Purple = Color3.fromRGB(130, 80, 170),
+	Pink = Color3.fromRGB(255, 120, 180),
+	Teal = Color3.fromRGB(60, 190, 180),
+}
+
+-- Chapiteau (zone A) ou train fantôme (zone C) : un anneau de murs avec deux grandes
+-- ouvertures sur l'axe X (passage de la Bétonnière) et deux petites au nord et au sud.
+local function ringBuilding(x: number, radius: number, wallColor: Color3, roofColor: Color3, ghost: boolean)
+	local segments = 16
+	for i = 0, segments - 1 do
+		local angle = (i + 0.5) / segments * math.pi * 2
+		local c = math.cos(angle)
+		local sAngle = math.sin(angle)
+		local doorX = math.abs(sAngle) < 0.3 -- ouvertures est et ouest
+		local doorZ = math.abs(c) < 0.15 -- petites ouvertures nord et sud
+		if not doorX and not doorZ then
+			local pos = Vector3.new(x + c * radius, 5, sAngle * radius)
+			part(
+				if ghost then "MurTrainFantome" else "ToileChapiteau",
+				Vector3.new(1.2, 10, 2 * math.pi * radius / segments + 0.3),
+				CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+				if i % 2 == 0 then wallColor else C.White
+			)
+		end
+	end
+	-- Toit en décor, haut pour ne pas gêner les tirs
+	local roof = decor(
+		if ghost then "ToitTrainFantome" else "ToitChapiteau",
+		Vector3.new(3, radius * 2 + 4, radius * 2 + 4),
+		CFrame.new(x, 16, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		roofColor,
+		Enum.PartType.Cylinder
+	)
+	decor("Fanion", Vector3.new(1, 6, 1), CFrame.new(x, 20.5, 0), C.Yellow)
+	decor("Drapeau", Vector3.new(0.2, 2, 3), CFrame.new(x, 22.5, 1.5), wallColor)
+	for _, side in { -1, 1 } do
+		decor("PoteauToit", Vector3.new(0.8, 16, 0.8), CFrame.new(x + side * radius * 0.7, 8, radius * 0.7), F.Pole)
+		decor("PoteauToit", Vector3.new(0.8, 16, 0.8), CFrame.new(x + side * radius * 0.7, 8, -radius * 0.7), F.Pole)
+	end
+	if ghost then
+		-- Fantômes en drap et pancarte
+		for i = -1, 1 do
+			decor("Fantome", Vector3.new(3, 4, 3), CFrame.new(x + i * 4, 13, 0), C.White, Enum.PartType.Ball)
+		end
+		sign("TRAIN FANTÔME", roof, Vector3.new(0, 4, 0), F.Teal, 14)
+	else
+		-- Piste de cirque au centre (couverture basse)
+		cylinder("PisteCirque", 1.2, 9, Vector3.new(x, 0.6, 0), Color3.fromRGB(230, 60, 60))
+		sign("GRAND CHAPITEAU", roof, Vector3.new(0, 4, 0), C.Yellow, 14)
+	end
+end
+
+local function foireHalf(s: number)
+	local seed = if s < 0 then 300 else 400
+	local stripe = if s < 0 then C.Rouge else C.Bleu
+
+	-- Couloir nord : montagnes russes, voie surélevée à 10 studs avec rampe
+	box("VoieMontagnesRusses", Vector3.new(56, 1, 8), Vector3.new(86 * s, 10, -62), F.Rail)
+	for _, x in { 62, 86, 110 } do
+		box("PilierVoie", Vector3.new(1.6, 10, 1.6), Vector3.new(x * s, 5, -59), F.Pole)
+		box("PilierVoie", Vector3.new(1.6, 10, 1.6), Vector3.new(x * s, 5, -65), F.Pole)
+	end
+	part(
+		"RampeVoie",
+		Vector3.new(24, 1, 8),
+		CFrame.new(51 * s - 0 * s, 5, -62) * CFrame.Angles(0, 0, math.rad(if s < 0 then -25 else 25)),
+		F.Rail
+	)
+	box("RambardeVoie", Vector3.new(56, 2, 0.4), Vector3.new(86 * s, 11.5, -66), C.Yellow)
+	-- Wagonnets sous la voie et le long du couloir : couvertures
+	for _, x in { 74, 98 } do
+		local car =
+			Props.bumperCar(currentParent, CFrame.new(x * s, 0, -80) * CFrame.Angles(0, math.rad(90), 0), stripe)
+		car.Name = "Wagonnet"
+		car:SetAttribute("Objet", "Wagonnet")
+	end
+	crates(116 * s, -84, 3, seed + 1)
+	Props.barrel(currentParent, CFrame.new(46 * s, 0, -84), 4, 3)
+	Props.barrel(currentParent, CFrame.new(50 * s, 0, -88), 4, 3)
+
+	-- Couloir central : guichets et petites couvertures entre bases et zones
+	local ticket = block("Guichet", Vector3.new(8, 8, 6), 116 * s, -18, F.Purple)
+	sign("TICKETS", ticket, Vector3.new(0, 6, 0), C.Yellow, 6)
+	block("Guichet", Vector3.new(8, 8, 6), 116 * s, 18, F.Purple)
+	for _, z in { -22, 22 } do
+		Props.stand(
+			currentParent,
+			CFrame.new(56 * s, 0, z) * CFrame.Angles(0, if z < 0 then 0 else math.pi, 0),
+			10,
+			stripe,
+			"StandConfiserie"
+		)
+	end
+	crates(40 * s, -30, 2, seed + 2)
+	crates(40 * s, 30, 2, seed + 3)
+	block("Cabane", Vector3.new(12, 10, 10), 30 * s, -44, F.Pink)
+	block("Cabane", Vector3.new(12, 10, 10), 30 * s, 44, F.Teal)
+	truss(10, 30 * s + 7 * s, -44)
+	truss(10, 30 * s + 7 * s, 44)
+
+	-- Couloir sud : l'allée des stands, toits accessibles
+	for i, x in { 66, 88, 110 } do
+		Props.stand(
+			currentParent,
+			CFrame.new(x * s, 0, 70) * CFrame.Angles(0, math.pi, 0),
+			12,
+			if i % 2 == 0 then F.Pink else stripe,
+			({ "StandFlechettes", "StandPecheAuxCanards", "StandChambouleTout" })[i]
+		)
+	end
+	block("Roulotte", Vector3.new(20, 12, 10), 88 * s, 92, F.Purple)
+	truss(12, 88 * s + 11 * s, 92)
+	trampoline(52 * s, 56)
+	Props.cottonCandy(currentParent, CFrame.new(76 * s, 0, 52))
+	Props.cottonCandy(currentParent, CFrame.new(100 * s, 0, 52), 8)
+	for _, x in { 46, 78, 120 } do
+		Props.lamp(currentParent, CFrame.new(x * s, 0, 38))
+		Props.lamp(currentParent, CFrame.new(x * s, 0, -38))
+	end
+	Props.fence(currentParent, CFrame.new(86 * s, 0, 100), 40)
+end
+
+function MapBuilder.buildFoire()
+	local map = prepareMap()
+
+	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 0), F.Grass)
+	box("Allee", Vector3.new(320, 0.2, 18), Vector3.new(0, 0.1, 0), F.Path)
+	box("AlleeNord", Vector3.new(320, 0.2, 14), Vector3.new(0, 0.1, -72), F.Path)
+	box("AlleeSud", Vector3.new(320, 0.2, 14), Vector3.new(0, 0.1, 60), F.Path)
+	-- Limites : palissade visible tout autour
+	for _, z in { -104, 104 } do
+		box("Palissade", Vector3.new(344, 8, 1), Vector3.new(0, 4, z), C.DarkWood)
+	end
+	local invisible = { Transparency = 1, CanQuery = false }
+	box("Limite", Vector3.new(2, 120, 260), Vector3.new(-171, 60, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(2, 120, 260), Vector3.new(171, 60, 0), C.Stone, invisible)
+	box("Limite", Vector3.new(344, 120, 2), Vector3.new(0, 60, 106), C.Stone, invisible)
+	box("Limite", Vector3.new(344, 120, 2), Vector3.new(0, 60, -106), C.Stone, invisible)
+
+	local spawns = {
+		Rouge = buildBase(-1, "Rouge", "ROULOTTES ROUGES"),
+		Bleu = buildBase(1, "Bleu", "ROULOTTES BLEUES"),
+	}
+	foireHalf(-1)
+	foireHalf(1)
+
+	-- Zones A et C
+	ringBuilding(-92, 14, C.Rouge, C.Rouge:Lerp(C.White, 0.3), false)
+	ringBuilding(92, 14, F.Purple, Color3.fromRGB(60, 50, 70), true)
+
+	-- Zone B : la piste des autos tamponneuses (muret bas, quatre entrées)
+	for _, z in { -15, 15 } do
+		box("MuretPiste", Vector3.new(12, 3, 1), Vector3.new(-10, 1.5, z), C.Yellow)
+		box("MuretPiste", Vector3.new(12, 3, 1), Vector3.new(10, 1.5, z), C.Yellow)
+	end
+	for _, x in { -18, 18 } do
+		box("MuretPiste", Vector3.new(1, 3, 8), Vector3.new(x, 1.5, -11), C.Yellow)
+		box("MuretPiste", Vector3.new(1, 3, 8), Vector3.new(x, 1.5, 11), C.Yellow)
+	end
+	box("SolPiste", Vector3.new(36, 0.2, 30), Vector3.new(0, 0.15, 0), Color3.fromRGB(70, 70, 80))
+	local colors = { C.Rouge, C.Bleu, C.Yellow, F.Teal, F.Pink }
+	local carSpots = {
+		{ -11, -8, 30 },
+		{ 10, 8, 200 },
+		{ -6, 9, 120 },
+		{ 12, -10, -60 },
+		{ 1, -10, 80 },
+	}
+	for i, spot in carSpots do
+		Props.bumperCar(
+			currentParent,
+			CFrame.new(spot[1], 0, spot[2]) * CFrame.Angles(0, math.rad(spot[3]), 0),
+			colors[i]
+		)
+	end
+	-- Toit grillagé en décor, haut
+	decor("ToitPiste", Vector3.new(40, 0.6, 34), CFrame.new(0, 14, 0), F.Pole)
+	for _, x in { -19, 19 } do
+		for _, z in { -16, 16 } do
+			decor("PoteauPiste", Vector3.new(0.8, 14, 0.8), CFrame.new(x, 7, z), F.Pole)
+		end
+	end
+	local panel = decor("PanneauPiste", Vector3.new(16, 3, 0.5), CFrame.new(0, 16, -17), C.Rouge)
+	sign("AUTOS TAMPONNEUSES", panel, Vector3.new(0, 1, 0), C.Yellow, 14)
+
+	-- Centre nord et sud : bâtiments à toits, comme sur les autres cartes
+	block("Boutique", Vector3.new(20, 14, 12), 0, -44, F.Pink)
+	block("Buvette", Vector3.new(20, 14, 12), 0, 44, F.Teal)
+	truss(14, 0, 51)
+
+	-- Décor lointain : grande roue debout et tour toboggan
+	local wheelZ = 118
+	for i = 0, 15 do
+		local angle = i / 16 * math.pi * 2
+		decor(
+			"GrandeRoue",
+			Vector3.new(1, 1, 10),
+			CFrame.new(0, 36, wheelZ) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, 0, 0) * CFrame.new(0, 28, 0),
+			C.White
+		)
+		decor(
+			"NacelleRoue",
+			Vector3.new(4, 4, 4),
+			CFrame.new(0, 36 + math.cos(angle) * 30, wheelZ + math.sin(angle) * 30),
+			Color3.fromHSV(i / 16, 0.6, 0.95)
+		)
+	end
+	cylinder("MoyeuRoue", 3, 6, Vector3.new(0, 36, wheelZ), C.Stone, false)
+	for _, x in { -10, 10 } do
+		decor(
+			"PiedRoue",
+			Vector3.new(2, 40, 2),
+			CFrame.new(x, 18, wheelZ) * CFrame.Angles(0, 0, math.rad(x * 1.2)),
+			F.Pole
+		)
+	end
+	cylinder("TourToboggan", 40, 10, Vector3.new(-60, 20, -124), C.Yellow, false)
+	decor("ToitToboggan", Vector3.new(14, 6, 14), CFrame.new(-60, 43, -124), C.Rouge, Enum.PartType.Ball)
+
+	local zones = makeZones(map, {
+		{ id = "A", position = Vector3.new(-92, 0, 0) },
+		{ id = "B", position = Vector3.new(0, 0, 0) },
+		{ id = "C", position = Vector3.new(92, 0, 0) },
+	})
+
+	-- Chemin de la Bétonnière : traverse le chapiteau, la piste et le train fantôme
+	-- par leurs grandes ouvertures est-ouest.
+	local payloadPath = {}
+	local half = {
+		Vector3.new(-122, 0, 0),
+		Vector3.new(-108, 0, 0),
+		Vector3.new(-92, 0, 0),
+		Vector3.new(-74, 0, 0),
+		Vector3.new(-48, 0, 6),
+		Vector3.new(-24, 0, 0),
+	}
+	for _, point in half do
+		table.insert(payloadPath, point)
+	end
+	table.insert(payloadPath, Vector3.new(0, 0, 0))
+	for i = #half, 1, -1 do
+		local point = half[i]
+		table.insert(payloadPath, Vector3.new(-point.X, point.Y, point.Z))
+	end
+
+	currentParent = workspace
+	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
+end
+
 -- Cartes en rotation (une partie sur chaque, à tour de rôle).
 MapBuilder.Maps = {
 	{ Id = "PortFrites", Name = "Port-Frites", build = MapBuilder.buildMap },
 	{ Id = "Saucisserie", Name = "La Saucisserie", build = MapBuilder.buildSaucisserie },
+	{ Id = "Foire", Name = "La Fête Foraine", build = MapBuilder.buildFoire },
 }
 
 ----------------------------------------------------------------------

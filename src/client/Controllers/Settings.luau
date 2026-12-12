@@ -10,6 +10,8 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +23,7 @@ local Sound = require(Shared.Sound)
 local Controllers = script.Parent
 local Effects = require(Controllers.Effects)
 local Translator = require(Controllers.Translator)
+local Hud = require(Controllers.Hud)
 
 local Settings = {}
 
@@ -68,7 +71,17 @@ local function applyToAll()
 	end
 end
 
-function Settings.apply(values: Values)
+-- Mode économie posé automatiquement quand l'appareil rame (jusqu'à ce que le joueur
+-- touche lui-même aux réglages).
+Settings.autoLow = false
+
+function Settings.apply(values: Values, fromUser: boolean?)
+	if fromUser then
+		Settings.autoLow = false
+	elseif Settings.autoLow and not values.low then
+		values = table.clone(values)
+		values.low = true
+	end
 	Settings.values = values
 	UserInputService.MouseDeltaSensitivity = values.sens
 	Sound.masterVolume = values.volume
@@ -80,7 +93,34 @@ function Settings.apply(values: Values)
 	Translator.setChoice(values.lang)
 end
 
+-- Mesure les images par seconde une fois en jeu ; sous le seuil, mode économie.
+local function watchPerformance()
+	local P = Config.Performance
+	local player = Players.LocalPlayer
+	while not player.Character do
+		task.wait(1)
+	end
+	task.wait(P.WarmupSeconds)
+	if Settings.values.low then
+		return
+	end
+	local frames = 0
+	local connection = RunService.RenderStepped:Connect(function()
+		frames += 1
+	end)
+	local started = os.clock()
+	task.wait(P.SampleSeconds)
+	connection:Disconnect()
+	local fps = frames / (os.clock() - started)
+	if fps < P.AutoLowFps and not Settings.values.low then
+		Settings.autoLow = true
+		Settings.apply(Settings.values)
+		Hud.notify("Mode économie activé : ton appareil rame un peu (Réglages pour le couper)")
+	end
+end
+
 function Settings.init()
+	task.spawn(watchPerformance)
 	-- Les personnages sont habillés par le serveur un peu après leur apparition :
 	-- on repasse dessus quand leur équipe ou leur tenue change.
 	local function watch(model: Instance)

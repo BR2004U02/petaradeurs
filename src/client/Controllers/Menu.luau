@@ -936,7 +936,7 @@ end
 -- Réglages
 ----------------------------------------------------------------------
 local function saveSettings(values: any)
-	Settings.apply(values)
+	Settings.apply(values, true)
 	request("SaveSettings", values)
 	Menu.render()
 end

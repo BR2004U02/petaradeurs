@@ -574,6 +574,13 @@ Config.Payload = {
 ----------------------------------------------------------------------
 -- Social (jalon M7) : messages rapides, ping, signalements, bonus entre amis
 ----------------------------------------------------------------------
+-- Mode économie automatique (petits téléphones) : mesure des FPS après l'arrivée en jeu.
+Config.Performance = {
+	WarmupSeconds = 20,
+	SampleSeconds = 15,
+	AutoLowFps = 35, -- objectif du design doc : 30 FPS sur un Android 3 Go
+}
+
 Config.Social = {
 	-- T puis 1 à 6 (ou bouton 💬) : messages prédéfinis, envoyés à son équipe
 	QuickChat = { "Besoin de soin !", "Suivez-moi !", "Zone A !", "Zone B !", "Zone C !", "Bien joué !" },
