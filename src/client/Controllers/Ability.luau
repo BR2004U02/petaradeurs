@@ -119,6 +119,62 @@ local function perchoir(): boolean
 	return true
 end
 
+-- Saut-fusée (Boumboum) : grand bond vers le haut et l'avant ; le serveur projette les ennemis proches.
+local function sautFusee(): boolean
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	if not humanoid or not root then
+		return false
+	end
+	local def = Config.Abilities.SautFusee
+	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	Movement.takeControl(0.6)
+	root.AssemblyLinearVelocity = flatLook() * def.Forward + Vector3.new(0, def.Lift, 0)
+	Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 3)
+	Effects.confetti(root.Position - Vector3.new(0, 2.5, 0), Vector3.yAxis, 16, 30)
+	return true
+end
+
+-- Glissade invisible (Fouine) : petite ruée, le serveur rend le personnage invisible 2 s.
+local function furtif(): boolean
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	if not humanoid or not root then
+		return false
+	end
+	local def = Config.Abilities.Furtif
+	local move = humanoid.MoveDirection
+	local dir = if move.Magnitude > 0.1 then move.Unit else flatLook()
+	local speed = def.Distance / def.Duration
+	local finish = os.clock() + def.Duration
+	Movement.takeControl(def.Duration)
+	humanoid.CameraOffset = Vector3.new(0, -1.4, 0)
+	stopActive()
+	active = RunService.Heartbeat:Connect(function()
+		if os.clock() >= finish or not LocalCharacter.alive() then
+			humanoid.CameraOffset = Vector3.zero
+			stopActive()
+			return
+		end
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, v.Y, dir.Z * speed)
+	end)
+	Hud.notify("Invisible ! (tirer te fait repérer)")
+	return true
+end
+
+-- Capacités entièrement gérées par le serveur (bouclier, pique-nique)
+local function serverOnly(): boolean
+	return LocalCharacter.alive()
+end
+
+local HANDLERS: { [string]: () -> boolean } = {
+	Ruade = ruade,
+	Perchoir = perchoir,
+	SautFusee = sautFusee,
+	Furtif = furtif,
+	Barrique = serverOnly,
+	PiqueNique = serverOnly,
+}
+
 function Ability.use()
 	if not LocalCharacter.alive() then
 		return
@@ -128,7 +184,8 @@ function Ability.use()
 	if not def or os.clock() < readyAt then
 		return
 	end
-	local ok = if class.Ability == "Ruade" then ruade() elseif class.Ability == "Perchoir" then perchoir() else false
+	local handler = HANDLERS[class.Ability]
+	local ok = if handler then handler() else false
 	if ok then
 		readyAt = os.clock() + def.Cooldown
 		Sound.play("Ability", nil, 0.05)

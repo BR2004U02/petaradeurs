@@ -195,13 +195,16 @@ local function newNumber(): Number
 	return { part = part, gui = gui, label = label, t = 0, origin = Vector3.zero, drift = Vector3.zero }
 end
 
-function Effects.damageNumber(position: Vector3, amount: number, headshot: boolean, killed: boolean)
+function Effects.damageNumber(position: Vector3, amount: number, headshot: boolean, killed: boolean, heal: boolean?)
 	local n = table.remove(numberPool) or newNumber()
 	n.t = 0
 	n.origin = position + Vector3.new(0, 1.5, 0)
 	n.drift = Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1)
-	n.label.Text = tostring(amount)
-	n.label.TextColor3 = if headshot then Color3.fromRGB(255, 220, 40) else Color3.new(1, 1, 1)
+	n.label.Text = if heal then "+" .. tostring(amount) else tostring(amount)
+	n.label.TextColor3 = if heal
+		then Color3.fromRGB(110, 235, 110)
+		elseif headshot then Color3.fromRGB(255, 220, 40)
+		else Color3.new(1, 1, 1)
 	n.label.TextTransparency = 0
 	n.label.TextStrokeTransparency = 0
 	n.gui.Size = if killed

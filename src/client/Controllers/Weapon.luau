@@ -20,9 +20,11 @@ local LocalCharacter = require(script.Parent.LocalCharacter)
 local Effects = require(script.Parent.Effects)
 local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
+local Projectiles = require(script.Parent.Projectiles)
 
 local remotes = {
 	Fire = Net.get("Fire"),
+	FireProjectile = Net.get("FireProjectile"),
 	Melee = Net.get("Melee"),
 	HitConfirm = Net.get("HitConfirm"),
 	ShotFx = Net.get("ShotFx"),
@@ -40,6 +42,12 @@ local lastShotAt = 0
 local charging = false
 local chargeStart = 0
 local readyAt = 0
+
+-- Mitrailleuse à manivelle, pistolet à rafales, chargeur
+local spin = 0
+local burstLeft = 0
+local burstReadyAt = 0
+local ammo: number? = nil
 
 -- Recul : décalage de caméra déjà appliqué et décalage visé (en degrés).
 local recoilPitch, recoilYaw = 0, 0
@@ -111,7 +119,12 @@ local function buildViewmodel()
 
 	local model = Instance.new("Model")
 	model.Name = "Viewmodel"
-	local length = if def.Kind == "Charge" then 3.4 else 2.4
+	local length = if def.Kind == "Charge"
+		then 3.4
+		elseif id == "Manivelle" then 3
+		elseif id == "Bouchons" then 1.5
+		elseif id == "Petards" then 3
+		else 2.4
 	local body = vmPart(model, "Corps", Vector3.new(0.45, 0.55, length), CFrame.new(), def.Color)
 	vmPart(model, "Bande", Vector3.new(0.47, 0.15, length * 0.6), CFrame.new(0, 0.25, 0), teamColor)
 	vmPart(
@@ -186,7 +199,16 @@ local function buildMelee()
 	local model = Instance.new("Model")
 	model.Name = "Melee"
 	vmPart(model, "Manche", Vector3.new(0.25, 0.25, 1.8), CFrame.new(0, 0, 0.6), Color3.fromRGB(120, 80, 50))
-	if meleeId == "Poele" then
+	if meleeId == "Baguette" then
+		vmPart(
+			model,
+			"Pain",
+			Vector3.new(3.2, 0.55, 0.55),
+			CFrame.new(0, 0, -0.8) * CFrame.Angles(0, math.rad(90), 0),
+			def.Color,
+			Enum.PartType.Cylinder
+		)
+	elseif meleeId == "Poele" then
 		vmPart(
 			model,
 			"Poele",
@@ -474,11 +496,44 @@ local function aimAssist(dt: number)
 	end
 end
 
+-- Armes à projectiles : prédiction locale + demande au serveur.
+local function shootProjectile()
+	local def = weaponDef()
+	local id = weaponId()
+	local origin = camera.CFrame.Position + camera.CFrame.LookVector * 1.5
+	local direction = camera.CFrame.LookVector
+	Projectiles.fireLocal(id, origin, direction)
+	if flash then
+		local f = flash
+		f.Transparency = 0
+		task.delay(0.05, function()
+			f.Transparency = 1
+		end)
+	end
+	Sound.play(if id == "Petards" then "Piston" else "Rivets", nil, 0.08)
+	recoilPitch += def.RecoilPitch
+	recoilYaw += (math.random() * 2 - 1) * def.RecoilYaw
+	viewKick += def.ViewmodelKick
+	lastShotAt = os.clock()
+	remotes.FireProjectile:FireServer(origin, direction)
+end
+
+-- Chargeur : plein si l'on n'a pas tiré depuis ReloadTime (ou après un chargeur vide).
+local function currentAmmo(def): number?
+	if not def.Magazine then
+		return nil
+	end
+	if ammo == nil or os.clock() - lastShotAt >= def.ReloadTime then
+		ammo = def.Magazine
+	end
+	return ammo
+end
+
 local function canShoot(): boolean
 	return LocalCharacter.alive() and Movement.canFire() and not Hud.menuOpen()
 end
 
-local function updateFiring()
+local function updateFiring(dt: number)
 	local def = weaponDef()
 	local t = os.clock()
 	if t - lastShotAt > (def.SpreadResetTime or 0.25) then
@@ -508,10 +563,52 @@ local function updateFiring()
 		if camera.FieldOfView ~= BASE_FOV then
 			camera.FieldOfView += (BASE_FOV - camera.FieldOfView) * 0.25
 		end
-		if triggerHeld and canShoot() and t >= nextShot then
-			-- Cadence régulière : on garde le rythme si on tire en continu, sinon on repart de maintenant.
-			nextShot = (if t - nextShot < 0.05 then nextShot else t) + 1 / def.FireRate
-			shoot(nil)
+		if def.Kind == "Burst" then
+			-- Pistolet à bouchons : rafales de 3, 3 rafales par seconde.
+			if burstLeft > 0 then
+				if t >= nextShot and LocalCharacter.alive() then
+					burstLeft -= 1
+					nextShot = t + def.BurstInterval
+					shoot(nil)
+				end
+			elseif triggerHeld and canShoot() and t >= burstReadyAt then
+				burstLeft = def.BurstCount - 1
+				burstReadyAt = t + 1 / def.BurstsPerSecond
+				nextShot = t + def.BurstInterval
+				shoot(nil)
+			end
+		elseif def.Kind == "Projectile" then
+			local loaded = currentAmmo(def)
+			local reloading = loaded ~= nil and loaded <= 0
+			if triggerHeld and canShoot() and t >= nextShot and not reloading then
+				nextShot = t + 1 / def.FireRate
+				if loaded then
+					ammo = loaded - 1
+				end
+				shootProjectile()
+			end
+			if loaded then
+				Hud.setAmmo(if reloading then "Recharge…" else string.format("%d / %d", ammo or loaded, def.Magazine))
+			end
+		else
+			-- Armes automatiques ; la mitrailleuse à manivelle monte en cadence.
+			local rate = def.FireRate
+			if def.SpinUpTime then
+				if triggerHeld and canShoot() then
+					spin = math.min(def.SpinUpTime, spin + dt)
+				else
+					spin = math.max(0, spin - dt * 1.5)
+				end
+				rate = def.SpinUpStartRate + (def.FireRate - def.SpinUpStartRate) * (spin / def.SpinUpTime)
+			end
+			if triggerHeld and canShoot() and t >= nextShot then
+				-- Cadence régulière : on garde le rythme si on tire en continu, sinon on repart de maintenant.
+				nextShot = (if t - nextShot < 0.05 then nextShot else t) + 1 / rate
+				shoot(nil)
+			end
+		end
+		if not def.Magazine then
+			Hud.setAmmo(nil)
 		end
 	end
 	Hud.setSpread(WeaponMath.spread(def, consecutive) * 6 + (if Movement.isSprinting() then 8 else 0))
@@ -611,13 +708,16 @@ function Weapon.init()
 		charging = false
 		readyAt = 0
 		consecutive = 0
+		spin = 0
+		burstLeft = 0
+		ammo = nil
 		buildViewmodel()
 		buildMelee()
 	end)
 	RunService:BindToRenderStep("PetaradeursWeapon", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		updateRecoil(dt)
 		aimAssist(dt)
-		updateFiring()
+		updateFiring(dt)
 		updateViewmodel(dt)
 		updateMelee(swingAlpha())
 	end)

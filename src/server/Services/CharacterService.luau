@@ -120,12 +120,69 @@ local function dress(model: Model, className: string, team: string)
 		local scope =
 			prop(gear, "LongueVue", Vector3.new(1.4, 0.35, 0.35), Color3.fromRGB(200, 170, 60), Enum.PartType.Cylinder)
 		weld(scope, head, CFrame.new(0.3, 0.15, -0.9) * CFrame.Angles(0, math.rad(90), 0))
+	elseif className == "GrosCalibre" then
+		-- Ventre rond énorme et petit bonnet : la plus grosse silhouette du jeu
+		local belly = prop(gear, "Ventre", Vector3.new(3.4, 3.4, 3.4), color, Enum.PartType.Ball)
+		weld(belly, torso, CFrame.new(0, -0.4, -0.6))
+		local shoulders = prop(gear, "Epaulettes", Vector3.new(4.2, 0.8, 1.6), accent)
+		weld(shoulders, torso, CFrame.new(0, 0.9, 0))
+		local beanie = prop(gear, "Bonnet", Vector3.new(0.7, 1.2, 1.2), accent, Enum.PartType.Cylinder)
+		weld(beanie, head, CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	elseif className == "DocteurRustine" then
+		-- Blouse blanche, seringue géante dans le dos, lunettes rondes
+		local coat = prop(gear, "Blouse", Vector3.new(2.3, 2.6, 1.3), Color3.fromRGB(245, 245, 245))
+		weld(coat, torso, CFrame.new(0, -0.3, 0))
+		local syringe =
+			prop(gear, "Seringue", Vector3.new(4, 0.9, 0.9), Color3.fromRGB(200, 230, 255), Enum.PartType.Cylinder)
+		weld(syringe, torso, CFrame.new(0, 0.6, 1) * CFrame.Angles(0, 0, math.rad(70)))
+		local needle =
+			prop(gear, "Aiguille", Vector3.new(1.2, 0.15, 0.15), Color3.fromRGB(180, 180, 190), Enum.PartType.Cylinder)
+		weld(needle, torso, CFrame.new(0.85, 2.85, 1) * CFrame.Angles(0, 0, math.rad(70)))
+		for _, x in { -0.3, 0.3 } do
+			local lens =
+				prop(gear, "Lunette", Vector3.new(0.1, 0.5, 0.5), Color3.fromRGB(40, 40, 40), Enum.PartType.Cylinder)
+			weld(lens, head, CFrame.new(x, 0.15, -0.62) * CFrame.Angles(0, math.rad(90), 0))
+		end
+		local cross = prop(gear, "Croix", Vector3.new(0.9, 0.3, 0.05), color)
+		weld(cross, torso, CFrame.new(0.5, 0.5, -0.67))
+	elseif className == "Boumboum" then
+		-- Tonneau sur pattes avec une mèche sur la tête
+		local barrel =
+			prop(gear, "Tonneau", Vector3.new(3.2, 3.2, 3.2), Color3.fromRGB(150, 100, 60), Enum.PartType.Cylinder)
+		weld(barrel, torso, CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		for _, y in { -1.2, 0.6 } do
+			local hoop = prop(gear, "Cerclage", Vector3.new(0.3, 3.3, 3.3), color, Enum.PartType.Cylinder)
+			weld(hoop, torso, CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		end
+		local fuse = prop(gear, "Meche", Vector3.new(0.25, 1.6, 0.25), DARK)
+		weld(fuse, head, CFrame.new(0.2, 1.3, 0) * CFrame.Angles(0, 0, math.rad(-15)))
+		local spark =
+			prop(gear, "Etincelle", Vector3.new(0.5, 0.5, 0.5), Color3.fromRGB(255, 200, 40), Enum.PartType.Ball)
+		spark.Material = Enum.Material.Neon
+		weld(spark, head, CFrame.new(0.42, 2.1, 0))
+	elseif className == "Fouine" then
+		-- Petit, longue écharpe qui flotte derrière, roller à un pied
+		local scarf = prop(gear, "Echarpe", Vector3.new(1.6, 0.5, 1.3), color)
+		weld(scarf, torso, CFrame.new(0, 1.1, -0.1))
+		local tail = prop(gear, "BoutEcharpe", Vector3.new(0.5, 0.25, 3.2), color)
+		weld(tail, torso, CFrame.new(0.4, 1, 2) * CFrame.Angles(math.rad(-15), 0, 0))
+		local leg = model:FindFirstChild("RightFoot") or model:FindFirstChild("Right Leg")
+		if leg and leg:IsA("BasePart") then
+			local skate = prop(gear, "Roller", Vector3.new(0.9, 0.35, 1.6), accent)
+			weld(skate, leg, CFrame.new(0, -0.35, 0))
+		end
+		local cap = prop(gear, "Casquette", Vector3.new(1.3, 0.5, 1.5), DARK)
+		weld(cap, head, CFrame.new(0, 0.6, 0.1) * CFrame.Angles(0, math.rad(180), 0))
 	end
 
 	-- Arme visible en troisième personne (le joueur local voit son propre viewmodel).
 	local weaponId = Config.Classes[className] and Config.Classes[className].Weapon or "Rivets"
 	local weapon = Config.Weapons[weaponId]
-	local gunLength = if weapon.Kind == "Charge" then 4.2 else 3
+	local gunLength = if weapon.Kind == "Charge"
+		then 4.2
+		elseif weaponId == "Manivelle" then 3.6
+		elseif weaponId == "Bouchons" then 1.8
+		else 3
 	local gun = prop(gear, "Arme", Vector3.new(0.6, 0.7, gunLength), weapon.Color)
 	local rootWidth = root.Size.X
 	weld(gun, root, CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -gunLength / 2))

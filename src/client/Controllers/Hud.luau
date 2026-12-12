@@ -233,6 +233,14 @@ local function buildCrosshair()
 	corner(charge, 4)
 	refs.chargeBar = charge
 	refs.chargeFill = frame(charge, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = YELLOW })
+	refs.ammo = text(holder, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 8, 0.5, 18),
+		Size = UDim2.fromOffset(110, 22),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+		Visible = false,
+	})
 	corner(refs.chargeFill, 4)
 end
 
@@ -348,7 +356,7 @@ local function buildLobbyPanel()
 		TextColor3 = Color3.fromRGB(220, 220, 220),
 		Text = if isTouch
 			then "Entre dans le cercle jaune ou appuie sur JOUER"
-			else "Cercle jaune ou Entrée : JOUER · 1 / 2 : classe · F : poêle · M : menu",
+			else "Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · F : corps à corps · M : menu",
 	})
 	refs.lobbyPanel = panel
 
@@ -367,7 +375,7 @@ local function buildClassPicker()
 		Name = "Classes",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(460, 230),
+		Size = UDim2.fromOffset(680, 340),
 		BackgroundTransparency = 0.2,
 		Visible = false,
 	})
@@ -388,14 +396,15 @@ local function buildClassPicker()
 	for i, entry in order do
 		local class = entry.class
 		local b = button(panel, "", WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 220, 60),
+			-- Grille de 3 colonnes sur 2 lignes
+			Position = UDim2.fromOffset(16 + ((i - 1) % 3) * 220, 58 + ((i - 1) // 3) * 128),
 			Size = UDim2.fromOffset(208, 120),
 			Modal = true, -- libère la souris en vue à la première personne
 		}, function()
 			callbacks.onChooseClass(entry.id)
 		end)
 		b.TextScaled = false
-		b.TextSize = 20
+		b.TextSize = 17
 		b.TextWrapped = true
 		local weapon = Config.Weapons[class.Weapon]
 		local ability = Config.Abilities[class.Ability]
@@ -411,7 +420,7 @@ local function buildClassPicker()
 		refs.classButtons[entry.id] = b
 	end
 	refs.pickerHint = text(panel, {
-		Position = UDim2.fromOffset(16, 188),
+		Position = UDim2.fromOffset(16, 300),
 		Size = UDim2.new(1, -32, 0, 28),
 		Text = "",
 		TextColor3 = YELLOW,
@@ -650,6 +659,13 @@ function Hud.setCharge(fraction: number?)
 		refs.chargeFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 	else
 		refs.chargeBar.Visible = false
+	end
+end
+
+function Hud.setAmmo(label: string?)
+	refs.ammo.Visible = label ~= nil
+	if label then
+		refs.ammo.Text = label
 	end
 end
 

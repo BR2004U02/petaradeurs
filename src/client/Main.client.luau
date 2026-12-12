@@ -2,7 +2,7 @@
 	Point d'entrée client des Pétaradeurs (prototype).
 	Contrôles PC : souris pour viser/tirer, Maj sprint, Espace saut (deux fois :
 	double saut), C ou Ctrl glissade, E ou Q capacité, F ou V corps à corps,
-	1/2 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping. Mobile : joystick, glisser pour viser, boutons à l'écran.
+	1 à 6 classe, Entrée JOUER, M menu (libère la souris), F3 FPS et ping. Mobile : joystick, glisser pour viser, boutons à l'écran.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,12 +22,22 @@ local Hud = require(Controllers.Hud)
 local Movement = require(Controllers.Movement)
 local Weapon = require(Controllers.Weapon)
 local Ability = require(Controllers.Ability)
+local Projectiles = require(Controllers.Projectiles)
 
 local player = Players.LocalPlayer
 
 local remotes = {
 	ChooseClass = Net.get("ChooseClass"),
 	SetReady = Net.get("SetReady"),
+}
+
+local DIGITS = {
+	Enum.KeyCode.One,
+	Enum.KeyCode.Two,
+	Enum.KeyCode.Three,
+	Enum.KeyCode.Four,
+	Enum.KeyCode.Five,
+	Enum.KeyCode.Six,
 }
 
 local classOrder = {}
@@ -67,6 +77,7 @@ LocalCharacter.init()
 Movement.init()
 Weapon.init()
 Ability.init()
+Projectiles.init()
 
 ----------------------------------------------------------------------
 -- Entrées clavier / souris
@@ -98,10 +109,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if not player:GetAttribute("InMatch") then
 			setReady(not player:GetAttribute("Ready"))
 		end
-	elseif key == Enum.KeyCode.One then
-		chooseClass(classOrder[1])
-	elseif key == Enum.KeyCode.Two then
-		chooseClass(classOrder[2])
+	else
+		local digit = table.find(DIGITS, key)
+		if digit and classOrder[digit] then
+			chooseClass(classOrder[digit])
+		end
 	end
 end)
 
@@ -133,6 +145,24 @@ Net.get("ZoneCaptured").OnClientEvent:Connect(function(zoneId: string, team: str
 	local def = Config.Teams[team]
 	if def then
 		Hud.notify(def.Name .. " prend le chantier " .. zoneId .. " !")
+	end
+end)
+
+Net.get("HealFx").OnClientEvent:Connect(function(position: Vector3, amount: number)
+	Effects.damageNumber(position, amount, false, false, true)
+	if amount >= 10 then
+		Sound.play("Heal", nil, 0.1)
+	end
+end)
+
+-- Poussée du saut-fusée d'un Boumboum ennemi : notre client simule notre personnage.
+Net.get("Knockback").OnClientEvent:Connect(function(velocity: Vector3)
+	local root = LocalCharacter.root
+	local humanoid = LocalCharacter.humanoid
+	if root and humanoid and LocalCharacter.alive() then
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+		Movement.takeControl(0.4)
+		root.AssemblyLinearVelocity = velocity
 	end
 end)
 

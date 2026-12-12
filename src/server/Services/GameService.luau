@@ -23,6 +23,8 @@ local CombatService = require(script.Parent.CombatService)
 local CaptureMode = require(script.Parent.CaptureMode)
 local BotService = require(script.Parent.BotService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local ProjectileService = require(script.Parent.ProjectileService)
+local AbilityService = require(script.Parent.AbilityService)
 
 local GameService = {}
 
@@ -299,6 +301,8 @@ end
 
 local function finishMatch()
 	BotService.clear()
+	ProjectileService.clear()
+	AbilityService.clear()
 	CaptureMode.reset()
 	setPhase("Lobby")
 	state.replay = true

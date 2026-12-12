@@ -1,6 +1,6 @@
 --[[
 	Net : crée (serveur) ou récupère (client) les RemoteEvents du jeu.
-	Client -> serveur : Fire, Melee, UseAbility, ChooseClass, SetReady
+	Client -> serveur : Fire, Melee, FireProjectile, UseAbility, ChooseClass, SetReady
 	Serveur -> client : tout le reste
 ]]
 
@@ -10,6 +10,12 @@ local RunService = game:GetService("RunService")
 local RELIABLE = {
 	"Fire",
 	"Melee",
+	"FireProjectile",
+	"ProjectileFx",
+	"ProjectileEnd",
+	"Explosion",
+	"HealFx",
+	"Knockback",
 	"UseAbility",
 	"ChooseClass",
 	"SetReady",

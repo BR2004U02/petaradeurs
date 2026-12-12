@@ -14,6 +14,8 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local WeaponMath = require(Shared.WeaponMath)
 local Combatants = require(script.Parent.Combatants)
+local ProjectileService = require(script.Parent.ProjectileService)
+local AbilityService = require(script.Parent.AbilityService)
 
 local CombatService = {}
 
@@ -25,6 +27,7 @@ end
 local remotes = {
 	Fire = Net.get("Fire"),
 	Melee = Net.get("Melee"),
+	FireProjectile = Net.get("FireProjectile"),
 	ShotFx = Net.get("ShotFx"),
 	UseAbility = Net.get("UseAbility"),
 	AbilityFx = Net.get("AbilityFx"),
@@ -78,6 +81,23 @@ local function checkRate(info: Combatants.Info, weapon, charge: number?): (boole
 	return true, 0
 end
 
+-- Chargeur (Lance-pétards) : rechargé quand il est vide ou après un temps sans tirer.
+local function checkAmmo(info: Combatants.Info, weapon): boolean
+	if not weapon.Magazine then
+		return true
+	end
+	local t = Combatants.now()
+	local since = t - info.fire.lastShot
+	if info.ammo == nil or since >= weapon.ReloadTime * 0.9 then
+		info.ammo = weapon.Magazine
+	end
+	if (info.ammo :: number) <= 0 then
+		return false
+	end
+	info.ammo = (info.ammo :: number) - 1
+	return true
+end
+
 local function onFire(
 	player: Player,
 	origin: any,
@@ -106,11 +126,15 @@ local function onFire(
 		return
 	end
 	local weaponId, weapon = weaponOf(shooter)
+	if weapon.Kind == "Projectile" then
+		return -- ces armes passent par FireProjectile
+	end
 	local ok, cappedCharge = checkRate(shooter, weapon, if typeof(charge) == "number" then charge else 0)
 	if not ok then
 		return
 	end
 	shooter.spawnProtectedUntil = 0 -- tirer retire la protection d'apparition
+	Combatants.reveal(shooter) -- et l'invisibilité
 
 	-- Point d'arrivée dans le décor (pour les traçantes des autres joueurs).
 	local params = worldParams()
@@ -144,6 +168,44 @@ local function onFire(
 end
 
 ----------------------------------------------------------------------
+-- Armes à projectiles : le serveur crée et simule le projectile
+----------------------------------------------------------------------
+local function onFireProjectile(player: Player, origin: any, direction: any)
+	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+		return
+	end
+	if origin ~= origin or direction ~= direction or direction.Magnitude < 0.9 or direction.Magnitude > 1.1 then
+		return
+	end
+	local shooter = Combatants.forPlayer(player)
+	if not shooter or not shooter.alive or not CombatService.canFight(shooter) then
+		return
+	end
+	local weaponId, weapon = weaponOf(shooter)
+	if weapon.Kind ~= "Projectile" then
+		return
+	end
+	if (origin - shooter.head.Position).Magnitude > Config.Combat.OriginTolerance then
+		return
+	end
+	local lastShot = shooter.fire.lastShot
+	local ok = checkRate(shooter, weapon, 0)
+	if not ok then
+		return
+	end
+	-- checkRate a mis à jour lastShot : on vérifie le chargeur avec l'ancienne valeur.
+	shooter.fire.lastShot = lastShot
+	local hasAmmo = checkAmmo(shooter, weapon)
+	shooter.fire.lastShot = Combatants.now()
+	if not hasAmmo then
+		return
+	end
+	shooter.spawnProtectedUntil = 0
+	Combatants.reveal(shooter)
+	ProjectileService.spawn(shooter, weaponId, origin, direction.Unit)
+end
+
+----------------------------------------------------------------------
 -- Corps à corps (poêle, clé à molette)
 ----------------------------------------------------------------------
 local function onMelee(player: Player, target: any)
@@ -164,6 +226,7 @@ local function onMelee(player: Player, target: any)
 	end
 	attacker.meleeLast = t
 	attacker.spawnProtectedUntil = 0
+	Combatants.reveal(attacker)
 
 	local victim = Combatants.get(target)
 	if not victim or victim == attacker or not victim.alive or not WeaponMath.canDamage(attacker.team, victim.team) then
@@ -210,6 +273,21 @@ function CombatService.botShoot(
 	end
 	local weaponId, weapon = weaponOf(bot)
 	local origin = bot.head.Position + bot.root.CFrame.LookVector * 1.5
+	if weapon.Kind == "Projectile" then
+		-- Visée avec anticipation du mouvement de la cible, plus une erreur si le tir doit rater.
+		local target = victim.root.Position
+		local travel = (target - origin).Magnitude / weapon.Speed
+		local aim = target + victim.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * travel
+		aim += Vector3.new(0, 0.5 * (weapon.Gravity or 0) * travel * travel, 0)
+		if not willHit then
+			aim += Vector3.new(math.random() * 8 - 4, math.random() * 3, math.random() * 8 - 4)
+		end
+		if (aim - origin).Magnitude > 0.1 then
+			bot.fire.lastShot = Combatants.now()
+			ProjectileService.spawn(bot, weaponId, origin, (aim - origin).Unit)
+		end
+		return
+	end
 	local aimPoint = if headshot then victim.head.Position else victim.root.Position + Vector3.new(0, 0.5, 0)
 	if not willHit then
 		aimPoint += Vector3.new(math.random() * 6 - 3, math.random() * 4 - 1, math.random() * 6 - 3)
@@ -271,12 +349,14 @@ local function onAbility(player: Player, abilityName: any)
 		return -- trop tôt (petite marge pour la latence)
 	end
 	info.abilityReadyAt = t + ability.Cooldown
+	AbilityService.apply(info, abilityName)
 	remotes.AbilityFx:FireAllClients(info.model, abilityName)
 end
 
 function CombatService.init()
 	remotes.Fire.OnServerEvent:Connect(onFire)
 	remotes.Melee.OnServerEvent:Connect(onMelee)
+	remotes.FireProjectile.OnServerEvent:Connect(onFireProjectile)
 	remotes.UseAbility.OnServerEvent:Connect(onAbility)
 end
 

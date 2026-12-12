@@ -81,6 +81,93 @@ Config.Weapons = {
 		ViewmodelKick = 0.5,
 		Color = Color3.fromRGB(90, 90, 110),
 	},
+	Manivelle = {
+		Name = "Mitrailleuse à manivelle",
+		Kind = "Auto",
+		Damage = 12,
+		HeadMultiplier = 1.5,
+		FireRate = 15, -- cadence max une fois lancée
+		SpinUpTime = 0.6, -- montée en cadence
+		SpinUpStartRate = 6,
+		FalloffStart = 20 * 3,
+		FalloffEnd = 40 * 3,
+		FalloffMinMultiplier = 0.6,
+		MaxRange = 300,
+		SpreadFreeShots = 6,
+		SpreadPerShot = 0.15,
+		SpreadMax = 3,
+		SpreadResetTime = 0.3,
+		RecoilPitch = 0.3,
+		RecoilYaw = 0.2,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.1,
+		Color = Color3.fromRGB(110, 110, 100),
+	},
+	Bouchons = {
+		Name = "Pistolet à bouchons double",
+		Kind = "Burst",
+		Damage = 20,
+		HeadMultiplier = 1.5,
+		BurstCount = 3,
+		BurstInterval = 0.06,
+		BurstsPerSecond = 3,
+		FireRate = 9, -- 3 rafales de 3 : sert à la validation serveur
+		FalloffStart = 10 * 3,
+		FalloffEnd = 20 * 3,
+		FalloffMinMultiplier = 0.5, -- -50 % au-delà de 10 m
+		MaxRange = 250,
+		SpreadFreeShots = 3,
+		SpreadPerShot = 0.4,
+		SpreadMax = 2,
+		SpreadResetTime = 0.3,
+		RecoilPitch = 0.6,
+		RecoilYaw = 0.25,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.15,
+		Color = Color3.fromRGB(230, 120, 160),
+	},
+	Pansements = {
+		Name = "Lance-pansements",
+		Kind = "Projectile",
+		Damage = 25,
+		Heal = 30, -- soigne les alliés touchés
+		FireRate = 3,
+		Speed = 170,
+		Gravity = 0,
+		Radius = 0.6,
+		Bounces = 0,
+		MaxRange = 20 * 3,
+		RecoilPitch = 0.5,
+		RecoilYaw = 0.1,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.15,
+		Color = Color3.fromRGB(240, 240, 240),
+		ProjectileColor = Color3.fromRGB(255, 225, 200),
+	},
+	Petards = {
+		Name = "Lance-pétards",
+		Kind = "Projectile",
+		DirectDamage = 85,
+		SplashMax = 60,
+		SplashMin = 30,
+		SplashRadius = 4 * 3,
+		FireRate = 1.2,
+		Magazine = 4,
+		ReloadTime = 2.2, -- rechargement complet si on ne tire pas pendant ce temps, ou chargeur vide
+		Speed = 95,
+		Gravity = 45,
+		Radius = 0.7,
+		Bounces = 2,
+		Bounciness = 0.55,
+		Fuse = 1.6, -- explose au bout de 1,6 s même sans rien toucher
+		MaxRange = 400,
+		RecoilPitch = 2.5,
+		RecoilYaw = 0.3,
+		RecoilReturnTime = 0.08,
+		ViewmodelKick = 0.4,
+		Color = Color3.fromRGB(180, 60, 50),
+		ProjectileColor = Color3.fromRGB(220, 40, 40),
+	},
 	-- Objets de corps à corps comiques : 55 dégâts, un coup toutes les 0,6 s.
 	Poele = {
 		Name = "Poêle",
@@ -101,6 +188,16 @@ Config.Weapons = {
 		Range = 7,
 		MaxRange = 7,
 		Color = Color3.fromRGB(170, 170, 180),
+	},
+	Baguette = {
+		Name = "Baguette de pain",
+		Kind = "Melee",
+		Damage = 55,
+		HeadMultiplier = 1,
+		Cooldown = 0.6,
+		Range = 7,
+		MaxRange = 7,
+		Color = Color3.fromRGB(215, 160, 80),
 	},
 }
 
@@ -132,6 +229,53 @@ Config.Classes = {
 		-- Silhouette : grand et maigre
 		Scale = { Height = 1.05, Width = 0.7, Depth = 0.75, Head = 0.95 },
 	},
+	GrosCalibre = {
+		DisplayName = "Gros Calibre",
+		Role = "Soldat lourd, tient une zone",
+		Health = 260,
+		SpeedMultiplier = 0.8,
+		Weapon = "Manivelle",
+		Ability = "Barrique",
+		Melee = "Poele",
+		Order = 3,
+		-- Silhouette : énorme, petite tête, ventre rond
+		Scale = { Height = 1.05, Width = 1.0, Depth = 1.0, Head = 0.95 },
+	},
+	DocteurRustine = {
+		DisplayName = "Docteur Rustine",
+		Role = "Soigneur",
+		Health = 125,
+		SpeedMultiplier = 1.0,
+		Weapon = "Pansements",
+		Ability = "PiqueNique",
+		Melee = "Baguette",
+		Order = 4,
+		Scale = { Height = 1.0, Width = 0.85, Depth = 0.85, Head = 1.0 },
+	},
+	Boumboum = {
+		DisplayName = "Boumboum",
+		Role = "Démolisseur, dégâts de zone",
+		Health = 175,
+		SpeedMultiplier = 0.9,
+		Weapon = "Petards",
+		Ability = "SautFusee",
+		Melee = "Cle",
+		Order = 5,
+		-- Silhouette : tonneau sur pattes, mèche sur la tête
+		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
+	},
+	Fouine = {
+		DisplayName = "Fouine",
+		Role = "Flanqueur rapide",
+		Health = 100,
+		SpeedMultiplier = 1.25,
+		Weapon = "Bouchons",
+		Ability = "Furtif",
+		Melee = "Baguette",
+		Order = 6,
+		-- Silhouette : petit, longue écharpe
+		Scale = { Height = 0.9, Width = 0.75, Depth = 0.75, Head = 1.0 },
+	},
 }
 Config.DefaultClass = "Bagarreur"
 
@@ -152,6 +296,36 @@ Config.Abilities = {
 		Range = 90,
 		PullSpeed = 110,
 		MaxPullTime = 1.5,
+	},
+	Barrique = {
+		Name = "Bouclier-barrique",
+		Cooldown = 15,
+		Lifetime = 6, -- le bouclier arrête les tirs pendant 6 s
+		Size = Vector3.new(8, 7, 1.5),
+		Distance = 5,
+	},
+	PiqueNique = {
+		Name = "Pique-nique",
+		Cooldown = 14,
+		Lifetime = 6,
+		Radius = 10,
+		HealPerSecond = 25,
+	},
+	SautFusee = {
+		Name = "Saut-fusée",
+		Cooldown = 10,
+		Lift = 85,
+		Forward = 30,
+		Radius = 14, -- projette les ennemis proches
+		Damage = 20,
+		Knockback = 70,
+	},
+	Furtif = {
+		Name = "Glissade invisible",
+		Cooldown = 12,
+		Distance = 18,
+		Duration = 0.35,
+		Invisibility = 2, -- tirer met fin à l'invisibilité
 	},
 }
 
@@ -265,6 +439,8 @@ Config.Sounds = {
 	Splash = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.8, Pitch = 1 },
 	Swing = { Id = "rbxasset://sounds/swordslash.wav", Volume = 0.6, Pitch = 0.9 },
 	Bonk = { Id = "rbxasset://sounds/collide.wav", Volume = 0.9, Pitch = 0.7 },
+	Explosion = { Id = "rbxasset://sounds/collide.wav", Volume = 1, Pitch = 0.45 },
+	Heal = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.8 },
 	Hurt = { Id = "rbxasset://sounds/uuhhh.mp3", Volume = 0.5, Pitch = 1.3 },
 }
 

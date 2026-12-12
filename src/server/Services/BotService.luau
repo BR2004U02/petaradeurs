@@ -72,21 +72,26 @@ local function pickName(): string
 	return "Bot " .. tostring(#brains + 1)
 end
 
+-- Les bots se répartissent les six classes : on prend la moins jouée dans l'équipe.
 local function pickClass(team: string): string
-	local snipers, total = 0, 0
+	local counts = {}
+	for id in Config.Classes do
+		counts[id] = 0
+	end
 	for _, brain in brains do
-		if brain.team == team then
-			total += 1
-			if brain.class == "Pistonneur" then
-				snipers += 1
-			end
+		if brain.team == team and counts[brain.class] then
+			counts[brain.class] += 1
 		end
 	end
-	-- Environ un Pistonneur pour trois bots.
-	if snipers < math.floor((total + 1) / 3) + (if total == 1 then 1 else 0) then
-		return "Pistonneur"
+	local best, bestCount = {}, math.huge
+	for id, count in counts do
+		if count < bestCount then
+			best, bestCount = { id }, count
+		elseif count == bestCount then
+			table.insert(best, id)
+		end
 	end
-	return "Bagarreur"
+	return best[math.random(1, #best)]
 end
 
 local function spawnBrain(brain: Brain)
@@ -200,6 +205,7 @@ local function findTarget(brain: Brain): Combatants.Info?
 			and other ~= me
 			and (other.team == "Rouge" or other.team == "Bleu")
 			and other.team ~= me.team
+			and not other.invisibleUntil -- la Fouine invisible n'est pas repérée
 		then
 			local dist = (other.root.Position - me.root.Position).Magnitude
 			if dist < bestDist and CombatService.hasLineOfSight(me, other) then
@@ -335,7 +341,11 @@ local function engage(brain: Brain, target: Combatants.Info)
 	end
 	local forward = (look - myPos).Unit
 	local right = forward:Cross(Vector3.yAxis)
-	local wanted = if brain.class == "Pistonneur" then 90 else 35
+	local wanted = if brain.class == "Pistonneur"
+		then 90
+		elseif brain.class == "Fouine" or brain.class == "Boumboum" then 18
+		elseif brain.class == "DocteurRustine" then 30
+		else 35
 	local approach = if distance > wanted + 10 then 1 elseif distance < wanted - 15 then -1 else 0
 	me.humanoid:MoveTo(myPos + right * brain.strafeSide * 8 + forward * approach * 8)
 
@@ -361,8 +371,14 @@ local function engage(brain: Brain, target: Combatants.Info)
 			return
 		end
 		if brain.burstLeft <= 0 then
-			brain.burstLeft = math.random(Config.Bots.BurstMin, Config.Bots.BurstMax)
-			brain.nextShot = t + Config.Bots.BurstPause
+			if weapon.Magazine then
+				-- Chargeur vide : les bots rechargent comme les joueurs.
+				brain.burstLeft = weapon.Magazine
+				brain.nextShot = t + weapon.ReloadTime
+			else
+				brain.burstLeft = math.random(Config.Bots.BurstMin, Config.Bots.BurstMax)
+				brain.nextShot = t + Config.Bots.BurstPause
+			end
 			return
 		end
 		local falloff = WeaponMath.falloff(weapon, distance)

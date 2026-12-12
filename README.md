@@ -1,10 +1,22 @@
 # Les Pétaradeurs (prototype Roblox)
 
 Shooter par classes loufoque, 4 contre 4 avec bots, en Luau, synchronisé avec Rojo.
-Ce dépôt contient le **premier jalon du prototype** décrit dans le design doc :
-une carte (Port-Frites en greybox), deux classes (Bagarreur et Pistonneur),
-un mode (Prise de chantier), un tir travaillé, des bots, et un lobby minimal
-(la Place du Port). Tout est construit en code avec des blocs : aucun asset externe.
+Ce dépôt contient le prototype décrit dans le design doc, et avance jalon par jalon
+vers le jeu complet (voir la feuille de route). Aujourd'hui : une carte (Port-Frites en
+greybox), **les six classes**, un mode (Prise de chantier), un tir travaillé, des bots
+et un lobby minimal (la Place du Port). Tout est construit en code avec des blocs :
+aucun asset externe.
+
+## Les six classes
+
+| Classe | PV | Arme | Capacité | Corps à corps |
+|---|---|---|---|---|
+| Bagarreur | 150 | Fusil à rivets (auto) | Ruade : bond de 8 m | Poêle |
+| Pistonneur | 110 | Canon à piston (tir chargé, zoom) | Perchoir : grappin vers un toit | Clé à molette |
+| Gros Calibre | 260 | Mitrailleuse à manivelle (montée en cadence) | Bouclier-barrique 6 s | Poêle |
+| Docteur Rustine | 125 | Lance-pansements (soigne les alliés, blesse les ennemis) | Pique-nique : zone de soin | Baguette |
+| Boumboum | 175 | Lance-pétards (rebonds, explosion de 4 m, chargeur de 4) | Saut-fusée qui projette les ennemis | Clé à molette |
+| Fouine | 100 | Pistolet à bouchons (rafales de 3) | Glissade + invisibilité 2 s | Baguette |
 
 ## Lancer le jeu dans Roblox Studio
 
@@ -39,7 +51,7 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 | Corps à corps (poêle, clé à molette) | F ou V | Bouton Coup |
 | Tyrolienne | Passer près de la poignée jaune, Saut pour lâcher | Pareil |
 | FPS, ping, mémoire | F3 | Bouton FPS |
-| Classe | 1 Bagarreur, 2 Pistonneur | Bouton Classe |
+| Classe | 1 à 6 | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Menu (libère la souris) | M | Toujours visible |
 
@@ -62,12 +74,15 @@ default.project.json        Projet Rojo (et réglages StarterPlayer, Players, Li
 src/shared/                 ReplicatedStorage.Shared
   Config.luau               TOUTES les valeurs de jeu (TTK, vitesses, règles, bots)
   WeaponMath.luau           Dégâts, chute de dégâts, dispersion, règles d'équipe
+  Projectile.luau           Physique partagée des projectiles (rebonds, mèche)
   Net.luau                  RemoteEvents et dossier GameState
   Signal.luau, Sound.luau   Utilitaires
 src/server/                 ServerScriptService.Server
   Main.server.luau          Point d'entrée
   Services/Combatants       Registre des combattants, historique de positions, dégâts
   Services/CombatService    Validation serveur des tirs, tirs des bots, capacités
+  Services/ProjectileService Pansements et pétards simulés par le serveur, explosions
+  Services/AbilityService   Bouclier, pique-nique, saut-fusée, invisibilité
   Services/CharacterService Apparition, silhouettes de classe, ragdolls
   Services/CaptureMode      Zones, capture, score
   Services/GameService      Lobby, compte à rebours, partie, fin de manche
@@ -77,7 +92,8 @@ src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
   Controllers/Movement      Sprint, double saut, glissade, trampolines
-  Controllers/Ability       Ruade et Perchoir
+  Controllers/Ability       Capacités des six classes (partie client)
+  Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox

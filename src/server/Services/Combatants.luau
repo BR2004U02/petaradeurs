@@ -41,6 +41,8 @@ export type Info = {
 	lastDamagedAt: number,
 	firstHitAt: number?, -- début de la série de coups en cours (mesure du TTK)
 	meleeLast: number?,
+	ammo: number?,
+	invisibleUntil: number?,
 	speedCheck: { pos: Vector3, t: number, strikes: number, safe: CFrame }?,
 }
 
@@ -48,10 +50,12 @@ local Combatants = {}
 Combatants.byModel = {} :: { [Model]: Info }
 Combatants.Died = Signal.new() -- (victim: Info, hit: HitInfo?)
 Combatants.Damaged = Signal.new() -- (victim: Info, amount: number, hit: HitInfo)
+Combatants.Healed = Signal.new() -- (target: Info, amount: number, healer: Info?)
 
 local remotes = {
 	HitConfirm = Net.get("HitConfirm"),
 	Damaged = Net.get("Damaged"),
+	HealFx = Net.get("HealFx"),
 }
 
 local function now(): number
@@ -193,6 +197,78 @@ function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number,
 		Combatants.Died:Fire(target, hit)
 	end
 	return applied, killed
+end
+
+-- Invisibilité de la Fouine : presque transparente pour les autres, sans contour d'équipe.
+function Combatants.setInvisible(info: Info, duration: number)
+	info.invisibleUntil = now() + duration
+	info.model:SetAttribute("Invisible", true)
+	for _, part in info.model:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			if part:GetAttribute("BaseTransparency") == nil then
+				part:SetAttribute("BaseTransparency", part.Transparency)
+			end
+			part.Transparency = 0.9
+		elseif part:IsA("Decal") then
+			part.Transparency = 0.9
+		end
+	end
+	local outline = info.model:FindFirstChild("TeamOutline")
+	if outline and outline:IsA("Highlight") then
+		outline.Enabled = false
+	end
+	task.delay(duration, function()
+		if info.invisibleUntil and now() >= info.invisibleUntil - 0.05 then
+			Combatants.reveal(info)
+		end
+	end)
+end
+
+function Combatants.reveal(info: Info)
+	if not info.invisibleUntil then
+		return
+	end
+	info.invisibleUntil = nil
+	if not info.model.Parent then
+		return
+	end
+	info.model:SetAttribute("Invisible", nil)
+	for _, part in info.model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local base = part:GetAttribute("BaseTransparency")
+			if typeof(base) == "number" then
+				part.Transparency = base
+			end
+		elseif part:IsA("Decal") then
+			part.Transparency = 0
+		end
+	end
+	local outline = info.model:FindFirstChild("TeamOutline")
+	if outline and outline:IsA("Highlight") then
+		outline.Enabled = true
+	end
+end
+
+-- Soigne un combattant (Docteur Rustine). Retourne les PV rendus.
+function Combatants.heal(target: Info, amount: number, healer: Info?): number
+	if not target.alive or amount <= 0 then
+		return 0
+	end
+	local humanoid = target.humanoid
+	local healed = math.min(amount, humanoid.MaxHealth - humanoid.Health)
+	if healed <= 0 then
+		return 0
+	end
+	humanoid.Health += healed
+	local position = target.head.Position
+	if healer and healer.player then
+		remotes.HealFx:FireClient(healer.player, position, math.floor(healed + 0.5))
+	end
+	if target.player and (not healer or healer.player ~= target.player) then
+		remotes.HealFx:FireClient(target.player, position, math.floor(healed + 0.5))
+	end
+	Combatants.Healed:Fire(target, healed, healer)
+	return healed
 end
 
 function Combatants.kill(target: Info, cause: string)
