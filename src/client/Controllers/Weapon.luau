@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -125,14 +126,22 @@ local function buildViewmodel()
 		elseif id == "Bouchons" then 1.5
 		elseif id == "Petards" then 3
 		else 2.4
-	local body = vmPart(model, "Corps", Vector3.new(0.45, 0.55, length), CFrame.new(), def.Color)
+	-- Peinture du Casier (attributs posés par le serveur à l'apparition)
+	local localPlayer = Players.LocalPlayer
+	local paintColor = localPlayer:GetAttribute("PaintColor")
+	local gunColor = if typeof(paintColor) == "Color3" then paintColor else def.Color
+	local body = vmPart(model, "Corps", Vector3.new(0.45, 0.55, length), CFrame.new(), gunColor)
+	local paintMaterial = localPlayer:GetAttribute("PaintMaterial")
+	if typeof(paintMaterial) == "string" and (Enum.Material :: any)[paintMaterial] then
+		body.Material = (Enum.Material :: any)[paintMaterial]
+	end
 	vmPart(model, "Bande", Vector3.new(0.47, 0.15, length * 0.6), CFrame.new(0, 0.25, 0), teamColor)
 	vmPart(
 		model,
 		"Canon",
 		Vector3.new(0.9, 0.32, 0.32),
 		CFrame.new(0, 0.05, -length / 2 - 0.4) * CFrame.Angles(0, math.rad(90), 0),
-		def.Color:Lerp(Color3.new(0, 0, 0), 0.3),
+		gunColor:Lerp(Color3.new(0, 0, 0), 0.3),
 		Enum.PartType.Cylinder
 	)
 	if def.Kind == "Charge" then
@@ -713,6 +722,11 @@ function Weapon.init()
 		ammo = nil
 		buildViewmodel()
 		buildMelee()
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("PaintColor"):Connect(function()
+		if LocalCharacter.character then
+			buildViewmodel()
+		end
 	end)
 	RunService:BindToRenderStep("PetaradeursWeapon", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		updateRecoil(dt)

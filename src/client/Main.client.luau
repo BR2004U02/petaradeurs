@@ -23,6 +23,7 @@ local Movement = require(Controllers.Movement)
 local Weapon = require(Controllers.Weapon)
 local Ability = require(Controllers.Ability)
 local Projectiles = require(Controllers.Projectiles)
+local Menu = require(Controllers.Menu)
 
 local player = Players.LocalPlayer
 
@@ -72,7 +73,11 @@ Hud.init({
 	onSlide = Movement.slide,
 	onChooseClass = chooseClass,
 	onReady = setReady,
+	onOpenMenu = function()
+		Menu.toggle()
+	end,
 })
+Menu.init()
 LocalCharacter.init()
 Movement.init()
 Weapon.init()
@@ -104,7 +109,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif key == Config.Debug.PerfOverlayKey then
 		Hud.togglePerf()
 	elseif key == Enum.KeyCode.M then
+		if Menu.isOpen() then
+			Menu.setOpen(false)
+		end
 		Hud.toggleMenu()
+	elseif key == Enum.KeyCode.B then
+		Menu.toggle()
 	elseif key == Enum.KeyCode.Return then
 		if not player:GetAttribute("InMatch") then
 			setReady(not player:GetAttribute("Ready"))

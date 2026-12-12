@@ -32,6 +32,7 @@ local gui: ScreenGui
 local refs: { [string]: any } = {}
 local callbacks: { [string]: (...any) -> () } = {}
 local menuOpen = false
+local overlayOpen = false
 local resultsUntil = 0
 
 ----------------------------------------------------------------------
@@ -514,10 +515,19 @@ local function buildBand()
 	local band = frame(gui, {
 		Name = "Bandeau",
 		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.fromOffset(300, 42),
+		Size = UDim2.fromOffset(392, 42),
 		BackgroundTransparency = 0.3,
 	})
 	corner(band, 12)
+	button(band, "🎒 Menu", YELLOW, {
+		Name = "BoutonMenu",
+		Position = UDim2.fromOffset(300, 4),
+		Size = UDim2.fromOffset(86, 34),
+	}, function()
+		if callbacks.onOpenMenu then
+			callbacks.onOpenMenu()
+		end
+	end)
 	refs.bandLevel = text(band, { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(70, 34), Text = "Niv. 1" })
 	local bar = frame(band, {
 		Position = UDim2.fromOffset(82, 15),
@@ -663,8 +673,25 @@ function Hud.toggleMenu(force: boolean?)
 end
 
 function Hud.menuOpen(): boolean
-	return menuOpen
+	return menuOpen or overlayOpen
 end
+
+-- Le grand menu à onglets (Menu.luau) bloque le tir pendant qu'il est ouvert.
+function Hud.setOverlay(open: boolean)
+	overlayOpen = open
+	if open then
+		menuOpen = false
+	end
+end
+
+-- Constructeurs partagés avec le menu, pour garder le même style.
+Hud.ui = {
+	frame = frame,
+	corner = corner,
+	stroke = stroke,
+	text = text,
+	button = button,
+}
 
 function Hud.setHealth(health: number, maxHealth: number)
 	local ratio = if maxHealth > 0 then math.clamp(health / maxHealth, 0, 1) else 0
@@ -882,6 +909,9 @@ function Hud.showResults(results: { [string]: any })
 		local parts = { string.format("+%d XP", me.xp), string.format("+%d Pièces", me.coins) }
 		if me.levelAfter and me.levelBefore and me.levelAfter > me.levelBefore then
 			table.insert(parts, string.format("Niveau %d → %d", me.levelBefore, me.levelAfter))
+		end
+		if me.passXp and me.passXp > 0 then
+			table.insert(parts, string.format("+%d XP de passe", me.passXp))
 		end
 		for _, bonus in me.bonuses or {} do
 			table.insert(parts, bonus)

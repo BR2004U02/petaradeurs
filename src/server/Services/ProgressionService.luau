@@ -193,6 +193,9 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				levelAfter = after,
 				bonuses = bonuses,
 				unlocked = unlocked,
+				counted = played >= P.MinMatchTimeForReward,
+				won = won,
+				class = currentClass(player),
 			}
 			task.spawn(DataService.saveNow, player)
 		end

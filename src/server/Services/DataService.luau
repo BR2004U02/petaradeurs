@@ -31,10 +31,21 @@ export type Data = {
 	classXp: { [string]: number },
 	stats: { matches: number, wins: number, kills: number, deaths: number, captures: number },
 	lastFirstWinDay: number, -- jour (UTC) de la dernière « première victoire du jour »
-	receipts: { [string]: boolean }, -- achats Robux déjà crédités (jalon M4)
+	receipts: { [string]: number }, -- achats Robux déjà crédités : PurchaseId -> date
 	owned: { [string]: boolean }, -- cosmétiques possédés (jalon M4)
 	equipped: { [string]: any },
 	tutorialDone: boolean,
+	-- Jalon M4
+	missions: {
+		day: number,
+		daily: { { id: string, p: number, done: boolean } },
+		week: number,
+		weekly: { { id: string, p: number, done: boolean } },
+		classWeek: number,
+		class: { [string]: { id: string, p: number, done: boolean } },
+	},
+	login: { lastDay: number, count: number },
+	pass: { season: string, xp: number, premium: boolean, free: number, prem: number },
 	lock: { job: string, time: number }?,
 }
 
@@ -52,6 +63,9 @@ local function defaultData(): Data
 		owned = {},
 		equipped = {},
 		tutorialDone = false,
+		missions = { day = 0, daily = {}, week = 0, weekly = {}, classWeek = 0, class = {} },
+		login = { lastDay = 0, count = 0 },
+		pass = { season = "", xp = 0, premium = false, free = 0, prem = 0 },
 		lock = nil,
 	}
 end

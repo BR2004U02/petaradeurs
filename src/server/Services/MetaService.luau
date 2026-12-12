@@ -1,0 +1,197 @@
+--[[
+	MetaService : le lien entre le menu du client et l'économie.
+	- Envoie au client son « profil » (monnaies, Casier, missions, passe, boutique)
+	  à chaque changement.
+	- Reçoit les demandes du menu (acheter, équiper, passe premium) par la
+	  RemoteFunction Meta, avec une limite de fréquence.
+	- Branche les statistiques de partie sur les missions et le passe.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Clock = require(Shared.Clock)
+local Season = require(Shared.Season)
+local DataService = require(script.Parent.DataService)
+local Economy = require(script.Parent.Economy)
+local MissionService = require(script.Parent.MissionService)
+local ShopService = require(script.Parent.ShopService)
+local CharacterService = require(script.Parent.CharacterService)
+
+local MetaService = {}
+
+local profileRemote = Net.get("Profile")
+local metaRemote = Net.get("Meta")
+
+local pushQueued: { [Player]: boolean } = {}
+local requestTimes: { [Player]: { number } } = {}
+
+local function buildProfile(player: Player)
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	Economy.ensureSeason(data)
+	return {
+		coins = data.coins,
+		sardines = data.sardines,
+		owned = data.owned,
+		equipped = data.equipped,
+		missions = data.missions,
+		login = data.login,
+		pass = {
+			xp = data.pass.xp,
+			tier = Season.tierFromXp(data.pass.xp),
+			premium = data.pass.premium,
+		},
+		shop = ShopService.current(),
+		seasonActive = Clock.seasonActive(),
+		inMemory = player:GetAttribute("DataInMemory") == true,
+	}
+end
+
+-- Envoie le profil au client (une seule fois par image, même après plusieurs changements).
+function MetaService.push(player: Player)
+	if pushQueued[player] then
+		return
+	end
+	pushQueued[player] = true
+	task.defer(function()
+		pushQueued[player] = nil
+		if player.Parent then
+			local profile = buildProfile(player)
+			if profile then
+				profileRemote:FireClient(player, profile)
+			end
+		end
+	end)
+end
+
+local function allowed(player: Player): boolean
+	local now = os.clock()
+	local times = requestTimes[player] or {}
+	requestTimes[player] = times
+	while times[1] and now - times[1] > 1 do
+		table.remove(times, 1)
+	end
+	if #times >= 8 then
+		return false
+	end
+	table.insert(times, now)
+	return true
+end
+
+local ACTIONS = {
+	Buy = function(player: Player, itemId: any, currency: any)
+		return ShopService.buy(player, itemId, currency)
+	end,
+	Equip = function(player: Player, className: any, kind: any, itemId: any)
+		local ok, message = ShopService.equip(player, className, kind, itemId)
+		-- Dans le lobby, on voit tout de suite sa nouvelle tenue.
+		if ok and not player:GetAttribute("InMatch") and player:GetAttribute("Class") == className then
+			CharacterService.refreshLook(player)
+		end
+		return ok, message
+	end,
+	BuyPremium = function(player: Player)
+		return ShopService.buyPremium(player)
+	end,
+	Refresh = function(player: Player)
+		MetaService.push(player)
+		return true, ""
+	end,
+}
+
+local function onInvoke(player: Player, action: any, ...: any): (boolean, string)
+	if not allowed(player) then
+		return false, "Doucement !"
+	end
+	local handler = typeof(action) == "string" and ACTIONS[action]
+	if not handler then
+		return false, "Action inconnue"
+	end
+	if not DataService.get(player) then
+		return false, "Données en cours de chargement"
+	end
+	local ok, success, message = pcall(handler, player, ...)
+	if not ok then
+		warn("[Pétaradeurs] Erreur Meta", action, success)
+		return false, "Erreur, réessaie"
+	end
+	return success, message
+end
+
+----------------------------------------------------------------------
+-- Statistiques de partie -> missions et passe
+----------------------------------------------------------------------
+function MetaService.stat(player: Player, stat: string, amount: number, className: string?)
+	MissionService.progress(player, stat, amount, className)
+end
+
+-- Après ProgressionService.matchEnded : missions « parties » et « victoires », XP de passe.
+function MetaService.matchEnded(summaries: { [Player]: any })
+	for player, summary in summaries do
+		if player.Parent and summary.counted then
+			MissionService.progress(player, "matches", 1, summary.class)
+			if summary.won then
+				MissionService.progress(player, "wins", 1, summary.class)
+			end
+			if Clock.seasonActive() then
+				Economy.addPassXp(player, summary.xp)
+				summary.passXp = summary.xp
+			end
+		end
+	end
+end
+
+function MetaService.init()
+	Economy.onChanged = MetaService.push
+	ShopService.init()
+	CharacterService.setLookProvider(ShopService.lookFor)
+	metaRemote.OnServerInvoke = onInvoke
+
+	DataService.Loaded:Connect(function(player: Player)
+		MissionService.refresh(player)
+		MissionService.login(player)
+		MetaService.push(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		pushQueued[player] = nil
+		requestTimes[player] = nil
+	end)
+
+	-- Changement de jour en cours de session : nouvelles missions et nouvelle boutique.
+	local lastDay = Clock.day()
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			local day = Clock.day()
+			if day ~= lastDay then
+				lastDay = day
+				for _, player in Players:GetPlayers() do
+					if DataService.get(player) then
+						MissionService.refresh(player)
+						MissionService.login(player)
+						MetaService.push(player)
+						Economy.notify(player, "Nouvelle journée : nouvelles missions et nouvelle boutique !")
+					end
+				end
+			end
+		end
+	end)
+	-- Rappel : sans produit configuré, les packs affichent « Bientôt ».
+	local configured = 0
+	for _, product in Config.Products do
+		if product.ProductId ~= 0 then
+			configured += 1
+		end
+	end
+	if configured == 0 then
+		warn("[Pétaradeurs] Aucun produit développeur configuré (Config.Products) : packs de Sardines désactivés")
+	end
+end
+
+return MetaService

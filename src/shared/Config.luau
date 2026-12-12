@@ -486,4 +486,49 @@ Config.Sounds = {
 	Hurt = { Id = "rbxasset://sounds/uuhhh.mp3", Volume = 0.5, Pitch = 1.3 },
 }
 
+----------------------------------------------------------------------
+-- Économie (jalon M4) : boutique, missions, passe, achats Robux
+-- Règle du design doc : on vend du style et du confort, jamais de puissance,
+-- et aucune caisse aléatoire payante.
+----------------------------------------------------------------------
+Config.Economy = {
+	-- Prix par rareté. Une rareté sans prix en Pièces ne s'achète qu'en Sardines d'or.
+	Prices = {
+		Commun = { Coins = 250 },
+		Rare = { Coins = 600 },
+		Epique = { Coins = 1500, Sardines = 300 },
+		Legendaire = { Sardines = 800 },
+	},
+	DailyOffers = 4, -- objets dans la boutique du jour (même boutique pour tous)
+	FeaturedDiscount = 0.2, -- remise sur la Vedette de la semaine
+	Missions = {
+		DailyCount = 3,
+		WeeklyCount = 3,
+		DailyReward = { coins = 100, passXp = 300 },
+		WeeklyReward = { coins = 400, passXp = 1500 },
+		ClassReward = { coins = 300, classXp = 600 },
+	},
+	MaxReceipts = 200, -- reçus d'achat gardés pour ne jamais créditer deux fois
+}
+
+-- Saison et passe de combat. À mettre à jour à chaque saison.
+Config.Season = {
+	Id = "S1",
+	Name = "Saison 1 : Marée haute",
+	StartUnix = 1796601600, -- lundi 7 déc. 2026 00:00 UTC (date de test, à caler sur la sortie)
+	Weeks = 8,
+	Tiers = 50,
+	TierXp = 1000, -- XP de passe par palier (l'XP de partie compte aussi pour le passe)
+	PremiumSardines = 800,
+}
+
+-- Produits développeur (packs de Sardines d'or). ProductId = 0 : pas encore créé
+-- dans le Creator Dashboard, le bouton affiche « Bientôt ».
+Config.Products = {
+	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, ProductId = 0 },
+	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, ProductId = 0 },
+	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, ProductId = 0 },
+	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, ProductId = 0 },
+}
+
 return Config

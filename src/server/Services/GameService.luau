@@ -27,6 +27,7 @@ local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
 local DataService = require(script.Parent.DataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local MetaService = require(script.Parent.MetaService)
 
 local GameService = {}
 
@@ -308,6 +309,7 @@ local function endMatch(winner: string?)
 		titled[entry.name] = (titled[entry.name] or 0) + 1
 	end
 	local summaries = ProgressionService.matchEnded(winner, titled, matchTeamOf)
+	MetaService.matchEnded(summaries)
 	for _, player in Players:GetPlayers() do
 		local personal = table.clone(results)
 		personal.me = summaries[player]
@@ -385,6 +387,14 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 			end
 			if killer.player then
 				ProgressionService.kill(killer.player)
+				MetaService.stat(killer.player, "kills", 1, killer.class)
+				if hit and hit.headshot then
+					MetaService.stat(killer.player, "headshots", 1, killer.class)
+				end
+				local weaponDef = hit and Config.Weapons[hit.weaponId]
+				if weaponDef and weaponDef.Kind == "Melee" then
+					MetaService.stat(killer.player, "meleeKills", 1, killer.class)
+				end
 			end
 			if killer.player then
 				local leaderstats = killer.player:FindFirstChild("leaderstats")
@@ -678,6 +688,7 @@ function GameService.init()
 	Combatants.Healed:Connect(function(target: Combatants.Info, amount: number, healer: Combatants.Info?)
 		if state.phase == "Match" and healer and healer.player and healer ~= target then
 			ProgressionService.healed(healer.player, amount)
+			MetaService.stat(healer.player, "healed", amount, healer.class)
 		end
 	end)
 	CaptureMode.ZoneCaptured:Connect(function(zoneId: string, team: string, capturers: { Combatants.Info })
@@ -685,6 +696,7 @@ function GameService.init()
 			statFor(info.name, team, info.isBot).captures += 1
 			if info.player then
 				ProgressionService.capture(info.player)
+				MetaService.stat(info.player, "captures", 1, info.class)
 			end
 		end
 		notify(nil, Config.Teams[team].Name .. " prend le chantier " .. zoneId .. " !")

@@ -15,6 +15,24 @@ local Combatants = require(script.Parent.Combatants)
 
 local CharacterService = {}
 
+-- Fournisseur de tenue (cosmétiques équipés), branché par MetaService.
+type LookProvider = (Player, string) -> { [string]: any }?
+local lookProvider: LookProvider = function(_player: Player, _className: string)
+	return nil
+end
+
+-- Couvre-chefs de classe remplacés par un chapeau du Casier.
+local HEADWEAR = {
+	Casque = true,
+	Visiere = true,
+	Chapeau = true,
+	Ruban = true,
+	Bonnet = true,
+	Casquette = true,
+	Meche = true,
+	Etincelle = true,
+}
+
 local SKIN = Color3.fromRGB(255, 205, 160)
 local DARK = Color3.fromRGB(60, 55, 60)
 local LOBBY_COLOR = Color3.fromRGB(150, 150, 150)
@@ -88,7 +106,7 @@ local function prop(parent: Instance, name: string, size: Vector3, color: Color3
 end
 
 -- Accessoires en blocs qui font la silhouette de la classe, et l'arme visible des autres.
-local function dress(model: Model, className: string, team: string)
+local function dress(model: Model, className: string, team: string, look: { [string]: any }?)
 	local head = model:FindFirstChild("Head") :: BasePart
 	local torso = (model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")) :: BasePart
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -183,7 +201,11 @@ local function dress(model: Model, className: string, team: string)
 		elseif weaponId == "Manivelle" then 3.6
 		elseif weaponId == "Bouchons" then 1.8
 		else 3
-	local gun = prop(gear, "Arme", Vector3.new(0.6, 0.7, gunLength), weapon.Color)
+	local paint = look and look.Peinture
+	local gun = prop(gear, "Arme", Vector3.new(0.6, 0.7, gunLength), if paint then paint.Color else weapon.Color)
+	if paint and paint.Material and (Enum.Material :: any)[paint.Material] then
+		gun.Material = (Enum.Material :: any)[paint.Material]
+	end
 	local rootWidth = root.Size.X
 	weld(gun, root, CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -gunLength / 2))
 	local muzzle = Instance.new("Attachment")
@@ -192,6 +214,30 @@ local function dress(model: Model, className: string, team: string)
 	muzzle.Parent = gun
 	local stripe = prop(gear, "Bande", Vector3.new(0.65, 0.2, gunLength * 0.6), color)
 	weld(stripe, gun, CFrame.new(0, 0.3, 0))
+
+	-- Chapeau du Casier : remplace le couvre-chef de la classe.
+	local hat = look and look.Chapeau
+	if hat and hat.Parts then
+		for _, child in gear:GetChildren() do
+			if HEADWEAR[child.Name] then
+				child:Destroy()
+			end
+		end
+		for i, spec in hat.Parts do
+			local shape = if spec.shape then (Enum.PartType :: any)[spec.shape] else nil
+			local part = prop(gear, "Cosmetique" .. i, spec.size, spec.color, shape)
+			if spec.material and (Enum.Material :: any)[spec.material] then
+				part.Material = (Enum.Material :: any)[spec.material]
+			end
+			if spec.transparency then
+				part.Transparency = spec.transparency
+				part:SetAttribute("BaseTransparency", spec.transparency)
+			end
+			weld(part, head, spec.offset)
+		end
+	end
+	model:SetAttribute("DressClass", className)
+	model:SetAttribute("DressTeam", team)
 
 	-- Contour d'équipe (lisibilité à distance) : seulement pour les équipes de match.
 	if Config.Teams[team] then
@@ -230,6 +276,11 @@ function CharacterService.spawnPlayer(
 		return nil
 	end
 	local desc = buildDescription(className, team)
+	local look = lookProvider(player, className)
+	local paint = look and look.Peinture
+	-- Lu par le viewmodel du client pour peindre l'arme en vue à la première personne.
+	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
+	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
 	local ok, err = pcall(function()
 		player:LoadCharacterWithHumanoidDescription(desc)
 	end)
@@ -248,7 +299,7 @@ function CharacterService.spawnPlayer(
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	humanoid.NameOcclusion = Enum.NameOcclusion.EnemyOcclusion
 	character:PivotTo(cframe + Vector3.new(0, 3, 0))
-	dress(character, className, team)
+	dress(character, className, team, look)
 
 	local info = Combatants.register(character, {
 		team = team,
@@ -265,6 +316,36 @@ function CharacterService.spawnPlayer(
 	end
 	player:SetAttribute("Class", className)
 	return info
+end
+
+function CharacterService.setLookProvider(provider: LookProvider)
+	lookProvider = provider
+end
+
+-- Rhabille le personnage actuel avec sa tenue à jour (après un changement dans le Casier).
+function CharacterService.refreshLook(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local className = character:GetAttribute("DressClass")
+	local team = character:GetAttribute("DressTeam")
+	if typeof(className) ~= "string" or typeof(team) ~= "string" then
+		return
+	end
+	local old = character:FindFirstChild("Gear")
+	if old then
+		old:Destroy()
+	end
+	local outline = character:FindFirstChild("TeamOutline")
+	if outline then
+		outline:Destroy()
+	end
+	local look = lookProvider(player, className)
+	local paint = look and look.Peinture
+	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
+	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
+	dress(character, className, team, look)
 end
 
 ----------------------------------------------------------------------

@@ -1,6 +1,6 @@
 --[[
 	Net : crée (serveur) ou récupère (client) les RemoteEvents du jeu.
-	Client -> serveur : Fire, Melee, FireProjectile, UseAbility, ChooseClass, SetReady
+	Client -> serveur : Fire, Melee, FireProjectile, UseAbility, ChooseClass, SetReady, Meta (fonction)
 	Serveur -> client : tout le reste
 ]]
 
@@ -27,8 +27,10 @@ local RELIABLE = {
 	"ZoneCaptured",
 	"MatchResults",
 	"Notify",
+	"Profile",
 }
 local UNRELIABLE = { "ShotFx" }
+local FUNCTIONS = { "Meta" } -- client -> serveur, avec réponse (achats, Casier)
 
 local Net = {}
 
@@ -46,6 +48,13 @@ if RunService:IsServer() then
 	for _, name in UNRELIABLE do
 		if not folder:FindFirstChild(name) then
 			local remote = Instance.new("UnreliableRemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+	end
+	for _, name in FUNCTIONS do
+		if not folder:FindFirstChild(name) then
+			local remote = Instance.new("RemoteFunction")
 			remote.Name = name
 			remote.Parent = folder
 		end

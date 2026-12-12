@@ -53,7 +53,8 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 | FPS, ping, mémoire | F3 | Bouton FPS |
 | Classe | 1 à 6 | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
-| Menu (libère la souris) | M | Toujours visible |
+| Choix de classe (libère la souris) | M | Bouton Classe |
+| Casier, Boutique, Missions, Passe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
 
 ## Déroulé d'une session
 
@@ -88,6 +89,31 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 *Enable Studio Access to API Services*. Sans ça, le jeu tourne avec des données
 en mémoire et l'affiche au joueur : rien n'est perdu côté code, mais rien n'est gardé.
 
+## Méta et monétisation (jalon M4)
+
+Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
+
+- **Casier** : chapeaux et peintures d'arme, équipés classe par classe. Un chapeau
+  remplace le couvre-chef de la classe ; le corps garde sa silhouette pour qu'on
+  reconnaisse la classe de loin. 21 chapeaux et 17 peintures (`src/shared/Catalog.luau`).
+- **Boutique** : 4 objets du jour (les mêmes pour tous, changent à minuit UTC),
+  la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
+  **Sardines d'or** (produits développeur). Pas de caisse aléatoire.
+- **Missions** : 3 du jour, 3 de la semaine, une par classe (XP de classe),
+  et la récompense de connexion sur 7 jours. Elles se valident toutes seules.
+- **Passe** : 50 paliers, piste gratuite et piste premium (800 Sardines d'or).
+  L'XP de partie et des missions fait monter le passe. Les récompenses des
+  paliers atteints arrivent toutes seules, y compris en rattrapage à l'achat du premium.
+
+Prix, remises, récompenses : `Config.Economy`. Saison : `Config.Season`
+(**à caler sur la date de sortie** : la date actuelle est une date de test).
+
+**Mettre en vente les packs de Sardines d'or** : dans le Creator Dashboard,
+Monetization > Developer Products, créer les 4 produits, fixer les prix en Robux,
+puis copier leurs ID dans `Config.Products` (`ProductId`). Tant qu'un ID vaut 0,
+le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
+ne confirme l'achat à Roblox qu'après la sauvegarde.
+
 ## Organisation du code
 
 ```
@@ -97,6 +123,9 @@ src/shared/                 ReplicatedStorage.Shared
   WeaponMath.luau           Dégâts, chute de dégâts, dispersion, règles d'équipe
   Projectile.luau           Physique partagée des projectiles (rebonds, mèche)
   Progression.luau          Courbes de niveau et règles de déblocage
+  Catalog.luau              Cosmétiques, prix, boutique du jour et Vedette
+  Season.luau, Missions.luau Passe de combat, missions, connexion 7 jours
+  Clock.luau                Jours, semaines et saison en temps UTC
   Net.luau                  RemoteEvents et dossier GameState
   Signal.luau, Sound.luau   Utilitaires
 src/server/                 ServerScriptService.Server
@@ -112,6 +141,10 @@ src/server/                 ServerScriptService.Server
   Services/MapBuilder       Carte Port-Frites et lobby, construits en blocs
   Services/DataService      Sauvegarde DataStore avec verrou de session
   Services/ProgressionService XP, niveaux, Pièces, récompenses de fin de manche
+  Services/Economy          Remise des récompenses et paliers du passe
+  Services/MissionService   Missions et connexion 7 jours
+  Services/ShopService      Boutique, Casier, passe premium, achats Robux
+  Services/MetaService      Profil envoyé au client, demandes du menu
 src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
@@ -119,6 +152,7 @@ src/client/                 StarterPlayerScripts.Client
   Controllers/Ability       Capacités des six classes (partie client)
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
+  Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox
 ```
@@ -154,14 +188,22 @@ Les distances du design doc en mètres sont converties à 3 studs par mètre.
 stylua src        # formatage
 selene src        # lint (std minimale roblox_min.yml incluse)
 rojo build -o petaradeurs.rbxlx
+lune run tests/shared.test.luau    # règles partagées (boutique, passe, missions, horloge)
+lune run tests/economy.test.luau   # économie côté serveur avec de faux services Roblox
 ```
+
+Les tests tournent hors de Studio avec [Lune](https://github.com/lune-org/lune)
+(`rokit install`). Ils vérifient par exemple qu'un achat Robux n'est jamais crédité
+deux fois, même quand la sauvegarde échoue.
 
 ## Limites connues du prototype
 
-- Code testé par build Rojo, StyLua et Selene, et relu, mais **pas encore lancé
-  dans Studio** : le premier playtest servira à corriger les réglages et les bugs.
+- Code testé par build Rojo, StyLua, Selene et les tests Lune (logique et économie),
+  et relu, mais **pas encore lancé dans Studio** : le premier playtest servira à
+  corriger les réglages, l'interface et les bugs.
+- Les chapeaux sont en blocs : ils seront remplacés par des modèles à la passe artistique.
 - Sons : sons intégrés au client Roblox en attendant les nôtres (`Config.Sounds`).
 - Pas encore : contrôle en l'air à 70 %, tir automatique optionnel sur mobile,
-  chargeur et rechargement, mode strict de Luau. Les bots ne prennent ni la
+  mode strict de Luau. Les bots ne prennent ni la
   tyrolienne ni le corps à corps.
 - Les bots n'ont qu'une animation de course et une de repos.
