@@ -60,5 +60,58 @@ check(roles.Lens == true, "Piston : lentilles de la lunette")
 check(Config.Weapons.Piston.ScopeFov < 70, "Piston : la lunette zoome")
 check(Config.Weapons.Piston.HipSpread > 0, "Piston : imprécis sans lunette")
 
+-- Un modèle importé (Meshy découpé par matériau) remplace les pièces Roblox.
+local assets = roblox.Instance.new("Folder")
+assets.Name = "Assets"
+local armes = roblox.Instance.new("Folder")
+armes.Name = "Armes"
+armes.Parent = assets
+local template = roblox.Instance.new("Model")
+template.Name = "Piston"
+template:SetAttribute("Muzzle", roblox.Vector3.new(0, 0.3, -4.5))
+template:SetAttribute("Sight", roblox.Vector3.new(0, 0.8, 0.55))
+for _, name in { "Bois", "Metal", "Laiton" } do
+	local p = roblox.Instance.new("Part")
+	p.Name = name
+	p.Parent = template
+end
+template.PrimaryPart = template:FindFirstChild("Metal")
+template.Parent = armes
+assets.Parent = H.services.ReplicatedStorage
+local ok, imported = pcall(WeaponModels.build, "Piston", Config.Weapons.Piston, { scale = 0.5 })
+check(ok, "modèle importé : construction (" .. tostring(imported) .. ")")
+if ok then
+	local count = 0
+	for _, p in imported:GetDescendants() do
+		if p:IsA("BasePart") then
+			count += 1
+			check(p:GetAttribute("Materiau") == p.Name, "importé : Materiau posé d'après le nom")
+		end
+	end
+	check(count == 3, "importé : les pièces du modèle importé")
+	check(
+		(imported:GetAttribute("Sight") - roblox.Vector3.new(0, 0.4, 0.275)).Magnitude < 1e-3,
+		"importé : oculaire à l'échelle"
+	)
+end
+
+-- Les modèles importés du dépôt (src/assets/Armes) : pièces nommées par matériau
+-- du schéma, bouche du canon et oculaire renseignés.
+local fs = require("@lune/fs")
+for _, file in fs.readDir("src/assets/Armes") do
+	local m = roblox.deserializeModel(fs.readFile("src/assets/Armes/" .. file))[1]
+	check(Config.Weapons[m.Name] ~= nil, file .. " : arme connue de Config")
+	check(typeof(m:GetAttribute("Muzzle")) == "Vector3", file .. " : attribut Muzzle")
+	check(m.PrimaryPart ~= nil, file .. " : pièce principale (porte le pivot)")
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			check(
+				table.find(Schema.Materials, p.Name) ~= nil,
+				file .. " : pièce " .. p.Name .. " hors Schema.Materials"
+			)
+		end
+	end
+end
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

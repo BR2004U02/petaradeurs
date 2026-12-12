@@ -78,6 +78,13 @@ modifiables et sauvegardées, sans rien coder de plus.
    une pièce par matériau) rangé dans `ReplicatedStorage.Assets.Armes.<Id>` remplace
    les pièces Roblox sans toucher au code. `tests/weapons.test.luau` vérifie
    matériaux et budget de pièces (45 max par arme).
+   Recette Meshy (le site refuse les armes par texte : BRU génère lui-même sur
+   meshy.ai, texture activée, low-poly) : découper le GLB par couleur de texture
+   (une pièce par matériau), canon vers -Z, poignée à l'origine, en studs ;
+   Studio > Importer (pivot à l'origine de la scène), retourner de 180° autour de
+   Y (l'importateur inverse l'avant), attributs `Materiau`, `Muzzle`, `Sight`,
+   `PivotOffset` de la pièce principale = poignée ; Sauvegarder dans un fichier
+   `.rbxm` → `src/assets/Armes/<Id>.rbxm` (ReplicatedStorage.Assets via Rojo).
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

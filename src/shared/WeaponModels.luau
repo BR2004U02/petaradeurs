@@ -9,9 +9,10 @@
 	  habille toute la crosse et le garde-main d'un coup.
 
 	Deux sources possibles, dans cet ordre :
-	1. un modèle importé (maillages Meshy retravaillés dans Blender, une pièce par
-	   matériau) rangé dans ReplicatedStorage.Assets.Armes.<Id> ; une pièce peut
-	   porter l'attribut « Role » (Muzzle, Bolt, Scope) ;
+	1. un modèle importé (maillages Meshy découpés par matériau) rangé dans
+	   ReplicatedStorage.Assets.Armes.<Id> : pivot (WorldPivot) à la poignée, canon
+	   vers -Z, pièces nommées par matériau ; attributs du Model « Muzzle » et
+	   « Sight » (Vector3, repère de l'arme) ; une pièce peut porter « Role » (Bolt) ;
 	2. sinon, le modèle en pièces Roblox décrit ici (Parts), toujours disponible.
 
 	Repère : origine à la poignée (main droite), l'arme pointe vers -Z, Y vers le haut.
@@ -165,6 +166,11 @@ WeaponModels.Muzzle = {
 	Piston = Vector3.new(0, 0.1, -4.65),
 }
 
+-- Oculaire de la lunette (pour épauler), par arme.
+WeaponModels.Sight = {
+	Piston = Vector3.new(0, 0.6, 1.05),
+}
+
 ----------------------------------------------------------------------
 -- Modèle simple pour les armes pas encore détaillées
 ----------------------------------------------------------------------
@@ -218,22 +224,32 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	local model: Model
 	local muzzlePos: Vector3
 
+	local sight: Vector3? = nil
 	local template = imported(id)
 	if template then
 		model = template:Clone()
-		local pivot = model:GetPivot()
-		muzzlePos = Vector3.new(0, 0, -2)
+		-- Pivot à la poignée (GetPivot absent hors Roblox, dans les tests Lune).
+		local okPivot, pivot = pcall(function()
+			return model:GetPivot()
+		end)
+		if not okPivot then
+			pivot = CFrame.new()
+		end
+		local m = template:GetAttribute("Muzzle")
+		local sg = template:GetAttribute("Sight")
+		muzzlePos = (if typeof(m) == "Vector3" then m else Vector3.new(0, 0, -3)) * scale
+		sight = if typeof(sg) == "Vector3" then sg * scale else nil
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
+				if part:GetAttribute("Materiau") == nil then
+					part:SetAttribute("Materiau", part.Name)
+				end
 				local offset = pivot:ToObjectSpace(part.CFrame)
 				if scale ~= 1 then
 					part.Size *= scale
 					offset = CFrame.new(offset.Position * scale) * offset.Rotation
 				end
 				part:SetAttribute("Offset", offset)
-				if part:GetAttribute("Role") == "Muzzle" then
-					muzzlePos = offset.Position
-				end
 			end
 		end
 	else
@@ -245,6 +261,8 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 			specs, muzzlePos = generic(id, def)
 		end
 		muzzlePos *= scale
+		local sp = WeaponModels.Sight[id]
+		sight = if sp then sp * scale else nil
 		for _, spec in specs do
 			local p = Instance.new("Part")
 			p.Name = spec.M
@@ -269,6 +287,7 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	end
 
 	model.Name = "Arme"
+	model:SetAttribute("Sight", sight)
 	model:SetAttribute("Objet", WeaponModels.objectName(id))
 	model:SetAttribute("Arme", id)
 	local primary: BasePart? = nil

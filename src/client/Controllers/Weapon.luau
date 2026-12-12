@@ -119,15 +119,14 @@ type ViewSpec = {
 	Scale: number,
 	RightHand: Vector3,
 	LeftHand: Vector3,
-	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme), pour épauler
+	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme, échelle comprise), pour épauler
 }
 local VIEW: { [string]: ViewSpec } = {
 	Piston = {
 		Anchor = CFrame.new(0.75, -0.78, -1.15),
 		Scale = 0.75,
 		RightHand = Vector3.new(0.05, -0.55, 0.5),
-		LeftHand = Vector3.new(-0.05, -0.35, -1.5),
-		Sight = Vector3.new(0, 0.6, 1.05),
+		LeftHand = Vector3.new(-0.05, -0.3, -1.8),
 	},
 }
 
@@ -173,7 +172,9 @@ local function buildViewmodel()
 			LeftHand = bodyOffset.Position + Vector3.new(-0.1, -0.3, -length / 2 + 0.3),
 		}
 	end
-	local view = spec :: ViewSpec
+	local view = table.clone(spec :: ViewSpec)
+	local sight = model:GetAttribute("Sight")
+	view.Sight = if typeof(sight) == "Vector3" then sight else nil
 	local s = view.Scale
 	vmPart(model, "MainDroite", Vector3.new(0.5, 0.6, 0.5), CFrame.new(view.RightHand * s), skin)
 	vmPart(model, "MainGauche", Vector3.new(0.5, 0.5, 0.5), CFrame.new(view.LeftHand * s), skin)
@@ -358,7 +359,7 @@ local function updateViewmodel(dt: number)
 	-- Épauler : l'oculaire vient devant l'œil.
 	local anchor = view.Anchor
 	if view.Sight and aim > 0 then
-		local eye = CFrame.new(-view.Sight * view.Scale + Vector3.new(0, 0, -0.35))
+		local eye = CFrame.new(-view.Sight + Vector3.new(0, 0, -0.35))
 		anchor = anchor:Lerp(eye, aim)
 	end
 	-- Réarmement : l'arme bascule sur le côté pendant qu'on tire la culasse.
