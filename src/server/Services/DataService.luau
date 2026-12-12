@@ -45,6 +45,7 @@ export type Data = {
 		class: { [string]: { id: string, p: number, done: boolean } },
 	},
 	login: { lastDay: number, count: number },
+	lastMode: string, -- dernier mode choisi (présélectionné, jalon M6)
 	pass: { season: string, xp: number, premium: boolean, free: number, prem: number },
 	lock: { job: string, time: number }?,
 }
@@ -65,6 +66,7 @@ local function defaultData(): Data
 		tutorialDone = false,
 		missions = { day = 0, daily = {}, week = 0, weekly = {}, classWeek = 0, class = {} },
 		login = { lastDay = 0, count = 0 },
+		lastMode = "Chantier",
 		pass = { season = "", xp = 0, premium = false, free = 0, prem = 0 },
 		lock = nil,
 	}

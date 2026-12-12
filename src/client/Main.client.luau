@@ -76,6 +76,9 @@ Hud.init({
 	onOpenMenu = function()
 		Menu.toggle()
 	end,
+	onCycleMode = function()
+		Menu.cycleMode()
+	end,
 })
 Menu.init()
 LocalCharacter.init()

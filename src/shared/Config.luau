@@ -544,7 +544,7 @@ Config.Places = {
 Config.Matchmaking = {
 	MaxPlayers = 8, -- humains par partie, = 2 x Match.TeamSize (les bots complètent)
 	MaxPartySize = 4, -- passera à 6 avec le 6 contre 6 (un groupe tient toujours dans une équipe)
-	MinWait = 8, -- secondes avant de lancer une partie incomplète (avec des bots)
+	MinWait = 45, -- secondes avant de lancer une partie incomplète avec des bots (design doc)
 	PollInterval = 2,
 	QueueTtl = 60, -- une entrée de file non rafraîchie disparaît
 	AssignmentTtl = 60,

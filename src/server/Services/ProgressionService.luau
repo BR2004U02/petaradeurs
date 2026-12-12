@@ -16,6 +16,7 @@ local Progression = require(Shared.Progression)
 local DataService = require(script.Parent.DataService)
 
 local ProgressionService = {}
+ProgressionService.rewardMultiplier = 1 -- 0,5 en Entraînement
 
 local P = Config.Progression
 
@@ -146,6 +147,12 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 					+ math.min(P.Coins.MaxFromKills, t.kills * P.Coins.PerKill)
 			end
 
+			local factor = ProgressionService.rewardMultiplier
+			if factor ~= 1 then
+				xp = math.floor(xp * factor)
+				coins = math.floor(coins * factor)
+			end
+
 			local before, after
 			DataService.update(player, function(data)
 				if won and data.lastFirstWinDay ~= today then
@@ -156,10 +163,11 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				before = Progression.levelFromXp(data.xp)
 				data.xp += xp
 				-- XP de classe : la part gagnée avec chaque classe, plus la participation pour la dernière jouée
-				local extra = xp - t.xp
+				local scaled = math.floor(t.xp * factor)
+				local extra = math.max(0, xp - scaled)
 				local last = currentClass(player)
 				for className, amount in t.classXp do
-					data.classXp[className] = (data.classXp[className] or 0) + amount
+					data.classXp[className] = (data.classXp[className] or 0) + math.floor(amount * factor)
 				end
 				data.classXp[last] = (data.classXp[last] or 0) + extra
 				after = Progression.levelFromXp(data.xp)

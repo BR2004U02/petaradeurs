@@ -20,6 +20,7 @@ local Catalog = require(Shared.Catalog)
 local Missions = require(Shared.Missions)
 local Season = require(Shared.Season)
 local Clock = require(Shared.Clock)
+local Modes = require(Shared.Modes)
 local Hud = require(script.Parent.Hud)
 
 local Menu = {}
@@ -919,6 +920,19 @@ function Menu.render()
 		warnedMemory = true
 		showToast("Sauvegarde désactivée ici : rien ne sera gardé", false)
 	end
+end
+
+-- Passe au mode suivant parmi ceux jouables maintenant (bouton du lobby).
+function Menu.cycleMode()
+	local list = {}
+	for _, mode in Modes.ordered() do
+		if Modes.available(mode.Id) then
+			table.insert(list, mode.Id)
+		end
+	end
+	local current = table.find(list, player:GetAttribute("ModeChoice")) or 0
+	local nextMode = list[(current % #list) + 1]
+	request("SetMode", nextMode)
 end
 
 function Menu.isOpen(): boolean

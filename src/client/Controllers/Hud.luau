@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Modes = require(Shared.Modes)
 local Net = require(Shared.Net)
 
 local player = Players.LocalPlayer
@@ -360,6 +361,18 @@ local function buildLobbyPanel()
 			else "Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · M : classes · B : menu et groupe",
 	})
 	refs.lobbyPanel = panel
+
+	-- Choix du mode (le chef du groupe choisit pour tout le monde)
+	refs.modeButton = button(gui, "Mode", WHITE, {
+		Name = "Mode",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -148),
+		Size = UDim2.fromOffset(420, 42),
+	}, function()
+		if callbacks.onCycleMode then
+			callbacks.onCycleMode()
+		end
+	end)
 
 	refs.playButton = button(gui, "JOUER", YELLOW, {
 		Name = "Jouer",
@@ -963,6 +976,13 @@ function Hud.update(alive: boolean)
 	-- Panneau du lobby et bouton JOUER
 	local inLobby = not inMatch
 	refs.lobbyPanel.Visible = inLobby
+	refs.modeButton.Visible = inLobby and gameState:GetAttribute("Role") ~= "match"
+	if refs.modeButton.Visible then
+		local mode = Modes.get(player:GetAttribute("ModeChoice")) or Modes.List[Modes.Default]
+		local extra = if mode.WeekendOnly then " : " .. Modes.mutator().Name else ""
+		refs.modeButton.Text = "🎮 " .. mode.Name .. extra .. "  ▸"
+		refs.modeButton.Modal = menuOpen
+	end
 	refs.playButton.Visible = inLobby and (isTouch or menuOpen)
 	refs.playButton.Modal = menuOpen
 	refs.playButton.Text = if player:GetAttribute("Searching")

@@ -32,6 +32,7 @@ local PartyService = require(script.Parent.PartyService)
 local Matchmaking = require(script.Parent.Matchmaking)
 local Places = require(Shared.Places)
 local MatchPlanner = require(Shared.MatchPlanner)
+local Modes = require(Shared.Modes)
 
 local GameService = {}
 
@@ -57,6 +58,9 @@ type Stat = {
 
 local state = {
 	phase = "Lobby",
+	mode = Modes.Default,
+	mutator = nil :: { [string]: any }?,
+	baseGravity = workspace.Gravity,
 	countdownEnd = nil :: number?,
 	matchEnd = 0,
 	endUntil = 0,
@@ -116,6 +120,10 @@ local function matchTeamOf(player: Player): string?
 end
 
 local function classFor(player: Player): string
+	local forced = state.mutator and state.mutator.ForceClass
+	if forced and player:GetAttribute("InMatch") then
+		return forced
+	end
 	local pending = player:GetAttribute("PendingClass")
 	if typeof(pending) == "string" and Config.Classes[pending] and ProgressionService.isUnlocked(player, pending) then
 		return pending
@@ -199,7 +207,45 @@ local function joinMatch(player: Player, team: string)
 	spawnInMatch(player)
 end
 
+-- Mode de la prochaine manche : celui du serveur de partie, sinon le choix du chef.
+local function pickMode(ready: { Player }): string
+	local serverMode = Matchmaking.serverMode()
+	if serverMode and Modes.available(serverMode) then
+		return serverMode
+	end
+	local first = ready[1]
+	if first then
+		local leader = PartyService.members(first)[1] or first
+		return Matchmaking.modeOf(leader)
+	end
+	return Modes.Default
+end
+
+local function applyMode(modeId: string)
+	local mode = Modes.List[modeId] or Modes.List[Modes.Default]
+	state.mode = mode.Id
+	state.mutator = if mode.WeekendOnly then Modes.mutator() else nil
+	gameState:SetAttribute("Mode", mode.Id)
+	gameState:SetAttribute("Mutator", if state.mutator then state.mutator.Name else nil)
+	workspace.Gravity = state.baseGravity
+		* (if state.mutator and state.mutator.Gravity then state.mutator.Gravity else 1)
+	Combatants.damageMultiplier = if state.mutator and state.mutator.DamageMultiplier
+		then state.mutator.DamageMultiplier
+		else 1
+	ProgressionService.rewardMultiplier = mode.RewardMultiplier or 1
+	return mode
+end
+
+local function clearMode()
+	state.mutator = nil
+	workspace.Gravity = state.baseGravity
+	Combatants.damageMultiplier = 1
+	ProgressionService.rewardMultiplier = 1
+	gameState:SetAttribute("Mutator", nil)
+end
+
 local function startMatch(ready: { Player })
+	local mode = applyMode(pickMode(ready))
 	setPhase("Match")
 	state.countdownEnd = nil
 	gameState:SetAttribute("CountdownEnd", nil)
@@ -208,7 +254,7 @@ local function startMatch(ready: { Player })
 	state.deaths = {}
 	CaptureMode.reset()
 	ProgressionService.matchStarted()
-	state.matchEnd = now() + Config.Match.Duration
+	state.matchEnd = now() + mode.Duration
 	gameState:SetAttribute("MatchEnd", state.matchEnd)
 
 	-- Répartition équilibrée des joueurs prêts, sans jamais séparer un groupe
@@ -227,6 +273,12 @@ local function startMatch(ready: { Player })
 		groups[i], groups[j] = groups[j], groups[i]
 	end
 	local teams = MatchPlanner.splitTeams(groups)
+	if mode.Training then
+		-- Entraînement : tous les humains ensemble contre une équipe de bots
+		for i in groups do
+			teams[i] = "Rouge"
+		end
+	end
 	local teamOf = {}
 	for i, group in groups do
 		for _, player in group.players do
@@ -245,7 +297,13 @@ local function startMatch(ready: { Player })
 	for _, player in ready do
 		task.spawn(spawnInMatch, player)
 	end
-	notify(nil, "Prise de chantier ! Tenez les zones A, B et C.")
+	if state.mutator then
+		notify(nil, "Mode du week-end : " .. state.mutator.Name .. " !")
+	elseif mode.Training then
+		notify(nil, "Entraînement contre les bots : tenez les zones A, B et C.")
+	else
+		notify(nil, "Prise de chantier ! Tenez les zones A, B et C.")
+	end
 end
 
 local function computeResults(winner: string?)
@@ -339,6 +397,7 @@ local function endMatch(winner: string?)
 end
 
 local function finishMatch()
+	clearMode()
 	BotService.clear()
 	ProjectileService.clear()
 	AbilityService.clear()
@@ -548,6 +607,13 @@ local function onChooseClass(player: Player, className: any)
 		return
 	end
 	player:SetAttribute("PendingClass", className)
+	if state.mutator and state.mutator.ForceClass and player:GetAttribute("InMatch") then
+		notify(
+			player,
+			"Ce week-end, tout le monde joue " .. Config.Classes[state.mutator.ForceClass].DisplayName .. " !"
+		)
+		return
+	end
 	local info = Combatants.forPlayer(player)
 	if not player:GetAttribute("InMatch") then
 		-- Dans le lobby : on change tout de suite, sur place.
@@ -685,6 +751,9 @@ local function step(dt: number)
 					team = mateTeam
 				end
 			end
+			if Modes.List[state.mode].Training then
+				team = "Rouge"
+			end
 			joinMatch(player, team)
 			refillBots()
 			notify(player, "Tu rejoins la " .. Config.Teams[team].Name .. " en cours de manche !")
@@ -737,6 +806,22 @@ function GameService.init()
 		return PartyService.leave(player)
 	end)
 	MetaService.register("PrivateCreate", Matchmaking.createPrivate)
+	MetaService.register("SetMode", function(player: Player, modeId: any)
+		if not Modes.available(modeId) then
+			return false, "Ce mode n'est pas disponible en ce moment"
+		end
+		if Matchmaking.isSearching(player) then
+			return false, "Annule la recherche pour changer de mode"
+		end
+		player:SetAttribute("ModeChoice", modeId)
+		DataService.update(player, function(data)
+			data.lastMode = modeId
+		end)
+		return true, Modes.List[modeId].Name
+	end)
+	DataService.Loaded:Connect(function(player: Player, data: any)
+		player:SetAttribute("ModeChoice", if Modes.available(data.lastMode) then data.lastMode else Modes.Default)
+	end)
 	MetaService.register("PrivateJoin", Matchmaking.joinPrivate)
 	createTeams()
 	state.map = MapBuilder.buildMap()

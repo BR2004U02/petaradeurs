@@ -47,6 +47,7 @@ export type Info = {
 }
 
 local Combatants = {}
+Combatants.damageMultiplier = 1 -- « Une balle, un kill » du mode du week-end
 Combatants.byModel = {} :: { [Model]: Info }
 Combatants.Died = Signal.new() -- (victim: Info, hit: HitInfo?)
 Combatants.Damaged = Signal.new() -- (victim: Info, amount: number, hit: HitInfo)
@@ -166,6 +167,7 @@ function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number,
 	if now() < target.spawnProtectedUntil then
 		return 0, false
 	end
+	amount *= Combatants.damageMultiplier
 	local humanoid = target.humanoid
 	local before = humanoid.Health
 	local applied = math.min(before, amount)

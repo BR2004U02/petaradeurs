@@ -143,5 +143,32 @@ check(select(1, Progression.levelFromXp(0)) == 1, "niveau 1")
 check(select(1, Progression.levelFromXp(250)) == 2, "niveau 2")
 check(Progression.isClassUnlocked("Fouine", 8) and not Progression.isClassUnlocked("Fouine", 7), "déblocage Fouine")
 
+-- Modes
+local Modes = H.load("shared", "Modes")
+local friday = Config.Season.StartUnix + 4 * 86400 -- le 7 déc. 2026 est un lundi
+check(not Modes.isWeekend(Config.Season.StartUnix), "lundi n'est pas le week-end")
+check(Modes.isWeekend(friday) and Modes.isWeekend(friday + 2 * 86400 + 86399), "vendredi à dimanche")
+check(not Modes.isWeekend(friday + 3 * 86400), "lundi suivant")
+check(Modes.available("Chantier") and Modes.available("Entrainement"), "modes permanents")
+check(
+	Modes.available("WeekEnd", friday) and not Modes.available("WeekEnd", Config.Season.StartUnix),
+	"mode du week-end"
+)
+check(not Modes.available("Inconnu"), "mode inconnu")
+local seenMutators = {}
+for w = 0, 5 do
+	seenMutators[Modes.mutator(Config.Season.StartUnix + w * 7 * 86400).Id] = true
+end
+local nMut = 0
+for _ in seenMutators do
+	nMut += 1
+end
+check(nMut == #Modes.Mutators, "toutes les règles du week-end tournent")
+for _, m in Modes.Mutators do
+	if m.ForceClass then
+		check(Config.Classes[m.ForceClass] ~= nil, "classe imposée inconnue")
+	end
+end
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

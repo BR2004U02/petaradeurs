@@ -21,6 +21,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Places = require(Shared.Places)
 local MatchPlanner = require(Shared.MatchPlanner)
+local Modes = require(Shared.Modes)
 local PartyService = require(script.Parent.PartyService)
 
 local Matchmaking = {}
@@ -29,9 +30,34 @@ local MM = Config.Matchmaking
 local notifyRemote = Net.get("Notify")
 local gameState = Net.gameState()
 
-local queueMap, openMap, assignMap, lockMap, codeMap
-local searching: { [string]: { leader: Player, since: number, refreshed: number } } = {}
-local matchInfo = { code = nil :: string?, private = false }
+local assignMap, lockMap, codeMap
+local modeMaps: { [string]: { queue: any, open: any } } = {}
+local searching: { [string]: { leader: Player, since: number, refreshed: number, mode: string } } = {}
+local matchInfo = { code = nil :: string?, private = false, mode = nil :: string? }
+
+-- Une file et une liste de parties ouvertes par mode.
+local function mapsFor(mode: string)
+	local maps = modeMaps[mode]
+	if not maps then
+		maps = {
+			queue = MemoryStoreService:GetSortedMap("MM_Queue_" .. mode),
+			open = MemoryStoreService:GetSortedMap("MM_Open_" .. mode),
+		}
+		modeMaps[mode] = maps
+	end
+	return maps
+end
+
+-- Mode choisi par le chef du groupe, s'il est jouable maintenant.
+function Matchmaking.modeOf(player: Player): string
+	local choice = player:GetAttribute("ModeChoice")
+	return if Modes.available(choice) then choice :: string else Modes.Default
+end
+
+-- Mode du serveur de partie (reçu à la téléportation).
+function Matchmaking.serverMode(): string?
+	return matchInfo.mode
+end
 
 local function notify(player: Player, text: string)
 	notifyRemote:FireClient(player, text)
@@ -84,6 +110,23 @@ function Matchmaking.toLobby(player: Player): boolean
 	return teleport({ player }, Config.Places.Lobby, nil, { party = PartyService.keyOf(player) })
 end
 
+-- Entraînement : un serveur réservé rien que pour le groupe, avec des bots.
+local function startTraining(player: Player): (boolean, string)
+	local ok, access = safe("entraînement", function()
+		return TeleportService:ReserveServer(Config.Places.Match)
+	end)
+	if not ok or not access then
+		return false, "Impossible de lancer l'entraînement, réessaie"
+	end
+	teleport(PartyService.members(player), Config.Places.Match, access, {
+		party = PartyService.keyOf(player),
+		code = access,
+		private = true,
+		mode = "Entrainement",
+	})
+	return true, "Entraînement : téléportation…"
+end
+
 ----------------------------------------------------------------------
 -- Lobby : recherche de partie
 ----------------------------------------------------------------------
@@ -105,13 +148,18 @@ function Matchmaking.setSearching(player: Player, on: boolean): (boolean, string
 	if not PartyService.isLeader(player) then
 		return false, "Seul le chef du groupe lance la partie"
 	end
+	local mode = Matchmaking.modeOf(player)
+	if on and Modes.List[mode].Training then
+		return startTraining(player)
+	end
 	if on and not searching[key] then
 		local now = os.time()
-		searching[key] = { leader = player, since = now, refreshed = 0 }
+		searching[key] = { leader = player, since = now, refreshed = 0, mode = mode }
 		for _, member in PartyService.members(player) do
 			member:SetAttribute("Searching", now)
 		end
 	elseif not on and searching[key] then
+		local queueMap = mapsFor(searching[key].mode).queue
 		searching[key] = nil
 		for _, member in PartyService.members(player) do
 			member:SetAttribute("Searching", nil)
@@ -127,6 +175,7 @@ end
 local function refreshQueue()
 	local now = os.time()
 	for key, entry in searching do
+		local queueMap = mapsFor(entry.mode).queue
 		if not entry.leader.Parent or not PartyService.isLeader(entry.leader) then
 			searching[key] = nil
 			task.spawn(safe, "nettoyage", function()
@@ -160,6 +209,7 @@ local function pollAssignments()
 				party = key,
 				code = assignment.code,
 				private = false,
+				mode = entry.mode,
 			})
 			if not sent then
 				for _, member in members do
@@ -193,7 +243,8 @@ local function readAll(map: any): { any }
 	return if ok and items then items else {}
 end
 
-local function conduct()
+local function conductMode(mode: string)
+	local queueMap, openMap = mapsFor(mode).queue, mapsFor(mode).open
 	local queue = {}
 	for _, item in readAll(queueMap) do
 		local value = item.value
@@ -229,6 +280,14 @@ local function conduct()
 					queueMap:RemoveAsync(key)
 				end)
 			end
+		end
+	end
+end
+
+local function conduct()
+	for _, mode in Modes.ordered() do
+		if not mode.Training and Modes.available(mode.Id) then
+			conductMode(mode.Id)
 		end
 	end
 end
@@ -274,6 +333,7 @@ function Matchmaking.createPrivate(player: Player): (boolean, string)
 		code = access,
 		private = true,
 		privateCode = code,
+		mode = Matchmaking.modeOf(player),
 	})
 	return true, "Partie privée " .. code .. " : donne ce code à tes amis"
 end
@@ -309,6 +369,7 @@ function Matchmaking.advertise(humans: number, timeLeft: number, phase: string)
 	if Places.role() ~= "match" or not matchInfo.code or matchInfo.private then
 		return
 	end
+	local openMap = mapsFor(matchInfo.mode or Modes.Default).open
 	local free = MM.MaxPlayers - humans
 	if phase == "End" or timeLeft < MM.BackfillMinTimeLeft then
 		free = 0
@@ -333,6 +394,7 @@ local function onArrival(player: Player)
 	if typeof(data.code) == "string" and not matchInfo.code then
 		matchInfo.code = data.code
 		matchInfo.private = data.private == true
+		matchInfo.mode = if Modes.get(data.mode) then data.mode else Modes.Default
 		if typeof(data.privateCode) == "string" then
 			gameState:SetAttribute("PrivateCode", data.privateCode)
 		end
@@ -345,8 +407,6 @@ function Matchmaking.init()
 	if role == "single" then
 		return
 	end
-	queueMap = MemoryStoreService:GetSortedMap("MM_Queue")
-	openMap = MemoryStoreService:GetSortedMap("MM_Open")
 	assignMap = MemoryStoreService:GetSortedMap("MM_Assign")
 	lockMap = MemoryStoreService:GetSortedMap("MM_Lock")
 	codeMap = MemoryStoreService:GetSortedMap("MM_Codes")
@@ -358,7 +418,7 @@ function Matchmaking.init()
 		Players.PlayerAdded:Connect(onArrival)
 		game:BindToClose(function()
 			pcall(function()
-				openMap:RemoveAsync(game.JobId)
+				mapsFor(matchInfo.mode or Modes.Default).open:RemoveAsync(game.JobId)
 			end)
 		end)
 		return
