@@ -54,7 +54,7 @@ Pour tester à plusieurs : onglet **Test > Clients and Servers**, 2 joueurs ou p
 | Classe | 1 à 6 | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Choix de classe (libère la souris) | M | Bouton Classe |
-| Casier, Boutique, Missions, Passe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
+| Casier, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
 
 ## Déroulé d'une session
 
@@ -114,6 +114,29 @@ puis copier leurs ID dans `Config.Products` (`ProductId`). Tant qu'un ID vaut 0,
 le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
 ne confirme l'achat à Roblox qu'après la sauvegarde.
 
+## Groupes et matchmaking (jalon M5)
+
+- **Groupes** (onglet 👥 Groupe du menu) : le chef invite les joueurs du serveur,
+  jusqu'à 4 (6 avec le futur 6 contre 6). Un groupe joue toujours dans la même
+  équipe et seul le chef lance la partie.
+- **Trois rôles de serveur** (`src/shared/Places.luau`) :
+  - `single` : tout sur un serveur, comme le prototype. C'est le cas **dans Studio**
+    et tant que `Config.Places` vaut 0 ;
+  - `lobby` : la Place du Port. JOUER met le groupe dans une file partagée par tous
+    les serveurs (MemoryStoreService) ; un serveur élu forme les parties et les
+    joueurs sont téléportés vers un serveur réservé ;
+  - `match` : serveur réservé qui enchaîne les parties. **Rejouer** reste sur place,
+    **Retour au lobby** téléporte à la Place du Port. Une partie en cours annonce ses
+    places libres et la file la remplit en remplaçant des bots.
+- **Parties privées** : le chef crée une partie, un code de 6 lettres s'affiche,
+  les amis le tapent dans l'onglet Groupe. Les bots complètent les équipes.
+
+**Activer le matchmaking (à faire une fois)** : dans le Creator Dashboard, ouvrir
+l'expérience, ajouter une deuxième place « Partie » et y publier le même fichier
+(le code reconnaît son rôle tout seul). Copier les deux PlaceId dans `Config.Places`
+(`Lobby` = place de départ, `Match` = la nouvelle place), republier les deux places.
+Le matchmaking ne se teste qu'en ligne, pas dans Studio.
+
 ## Organisation du code
 
 ```
@@ -126,6 +149,8 @@ src/shared/                 ReplicatedStorage.Shared
   Catalog.luau              Cosmétiques, prix, boutique du jour et Vedette
   Season.luau, Missions.luau Passe de combat, missions, connexion 7 jours
   Clock.luau                Jours, semaines et saison en temps UTC
+  Places.luau               Rôle du serveur (single, lobby, match)
+  MatchPlanner.luau         Formation des parties et des équipes (fonction pure)
   Net.luau                  RemoteEvents et dossier GameState
   Signal.luau, Sound.luau   Utilitaires
 src/server/                 ServerScriptService.Server
@@ -145,6 +170,8 @@ src/server/                 ServerScriptService.Server
   Services/MissionService   Missions et connexion 7 jours
   Services/ShopService      Boutique, Casier, passe premium, achats Robux
   Services/MetaService      Profil envoyé au client, demandes du menu
+  Services/PartyService     Groupes d'amis
+  Services/Matchmaking      File partagée, téléportation, remplissage, parties privées
 src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
@@ -152,7 +179,7 @@ src/client/                 StarterPlayerScripts.Client
   Controllers/Ability       Capacités des six classes (partie client)
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
-  Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe
+  Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe, Groupe
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox
 ```
@@ -190,6 +217,8 @@ selene src        # lint (std minimale roblox_min.yml incluse)
 rojo build -o petaradeurs.rbxlx
 lune run tests/shared.test.luau    # règles partagées (boutique, passe, missions, horloge)
 lune run tests/economy.test.luau   # économie côté serveur avec de faux services Roblox
+lune run tests/matchmaking.test.luau  # formation des parties et des équipes
+lune run tests/party.test.luau     # groupes
 ```
 
 Les tests tournent hors de Studio avec [Lune](https://github.com/lune-org/lune)

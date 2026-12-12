@@ -84,7 +84,7 @@ local function allowed(player: Player): boolean
 	return true
 end
 
-local ACTIONS = {
+local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	Buy = function(player: Player, itemId: any, currency: any)
 		return ShopService.buy(player, itemId, currency)
 	end,
@@ -104,6 +104,11 @@ local ACTIONS = {
 		return true, ""
 	end,
 }
+
+-- Ajoute une action au menu (groupe, parties privées…), depuis un autre service.
+function MetaService.register(action: string, handler: (Player, ...any) -> (boolean, string))
+	ACTIONS[action] = handler
+end
 
 local function onInvoke(player: Player, action: any, ...: any): (boolean, string)
 	if not allowed(player) then

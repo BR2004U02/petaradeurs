@@ -531,4 +531,28 @@ Config.Products = {
 	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, ProductId = 0 },
 }
 
+----------------------------------------------------------------------
+-- Places et matchmaking (jalon M5)
+-- Tant que les PlaceId valent 0 (ou dans Studio), tout se passe sur un seul
+-- serveur : lobby et partie au même endroit, comme dans le prototype.
+----------------------------------------------------------------------
+Config.Places = {
+	Lobby = 0, -- PlaceId de la place de départ (la Place du Port)
+	Match = 0, -- PlaceId de la place « Partie » (serveurs réservés)
+}
+
+Config.Matchmaking = {
+	MaxPlayers = 8, -- humains par partie, = 2 x Match.TeamSize (les bots complètent)
+	MaxPartySize = 4, -- passera à 6 avec le 6 contre 6 (un groupe tient toujours dans une équipe)
+	MinWait = 8, -- secondes avant de lancer une partie incomplète (avec des bots)
+	PollInterval = 2,
+	QueueTtl = 60, -- une entrée de file non rafraîchie disparaît
+	AssignmentTtl = 60,
+	OpenMatchTtl = 15,
+	BackfillMinTimeLeft = 90, -- on ne remplit plus une partie qui finit bientôt
+	PrivateCodeTtl = 2 * 3600,
+	PrivateCodeLength = 6,
+	InviteTtl = 60,
+}
+
 return Config

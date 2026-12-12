@@ -28,6 +28,10 @@ local AbilityService = require(script.Parent.AbilityService)
 local DataService = require(script.Parent.DataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local MetaService = require(script.Parent.MetaService)
+local PartyService = require(script.Parent.PartyService)
+local Matchmaking = require(script.Parent.Matchmaking)
+local Places = require(Shared.Places)
+local MatchPlanner = require(Shared.MatchPlanner)
 
 local GameService = {}
 
@@ -207,13 +211,30 @@ local function startMatch(ready: { Player })
 	state.matchEnd = now() + Config.Match.Duration
 	gameState:SetAttribute("MatchEnd", state.matchEnd)
 
-	-- Répartition équilibrée des joueurs prêts
-	for i = #ready, 2, -1 do
-		local j = math.random(1, i)
-		ready[i], ready[j] = ready[j], ready[i]
+	-- Répartition équilibrée des joueurs prêts, sans jamais séparer un groupe
+	local groups, byKey = {}, {}
+	for _, player in ready do
+		local key = PartyService.keyOf(player)
+		if not byKey[key] then
+			byKey[key] = { size = 0, players = {} }
+			table.insert(groups, byKey[key])
+		end
+		byKey[key].size += 1
+		table.insert(byKey[key].players, player)
 	end
-	for i, player in ready do
-		local team = if i % 2 == 1 then "Rouge" else "Bleu"
+	for i = #groups, 2, -1 do
+		local j = math.random(1, i)
+		groups[i], groups[j] = groups[j], groups[i]
+	end
+	local teams = MatchPlanner.splitTeams(groups)
+	local teamOf = {}
+	for i, group in groups do
+		for _, player in group.players do
+			teamOf[player] = teams[i]
+		end
+	end
+	for _, player in ready do
+		local team = teamOf[player]
 		player:SetAttribute("InMatch", true)
 		player.Neutral = false
 		player.Team = teamObjects[team]
@@ -328,6 +349,9 @@ local function finishMatch()
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("InMatch") then
 			player:SetAttribute("InMatch", false)
+			if Places.role() == "match" and not player:GetAttribute("Ready") and Matchmaking.toLobby(player) then
+				continue
+			end
 			task.spawn(spawnInLobby, player)
 		end
 	end
@@ -481,7 +505,7 @@ end
 local function onPlayerAdded(player: Player)
 	player:SetAttribute("Class", Config.DefaultClass)
 	player:SetAttribute("PendingClass", Config.DefaultClass)
-	player:SetAttribute("Ready", false)
+	player:SetAttribute("Ready", Places.role() == "match") -- serveur de partie : on joue tout de suite
 	player:SetAttribute("InMatch", false)
 
 	local leaderstats = Instance.new("Folder")
@@ -538,6 +562,28 @@ local function onSetReady(player: Player, ready: any)
 	if typeof(ready) ~= "boolean" then
 		return
 	end
+	if not player:GetAttribute("InMatch") then
+		local members = PartyService.members(player)
+		if #members > 1 and not PartyService.isLeader(player) then
+			if ready then
+				notify(player, "Seul le chef du groupe lance la partie")
+			end
+			player:SetAttribute("Ready", false)
+			return
+		end
+		if Places.role() == "lobby" then
+			-- Place du Port : on cherche une partie sur un autre serveur
+			Matchmaking.setSearching(player, ready)
+			for _, member in members do
+				member:SetAttribute("Ready", ready)
+			end
+			return
+		end
+		for _, member in members do
+			member:SetAttribute("Ready", ready)
+		end
+		return
+	end
 	player:SetAttribute("Ready", ready)
 	if not ready and player:GetAttribute("InMatch") and state.phase == "End" then
 		notify(player, "Retour au lobby après le podium")
@@ -547,7 +593,7 @@ end
 ----------------------------------------------------------------------
 -- Boucle principale
 ----------------------------------------------------------------------
-local zoneClock, botClock, slowClock = 0, 0, 0
+local zoneClock, botClock, slowClock, advertiseClock = 0, 0, 0, 0
 
 local function readyLobbyPlayers(): { Player }
 	local list = {}
@@ -577,8 +623,8 @@ local function slowTick()
 			local offset = info.root.Position - pad.position
 			inside = Vector3.new(offset.X, 0, offset.Z).Magnitude <= pad.radius and math.abs(offset.Y) < 8
 		end
-		if inside and not state.onPad[player] then
-			player:SetAttribute("Ready", true)
+		if inside and not state.onPad[player] and not player:GetAttribute("Ready") then
+			task.spawn(onSetReady, player, true)
 		end
 		state.onPad[player] = inside
 	end
@@ -605,7 +651,16 @@ local function step(dt: number)
 		slowTick()
 	end
 
-	if state.phase == "Lobby" then
+	advertiseClock += dt
+	if advertiseClock >= 5 and Places.role() == "match" then
+		advertiseClock = 0
+		local timeLeft = if state.phase == "Match" then state.matchEnd - t else Config.Match.Duration
+		Matchmaking.advertise(humansIn("Rouge") + humansIn("Bleu"), timeLeft, state.phase)
+	end
+
+	if state.phase == "Lobby" and Places.role() == "lobby" then
+		return -- la Place du Port ne lance pas de partie : Matchmaking téléporte les joueurs
+	elseif state.phase == "Lobby" then
 		local ready = readyLobbyPlayers()
 		if #ready > 0 then
 			if not state.countdownEnd then
@@ -624,6 +679,12 @@ local function step(dt: number)
 		-- Rejoindre en cours de manche plutôt qu'attendre
 		for _, player in readyLobbyPlayers() do
 			local team = if humansIn("Rouge") <= humansIn("Bleu") then "Rouge" else "Bleu"
+			for _, mate in PartyService.members(player) do
+				local mateTeam = matchTeamOf(mate)
+				if mate ~= player and mateTeam then
+					team = mateTeam
+				end
+			end
 			joinMatch(player, team)
 			refillBots()
 			notify(player, "Tu rejoins la " .. Config.Teams[team].Name .. " en cours de manche !")
@@ -664,6 +725,19 @@ local function step(dt: number)
 end
 
 function GameService.init()
+	PartyService.init()
+	Matchmaking.init()
+	MetaService.register("PartyInvite", PartyService.invite)
+	MetaService.register("PartyAccept", PartyService.accept)
+	MetaService.register("PartyDecline", PartyService.decline)
+	MetaService.register("PartyLeave", function(player: Player)
+		if Matchmaking.isSearching(player) then
+			Matchmaking.setSearching(player, false)
+		end
+		return PartyService.leave(player)
+	end)
+	MetaService.register("PrivateCreate", Matchmaking.createPrivate)
+	MetaService.register("PrivateJoin", Matchmaking.joinPrivate)
 	createTeams()
 	state.map = MapBuilder.buildMap()
 	state.lobby = MapBuilder.buildLobby()

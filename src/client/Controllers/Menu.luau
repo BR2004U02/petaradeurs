@@ -35,9 +35,14 @@ local GREEN = Color3.fromRGB(120, 220, 110)
 local GREY = Color3.fromRGB(170, 170, 170)
 local GOLD = Color3.fromRGB(255, 190, 60)
 
-local TABS = { "Casier", "Boutique", "Missions", "Passe" }
-local TAB_LABELS =
-	{ Casier = "🎒 Casier", Boutique = "🛒 Boutique", Missions = "📋 Missions", Passe = "🎟️ Passe" }
+local TABS = { "Casier", "Boutique", "Missions", "Passe", "Groupe" }
+local TAB_LABELS = {
+	Casier = "🎒 Casier",
+	Boutique = "🛒 Boutique",
+	Missions = "📋 Missions",
+	Passe = "🎟️ Passe",
+	Groupe = "👥 Groupe",
+}
 local SOURCE_LABELS = { shop = "Boutique", pass = "Passe de combat", login = "Connexion 7 jours" }
 
 local profile: any = nil
@@ -706,11 +711,193 @@ end
 ----------------------------------------------------------------------
 -- Rendu général
 ----------------------------------------------------------------------
+----------------------------------------------------------------------
+-- Onglet Groupe : amis du serveur, invitations, parties privées
+----------------------------------------------------------------------
+local function partyKey(p: Player): string
+	local id = p:GetAttribute("PartyId")
+	return if typeof(id) == "string" then id else tostring(p.UserId)
+end
+
+local function renderGroupe()
+	local myKey = partyKey(player)
+	local mates, others = {}, {}
+	for _, p in Players:GetPlayers() do
+		if partyKey(p) == myKey then
+			table.insert(mates, p)
+		else
+			table.insert(others, p)
+		end
+	end
+	local leader = myKey == tostring(player.UserId)
+	local full = #mates >= Config.Matchmaking.MaxPartySize
+
+	-- Colonne de gauche : mon groupe et l'invitation en attente
+	local left = ui.frame(content, { Size = UDim2.new(0.48, 0, 1, 0), BackgroundTransparency = 1 })
+	local y = 0
+	local inviteName = player:GetAttribute("InviteName")
+	if typeof(inviteName) == "string" then
+		local c = card(left, {
+			Size = UDim2.new(1, 0, 0, 84),
+			BackgroundColor3 = Color3.fromRGB(255, 236, 170),
+		})
+		label(c, {
+			Position = UDim2.fromOffset(10, 6),
+			Size = UDim2.new(1, -20, 0, 28),
+			Text = inviteName .. " t'invite dans son groupe",
+		}, 20)
+		smallButton(c, "Accepter", GREEN, {
+			Position = UDim2.new(0, 10, 0, 40),
+			Size = UDim2.new(0.5, -15, 0, 36),
+		}, function()
+			request("PartyAccept")
+		end)
+		smallButton(c, "Refuser", WHITE, {
+			Position = UDim2.new(0.5, 5, 0, 40),
+			Size = UDim2.new(0.5, -15, 0, 36),
+		}, function()
+			request("PartyDecline")
+		end)
+		y += 94
+	end
+	label(left, {
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, 26),
+		Text = string.format("Mon groupe (%d / %d)", #mates, Config.Matchmaking.MaxPartySize),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 22)
+	y += 30
+	for _, mate in mates do
+		local isLeader = tostring(mate.UserId) == myKey and #mates > 1
+		local c = card(left, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 40) })
+		label(c, {
+			Position = UDim2.fromOffset(10, 4),
+			Size = UDim2.new(1, -20, 1, -8),
+			Text = (if isLeader then "👑 " else "") .. mate.DisplayName .. (if mate == player then " (toi)" else ""),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 18)
+		y += 46
+	end
+	if #mates > 1 then
+		smallButton(left, "Quitter le groupe", Color3.fromRGB(255, 160, 140), {
+			Position = UDim2.fromOffset(0, y + 4),
+			Size = UDim2.new(1, 0, 0, 40),
+		}, function()
+			request("PartyLeave")
+		end)
+		y += 50
+	end
+	label(left, {
+		Position = UDim2.fromOffset(0, y + 6),
+		Size = UDim2.new(1, 0, 0, 40),
+		Text = "Un groupe joue toujours dans la même équipe. Le chef lance la partie pour tout le monde.",
+		TextColor3 = Color3.fromRGB(110, 100, 90),
+		TextWrapped = true,
+	}, 15)
+
+	-- Colonne de droite : joueurs du serveur, puis parties privées
+	local right = ui.frame(content, {
+		Position = UDim2.fromScale(0.52, 0),
+		Size = UDim2.new(0.48, 0, 1, 0),
+		BackgroundTransparency = 1,
+	})
+	label(right, {
+		Size = UDim2.new(1, 0, 0, 26),
+		Text = "Joueurs sur ce serveur",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 22)
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Position = UDim2.fromOffset(0, 30)
+	scroll.Size = UDim2.new(1, 0, 0.55, -30)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new()
+	scroll.Parent = right
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 6)
+	list.Parent = scroll
+	if #others == 0 then
+		label(scroll, {
+			Size = UDim2.new(1, -10, 0, 30),
+			Text = "Personne d'autre ici pour l'instant",
+			TextColor3 = Color3.fromRGB(110, 100, 90),
+		}, 16)
+	end
+	for _, other in others do
+		local c = card(scroll, { Size = UDim2.new(1, -10, 0, 42) })
+		label(c, {
+			Position = UDim2.fromOffset(10, 4),
+			Size = UDim2.new(0.6, -10, 1, -8),
+			Text = other.DisplayName,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 18)
+		if leader and not full then
+			smallButton(c, "Inviter", YELLOW, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -6, 0.5, 0),
+				Size = UDim2.new(0.38, 0, 0, 32),
+			}, function()
+				request("PartyInvite", other.UserId)
+			end)
+		end
+	end
+
+	local private = card(right, {
+		Position = UDim2.new(0, 0, 0.55, 8),
+		Size = UDim2.new(1, -10, 0.45, -8),
+		BackgroundColor3 = Color3.fromRGB(225, 240, 255),
+	})
+	label(private, {
+		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.new(1, -20, 0, 26),
+		Text = "Partie privée (des bots complètent les équipes)",
+	}, 18)
+	local role = Net.gameState():GetAttribute("Role")
+	if role ~= "lobby" then
+		label(private, {
+			Position = UDim2.fromOffset(10, 40),
+			Size = UDim2.new(1, -20, 1, -50),
+			Text = "Disponible une fois le jeu publié avec ses deux places (lobby et partie).",
+			TextColor3 = Color3.fromRGB(90, 100, 120),
+			TextWrapped = true,
+		}, 16)
+		return
+	end
+	smallButton(private, "Créer une partie privée", GREEN, {
+		Position = UDim2.new(0, 10, 0, 38),
+		Size = UDim2.new(1, -20, 0, 38),
+	}, function()
+		request("PrivateCreate")
+	end)
+	local box = Instance.new("TextBox")
+	box.Position = UDim2.new(0, 10, 0, 86)
+	box.Size = UDim2.new(0.55, -15, 0, 38)
+	box.BackgroundColor3 = WHITE
+	box.PlaceholderText = "CODE"
+	box.Text = ""
+	box.ClearTextOnFocus = false
+	box.Font = Enum.Font.FredokaOne
+	box.TextScaled = true
+	box.TextColor3 = INK
+	box.Parent = private
+	ui.corner(box, 8)
+	ui.stroke(box, 2)
+	smallButton(private, "Rejoindre", YELLOW, {
+		Position = UDim2.new(0.55, 5, 0, 86),
+		Size = UDim2.new(0.45, -15, 0, 38),
+	}, function()
+		request("PrivateJoin", (box.Text:gsub("%s", "")))
+	end)
+end
+
 local RENDERERS = {
 	Casier = renderCasier,
 	Boutique = renderBoutique,
 	Missions = renderMissions,
 	Passe = renderPasse,
+	Groupe = renderGroupe,
 }
 
 function Menu.render()
@@ -807,8 +994,8 @@ function Menu.init()
 
 	for i, name in TABS do
 		tabButtons[name] = smallButton(panel, TAB_LABELS[name], WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 142, 14),
-			Size = UDim2.fromOffset(134, 44),
+			Position = UDim2.fromOffset(16 + (i - 1) * 118, 14),
+			Size = UDim2.fromOffset(112, 44),
 		}, function()
 			currentTab = name
 			Menu.render()
@@ -816,8 +1003,8 @@ function Menu.init()
 	end
 	money = label(panel, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -70, 0, 18),
-		Size = UDim2.fromOffset(220, 36),
+		Position = UDim2.new(1, -68, 0, 18),
+		Size = UDim2.fromOffset(170, 36),
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, 24)
@@ -848,6 +1035,27 @@ function Menu.init()
 		profile = newProfile
 		Menu.render()
 	end)
+
+	-- L'onglet Groupe suit les arrivées, départs et changements de groupe.
+	local function groupChanged()
+		if currentTab == "Groupe" and gui.Enabled then
+			Menu.render()
+		end
+	end
+	local function watch(p: Player)
+		p:GetAttributeChangedSignal("PartyId"):Connect(groupChanged)
+	end
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	Players.PlayerAdded:Connect(function(p)
+		watch(p)
+		groupChanged()
+	end)
+	Players.PlayerRemoving:Connect(function()
+		task.defer(groupChanged)
+	end)
+	player:GetAttributeChangedSignal("InviteName"):Connect(groupChanged)
 
 	-- Comptes à rebours (une fois par seconde)
 	local accumulator = 0

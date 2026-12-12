@@ -357,7 +357,7 @@ local function buildLobbyPanel()
 		TextColor3 = Color3.fromRGB(220, 220, 220),
 		Text = if isTouch
 			then "Entre dans le cercle jaune ou appuie sur JOUER"
-			else "Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · F : corps à corps · M : menu",
+			else "Cercle jaune ou Entrée : JOUER · 1 à 6 : classe · M : classes · B : menu et groupe",
 	})
 	refs.lobbyPanel = panel
 
@@ -965,10 +965,20 @@ function Hud.update(alive: boolean)
 	refs.lobbyPanel.Visible = inLobby
 	refs.playButton.Visible = inLobby and (isTouch or menuOpen)
 	refs.playButton.Modal = menuOpen
-	refs.playButton.Text = if ready then "PRÊT ! ✔" else "JOUER"
+	refs.playButton.Text = if player:GetAttribute("Searching")
+		then "ANNULER"
+		elseif ready then "PRÊT ! ✔"
+		else "JOUER"
 	if inLobby then
 		local countdownEnd = gameState:GetAttribute("CountdownEnd")
-		if phase == "Match" then
+		local searching = player:GetAttribute("Searching")
+		local privateCode = gameState:GetAttribute("PrivateCode")
+		if typeof(searching) == "number" then
+			refs.lobbyStatus.Text = string.format(
+				"Recherche d'une partie… %s · JOUER pour annuler",
+				formatTime(workspace:GetServerTimeNow() - searching)
+			)
+		elseif phase == "Match" then
 			refs.lobbyStatus.Text = if ready
 				then "Tu rejoins la partie en cours…"
 				else "Partie en cours : JOUER pour la rejoindre"
@@ -977,6 +987,8 @@ function Hud.update(alive: boolean)
 				string.format("La partie commence dans %d s", math.max(0, math.ceil(countdownEnd - now)))
 		elseif ready then
 			refs.lobbyStatus.Text = "Prêt ! En attente…"
+		elseif typeof(privateCode) == "string" then
+			refs.lobbyStatus.Text = "Partie privée · code " .. privateCode
 		else
 			refs.lobbyStatus.Text = "La Place du Port"
 		end
