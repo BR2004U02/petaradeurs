@@ -25,6 +25,7 @@ local BotService = require(script.Parent.BotService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
+local PayloadMode = require(script.Parent.PayloadMode)
 local DataService = require(script.Parent.DataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local MetaService = require(script.Parent.MetaService)
@@ -109,6 +110,11 @@ end
 
 local function randomSpawn(list: { CFrame }): CFrame
 	return list[math.random(1, #list)]
+end
+
+local function modeKind(): string
+	local mode = Modes.List[state.mode]
+	return if mode then mode.Kind else "Capture"
 end
 
 local function isFfa(): boolean
@@ -348,6 +354,11 @@ local function startMatch(ready: { Player })
 		task.spawn(spawnInMatch, player)
 	end
 	BotService.mode = mode.Kind
+	if mode.Kind == "Payload" then
+		PayloadMode.start(now())
+		state.matchEnd = now() + Config.Payload.RoundDuration
+		gameState:SetAttribute("MatchEnd", state.matchEnd)
+	end
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("MatchKills", nil)
 	end
@@ -355,6 +366,15 @@ local function startMatch(ready: { Player })
 	gameState:SetAttribute("FfaLeader", nil)
 	if mode.Kind == "FFA" then
 		notify(nil, string.format("Mêlée générale ! Premier à %d éliminations.", mode.KillTarget or 20))
+	elseif mode.Kind == "Payload" then
+		notify(
+			nil,
+			"Manche 1 : la "
+				.. Config.Teams.Rouge.Name
+				.. " escorte la bétonnière, la "
+				.. Config.Teams.Bleu.Name
+				.. " la bloque !"
+		)
 	elseif state.mutator then
 		notify(nil, "Mode du week-end : " .. state.mutator.Name .. " !")
 	elseif mode.Training then
@@ -410,6 +430,9 @@ local function computeResults(winner: string?)
 	award("Aimant à rivets", "deaths")
 
 	local scores = CaptureMode.scores()
+	if modeKind() == "Payload" then
+		scores = { Rouge = gameState:GetAttribute("ScoreRouge") or 0, Bleu = gameState:GetAttribute("ScoreBleu") or 0 }
+	end
 	local results: { [string]: any } = {
 		winner = winner,
 		scoreRouge = scores.Rouge,
@@ -490,6 +513,7 @@ end
 
 local function finishMatch()
 	clearMode()
+	PayloadMode.clear()
 	BotService.clear()
 	ProjectileService.clear()
 	AbilityService.clear()
@@ -810,6 +834,29 @@ local function slowTick()
 	end
 end
 
+-- Bétonnière : on échange les rôles, tout le monde repart de sa base.
+local function startPayloadRound2()
+	state.matchEnd = now() + Config.Payload.RoundDuration
+	gameState:SetAttribute("MatchEnd", state.matchEnd)
+	state.respawns = {}
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("InMatch") then
+			player:SetAttribute("RespawnAt", nil)
+			task.spawn(spawnInMatch, player)
+		end
+	end
+	BotService.clear()
+	refillBots()
+	notify(
+		nil,
+		"Manche 2 : la "
+			.. Config.Teams.Bleu.Name
+			.. " escorte la bétonnière, la "
+			.. Config.Teams.Rouge.Name
+			.. " la bloque !"
+	)
+end
+
 local function step(dt: number)
 	local t = now()
 	slowClock += dt
@@ -870,6 +917,17 @@ local function step(dt: number)
 		zoneClock += dt
 		if isFfa() then
 			zoneClock = 0
+		elseif modeKind() == "Payload" then
+			if zoneClock >= 0.1 then
+				local alive = {}
+				for _, info in Combatants.byModel do
+					if info.alive and (info.team == "Rouge" or info.team == "Bleu") then
+						table.insert(alive, info)
+					end
+				end
+				PayloadMode.tick(zoneClock, alive, t)
+				zoneClock = 0
+			end
 		elseif zoneClock >= 0.1 then
 			local alive = {}
 			for _, info in Combatants.byModel do
@@ -888,7 +946,17 @@ local function step(dt: number)
 
 		local scores = CaptureMode.scores()
 		local mode = Modes.List[state.mode]
-		if isFfa() then
+		if modeKind() == "Payload" then
+			if PayloadMode.roundOver(t) then
+				if PayloadMode.endRound(t) then
+					startPayloadRound2()
+				else
+					endMatch(PayloadMode.winner())
+				end
+			elseif humansTotal() == 0 then
+				endMatch(nil)
+			end
+		elseif isFfa() then
 			local top = gameState:GetAttribute("FfaTop") or 0
 			if top >= (mode.KillTarget or 20) or t >= state.matchEnd then
 				endMatch(gameState:GetAttribute("FfaLeader"))
@@ -949,6 +1017,16 @@ function GameService.init()
 	state.map = MapBuilder.buildMap()
 	state.lobby = MapBuilder.buildLobby()
 	CaptureMode.setup(state.map.Zones)
+	PayloadMode.setup(state.map.PayloadPath)
+	PayloadMode.Pushed:Connect(function(info: Combatants.Info)
+		statFor(info.name, info.team, info.isBot).captures += 1
+		if info.player then
+			ProgressionService.capture(info.player)
+		end
+	end)
+	BotService.getObjective = function(): Vector3?
+		return if modeKind() == "Payload" then PayloadMode.position() else nil
+	end
 	setPhase("Lobby")
 
 	CombatService.canFight = function(info)

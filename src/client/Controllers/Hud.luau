@@ -154,6 +154,15 @@ local function buildScoreboard()
 	refs.scoreRed = text(red, { Size = UDim2.fromScale(1, 1), Text = "0" })
 	refs.scoreBlue = text(blue, { Size = UDim2.fromScale(1, 1), Text = "0" })
 	refs.timer = text(timer, { Size = UDim2.fromScale(1, 1), Text = "8:00", TextColor3 = YELLOW })
+	-- Objectif du mode (Bétonnière : qui pousse et où elle en est)
+	refs.objective = text(gui, {
+		Name = "Objectif",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 104),
+		Size = UDim2.fromOffset(440, 26),
+		Text = "",
+		Visible = false,
+	})
 
 	refs.zones = {}
 	for i, id in { "A", "B", "C" } do
@@ -882,6 +891,13 @@ function Hud.damageIndicator(fromPos: Vector3)
 	TweenService:Create(edge, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
 end
 
+-- Équipe du personnage local (attribut posé par le serveur sur le modèle).
+local function localTeam(): string?
+	local character = player.Character
+	local team = character and character:GetAttribute("Team")
+	return if typeof(team) == "string" then team else nil
+end
+
 function Hud.showResults(results: { [string]: any })
 	local winner = results.winner
 	if winner and Config.Teams[winner] then
@@ -981,6 +997,19 @@ function Hud.update(alive: boolean)
 	refs.scoreboard.Visible = showScore
 	if showScore then
 		local currentMode = Modes.get(gameState:GetAttribute("Mode"))
+		local attacker = gameState:GetAttribute("PayloadAttacker")
+		refs.objective.Visible = phase == "Match" and currentMode ~= nil and currentMode.Kind == "Payload"
+		if refs.objective.Visible and typeof(attacker) == "string" and Config.Teams[attacker] then
+			local progress = gameState:GetAttribute("PayloadProgress") or 0
+			local mine = localTeam() == attacker
+			refs.objective.Text = string.format(
+				"🚚 Manche %d · %s %d %%",
+				gameState:GetAttribute("PayloadRound") or 1,
+				if mine then "Poussez la bétonnière !" else "Bloquez la bétonnière !",
+				math.floor(progress * 100)
+			)
+			refs.objective.TextColor3 = Config.Teams[attacker].Color
+		end
 		if currentMode and currentMode.Kind == "FFA" then
 			-- Mêlée générale : mes éliminations contre celles du meneur
 			refs.scoreRed.Text = "Toi " .. tostring(player:GetAttribute("MatchKills") or 0)

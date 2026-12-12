@@ -42,6 +42,14 @@ Modes.List = {
 		Duration = 6 * 60,
 		WeekendOnly = true,
 	},
+	Betonniere = {
+		Id = "Betonniere",
+		Name = "La Bétonnière",
+		Short = "Escortez ou bloquez la bétonnière · 2 manches de 5 min",
+		Kind = "Payload",
+		Order = 2,
+		Duration = 10 * 60,
+	},
 	Melee = {
 		Id = "Melee",
 		Name = "Mêlée générale",

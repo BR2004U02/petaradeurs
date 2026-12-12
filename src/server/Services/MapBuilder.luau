@@ -497,8 +497,29 @@ function MapBuilder.buildMap()
 		cc.Parent = Lighting
 	end
 
+	-- Chemin de la Bétonnière (d'ouest en est ; la manche bleue le parcourt à l'envers).
+	-- Il contourne le manège par le nord et traverse la grande roue par ses ouvertures.
+	local payloadPath = {}
+	local half = {
+		Vector3.new(-122, 0, 0),
+		Vector3.new(-108, 0, 0),
+		Vector3.new(-95, 0, -15),
+		Vector3.new(-80, 0, 0),
+		Vector3.new(-50, 0, 0),
+		Vector3.new(-28, 0, -12),
+		Vector3.new(-15, 0, -15),
+	}
+	for _, point in half do
+		table.insert(payloadPath, point)
+	end
+	table.insert(payloadPath, Vector3.new(0, 0, -7))
+	for i = #half, 1, -1 do
+		local point = half[i]
+		table.insert(payloadPath, Vector3.new(-point.X, point.Y, point.Z))
+	end
+
 	currentParent = workspace
-	return { Spawns = spawns, Zones = zones }
+	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
 end
 
 ----------------------------------------------------------------------

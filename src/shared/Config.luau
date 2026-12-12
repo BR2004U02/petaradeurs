@@ -555,4 +555,17 @@ Config.Matchmaking = {
 	InviteTtl = 60,
 }
 
+----------------------------------------------------------------------
+-- La Bétonnière (jalon M6)
+----------------------------------------------------------------------
+Config.Payload = {
+	RoundDuration = 5 * 60,
+	Speed = 2.2, -- studs/s avec un seul pousseur (~2 min 30 pour tout le chemin sans opposition)
+	ExtraPusherBonus = 0.35, -- +35 % par pousseur en plus, jusqu'à 3
+	Radius = 12, -- distance pour pousser ou bloquer
+	RollbackDelay = 10, -- laissée seule plus de 10 s, elle recule…
+	RollbackSpeed = 1.5,
+	Checkpoints = { 1 / 3, 2 / 3 }, -- …mais jamais avant le dernier point de passage
+}
+
 return Config

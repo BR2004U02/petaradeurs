@@ -19,7 +19,10 @@ local CaptureMode = require(script.Parent.CaptureMode)
 local BotService = {}
 
 -- Branchés par GameService
-BotService.mode = "Capture" -- "FFA" en Mêlée générale (posé par GameService)
+BotService.mode = "Capture" -- "FFA" en Mêlée générale, "Payload" pour la Bétonnière (posé par GameService)
+BotService.getObjective = function(): Vector3?
+	return nil
+end
 BotService.getSpawn = function(_team: string): CFrame
 	return CFrame.new(0, 10, 0)
 end
@@ -242,6 +245,15 @@ end
 local function chooseGoal(brain: Brain)
 	if brain.team == "Melee" then
 		chooseHuntGoal(brain)
+		return
+	end
+	local objective = BotService.getObjective()
+	if objective then
+		-- Bétonnière : attaquants et défenseurs se retrouvent autour d'elle
+		brain.goal = objective + Vector3.new(math.random(-9, 9), 0, math.random(-9, 9))
+		brain.goalZone = nil
+		brain.goalUntil = now() + 3
+		brain.nextRepath = 0
 		return
 	end
 	local me = brain.info :: Combatants.Info
