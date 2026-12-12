@@ -526,10 +526,12 @@ Config.Season = {
 -- Produits développeur (packs de Sardines d'or). ProductId = 0 : pas encore créé
 -- dans le Creator Dashboard, le bouton affiche « Bientôt ».
 Config.Products = {
-	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, ProductId = 0 },
-	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, ProductId = 0 },
-	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, ProductId = 0 },
-	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, ProductId = 0 },
+	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
+	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
+	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 0 },
+	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 0 },
+	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 0 },
+	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 0 },
 }
 
 ----------------------------------------------------------------------
