@@ -28,6 +28,7 @@ local Menu = require(Controllers.Menu)
 local Settings = require(Controllers.Settings)
 local Tutorial = require(Controllers.Tutorial)
 local Social = require(Controllers.Social)
+local Translator = require(Controllers.Translator)
 
 local player = Players.LocalPlayer
 
@@ -87,6 +88,7 @@ Hud.init({
 		Social.toggle()
 	end,
 })
+Translator.init()
 Menu.init()
 Settings.init()
 Tutorial.init()

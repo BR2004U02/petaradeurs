@@ -35,7 +35,7 @@ export type Data = {
 	owned: { [string]: boolean }, -- cosmétiques possédés (jalon M4)
 	equipped: { [string]: any },
 	tutorialDone: boolean,
-	settings: { sens: number, low: boolean, colorblind: boolean, volume: number }, -- onglet Réglages (M7)
+	settings: { sens: number, low: boolean, colorblind: boolean, volume: number, lang: string? }, -- onglet Réglages (M7 ; lang : "auto", "fr" ou "en")
 	-- Jalon M4
 	missions: {
 		day: number,
@@ -65,7 +65,7 @@ local function defaultData(): Data
 		owned = {},
 		equipped = {},
 		tutorialDone = false,
-		settings = { sens = 1, low = false, colorblind = false, volume = 1 },
+		settings = { sens = 1, low = false, colorblind = false, volume = 1, lang = "auto" },
 		missions = { day = 0, daily = {}, week = 0, weekly = {}, classWeek = 0, class = {} },
 		login = { lastDay = 0, count = 0 },
 		lastMode = "Chantier",

@@ -12,6 +12,7 @@ local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Lang = require(Shared.Lang)
 local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
 
@@ -54,6 +55,7 @@ local function escape(s: string): string
 end
 
 local function chatLine(text: string)
+	text = Lang.t(text) -- le chat Roblox n'est pas suivi par le Translator
 	local ok = pcall(function()
 		local channels = TextChatService:FindFirstChild("TextChannels")
 		local general = channels and channels:FindFirstChild("RBXGeneral")

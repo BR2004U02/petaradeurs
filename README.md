@@ -277,3 +277,13 @@ deux fois, même quand la sauvegarde échoue.
   mode strict de Luau. Les bots ne prennent ni la
   tyrolienne ni le corps à corps.
 - Les bots n'ont qu'une animation de course et une de repos.
+
+## Traduction FR/EN (M8)
+
+- Le jeu est écrit en français ; `src/shared/Lang.luau` contient la table français → anglais
+  (textes exacts et modèles avec trous `{}`, ex. « Faire {} éliminations en {} »).
+- Le contrôleur client `Translator` traduit à la volée chaque texte affiché (interface et
+  panneaux de la carte) pour les joueurs dont le compte Roblox n'est pas en français.
+  Réglages > Langue : Auto, Français ou English (gardé dans la sauvegarde).
+- Nouveau texte affiché : ajouter sa ligne dans `Lang.EN`. `tests/lang.test.luau` balaie
+  le code et échoue si une phrase affichée n'a pas de traduction.

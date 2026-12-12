@@ -1017,6 +1017,18 @@ local function renderReglages()
 		values.colorblind = not values.colorblind
 		saveSettings(values)
 	end)
+	local lang = row(5, "🌍 Langue", "Langue des menus et des messages")
+	local LANG_NEXT = { auto = "fr", fr = "en", en = "auto" }
+	local LANG_LABEL = { auto = "Auto", fr = "Français", en = "English" }
+	local current = if values.lang == "fr" or values.lang == "en" then values.lang else "auto"
+	smallButton(lang, LANG_LABEL[current], WHITE, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(140, 44),
+	}, function()
+		values.lang = LANG_NEXT[current]
+		saveSettings(values)
+	end)
 end
 
 ----------------------------------------------------------------------

@@ -5,6 +5,7 @@
 	  « mode qualité bas » pour les petits téléphones).
 	- Mode daltonien : la Fanfare Rouge passe en orange, chez ce joueur seulement.
 	- Volume des effets sonores.
+	- Langue : automatique (langue du compte Roblox), français ou anglais.
 	Les valeurs sont gardées dans la sauvegarde (action Meta « SaveSettings »).
 ]]
 
@@ -19,12 +20,13 @@ local Sound = require(Shared.Sound)
 
 local Controllers = script.Parent
 local Effects = require(Controllers.Effects)
+local Translator = require(Controllers.Translator)
 
 local Settings = {}
 
-export type Values = { sens: number, low: boolean, colorblind: boolean, volume: number }
+export type Values = { sens: number, low: boolean, colorblind: boolean, volume: number, lang: string? }
 
-Settings.values = { sens = 1, low = false, colorblind = false, volume = 1 } :: Values
+Settings.values = { sens = 1, low = false, colorblind = false, volume = 1, lang = "auto" } :: Values
 
 local RED = Config.Teams.Rouge.Color
 local ORANGE = Color3.fromRGB(255, 150, 20)
@@ -75,6 +77,7 @@ function Settings.apply(values: Values)
 	-- Couleur de la Fanfare Rouge dans l'interface (scores, zones, traçantes)
 	Config.Teams.Rouge.Color = if values.colorblind then ORANGE else RED
 	applyToAll()
+	Translator.setChoice(values.lang)
 end
 
 function Settings.init()

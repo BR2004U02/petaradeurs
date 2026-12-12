@@ -116,6 +116,7 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 				low = settings.low == true,
 				colorblind = settings.colorblind == true,
 				volume = number(settings.volume, 0, 1, 1),
+				lang = if settings.lang == "fr" or settings.lang == "en" then settings.lang else "auto",
 			}
 		end)
 		return true, ""
