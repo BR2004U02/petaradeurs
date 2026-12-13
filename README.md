@@ -329,3 +329,22 @@ deux fois, même quand la sauvegarde échoue.
   capacités et de classes (type, limites, unité, groupe) et liste des matériaux
   des objets 3D. La future plateforme admin en tirera ses formulaires ;
   `tests/schema.test.luau` vérifie que chaque champ de `Config` y est déclaré.
+
+## L'Atelier : plateforme admin (A0-A1)
+
+- Lieu privé « Atelier » du même univers, construit par `rojo build atelier.project.json`
+  (même code ; le Workspace porte l'attribut `Atelier`, ou `Config.Places.Atelier`).
+  Tout compte sans rôle est expulsé à l'arrivée.
+- Interface : liste des fiches (armes, capacités, classes), formulaire tiré de
+  `Schema.Types` (groupes, unités, limites, valeur du code, ↺ pour y revenir), calcul du
+  temps pour abattre, changements en attente. Boutons Publier, Versions (écarts, retour
+  arrière), Journal, Rôles.
+- Banque de contenu (DataStore `Contenu_v1`) : brouillon commun enregistré champ par champ
+  (conflit signalé si deux admins changent le même champ), publication numérotée avec
+  message obligatoire et alertes d'équilibrage (+/- 50 %, TTK sous 0,4 s sur 150 PV),
+  200 versions gardées, « Revenir à vN » publie une nouvelle version identique.
+- Rôles : Propriétaire (créateur de l'expérience et `Config.Atelier.Owners`, en dur),
+  Concepteur, Artiste, Modérateur, Testeur. Journal d'audit en ajout seul.
+- Parties : `ContentService` applique la version publiée au démarrage, puis la suivante
+  entre deux manches (avis MessagingService, relecture toutes les 10 min). Banque
+  injoignable ou abîmée : valeurs du code. Les clients reçoivent les mêmes réglages.

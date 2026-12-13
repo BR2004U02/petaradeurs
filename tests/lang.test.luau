@@ -100,6 +100,12 @@ local LOG_FILES = {
 	["server/Services/Analytics.luau"] = true,
 	["shared/Lang.luau"] = true,
 	["shared/Schema.luau"] = true,
+	-- L'Atelier (plateforme admin) est un outil interne en français seulement.
+	["client/Atelier.client.luau"] = true,
+	["server/Services/AtelierApi.luau"] = true,
+	["server/Services/AtelierService.luau"] = true,
+	["server/Services/ContentBank.luau"] = true,
+	["shared/Content.luau"] = true,
 }
 
 local function scan(dir, rel)

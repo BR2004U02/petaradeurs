@@ -173,6 +173,9 @@ env = setmetatable({
 		GetServerTimeNow = function()
 			return H.now or os.time()
 		end,
+		GetAttribute = function()
+			return nil
+		end,
 	},
 	require = fakeRequire,
 	Random = Random,

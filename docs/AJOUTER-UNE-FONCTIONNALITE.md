@@ -37,7 +37,8 @@ affiche ; le jeu reste **privé** tant que BRU n'a pas donné son feu vert.
       sauvegardes reçoivent les champs manquants via `migrate`) ; nettoyage côté serveur.
 - [ ] Tests Lune ajoutés ou mis à jour, et tout passe (section 4).
 - [ ] README : section concernée mise à jour (contrôles, contenu, réglages).
-- [ ] Le `.rbxlx` de test est reconstruit et les **deux places** sont republiées (section 4).
+- [ ] Le `.rbxlx` de test est reconstruit et les **deux places** sont republiées (section 4),
+      plus le lieu Atelier si `Schema` ou `Config` ont changé.
 - [ ] Ce carnet est complété si une étape manquait.
 
 ## 3. Recettes par type d'ajout
@@ -140,12 +141,44 @@ rojo build -o petaradeurs.rbxlx
 Puis dans Studio, sur le fichier de la place en ligne :
 1. tester (F8, bots : `workspace:SetAttribute("TestBots", mode)`) ;
 2. **Publier** (place de départ), puis **Publier sous > Partie > Écrire par-dessus** ;
-3. ne **jamais** rendre le jeu public sans le feu vert de BRU.
+3. si l'Atelier a changé (ou `Schema`/`Config`) : republier aussi le lieu Atelier (section 5) ;
+4. ne **jamais** rendre le jeu public sans le feu vert de BRU.
 
-## 5. La plateforme admin (à venir)
+## 5. La plateforme admin : l'Atelier
 
-Elle lira `Schema.Types` pour afficher un formulaire par fiche (groupes, limites,
-unités), validera avec `Schema.validate` avant d'enregistrer, et gérera les
-textures par (`Objet`, `Materiau`). Tant qu'elle n'existe pas, `Config.luau`
-reste la source des valeurs. Ajouter un type de contenu = ajouter sa fiche
-dans `Config` + son type dans `Schema.Types`.
+Lieu privé « Atelier » du même univers (cahier des charges : Claude Doc
+« Cahier des charges — Plateforme admin des Pétaradeurs »). Pièces :
+
+- `src/shared/Content.luau` : surcharges posées **en place** sur les fiches de
+  `Config` (les valeurs du code restent les valeurs par défaut), codage JSON des
+  couleurs et vecteurs, nettoyage d'une banque abîmée, différences, TTK.
+- `src/server/Services/ContentBank.luau` : banque de contenu (DataStore
+  `Config.Atelier.StoreName`) : brouillon commun, versions publiées, retour
+  arrière, rôles, journal d'audit en ajout seul.
+- `src/server/Services/AtelierApi.luau` : chaque demande de l'interface, vérifiée
+  côté serveur (rôle, schéma, 30 écritures par minute).
+- `src/server/Services/AtelierService.luau` + `src/client/Atelier.client.luau` :
+  serveur et interface du lieu Atelier (formulaires tirés de `Schema.Types`).
+- `src/server/Services/ContentService.luau` (+ `client/Controllers/ContentSync.luau`) :
+  dans les parties, applique la version publiée au démarrage puis entre deux
+  manches (avis MessagingService, relecture de secours).
+
+**Ce que ça change pour un ajout** : un champ déclaré dans `Schema.Types` devient
+modifiable dans l'Atelier sans rien coder. Deux règles en plus :
+
+- [ ] Le code relit la fiche au moment de s'en servir (`Config.Weapons[id].Damage`
+      dans la fonction), jamais une copie du chiffre gardée au chargement du
+      module : sinon le réglage publié ne s'applique pas.
+- [ ] Un nouveau type de contenu (ex. `StatusEffect`) : son type dans
+      `Schema.Types` suffit pour qu'il apparaisse dans l'Atelier ; l'ajouter à
+      `TYPE_ORDER` dans `Atelier.client.luau` pour choisir sa place dans la liste.
+
+L'Atelier est en **français seulement** (outil interne) : ses fichiers sont
+exclus du balayage de `tests/lang.test.luau`. `tests/atelier.test.luau` vérifie la
+banque, les rôles et le refus des demandes sans droit.
+
+**Publier l'Atelier** : `rojo build atelier.project.json -o atelier.rbxlx` (même
+code, avec l'attribut `Atelier` sur le Workspace), ouvrir dans Studio, puis
+**Publier sous > Partie > lieu « Atelier »**. Dans Studio, tester avec F5 : la
+banque vit en mémoire si les API ne sont pas ouvertes (bandeau orange).
+Quand l'ID du lieu est connu, le noter dans `Config.Places.Atelier`.

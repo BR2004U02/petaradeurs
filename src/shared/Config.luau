@@ -547,6 +547,25 @@ Config.Products = {
 Config.Places = {
 	Lobby = 83963343925437, -- PlaceId de la place de départ (la Place du Port)
 	Match = 90392099647365, -- PlaceId de la place « Partie » (serveurs réservés)
+	-- PlaceId du lieu privé « Atelier » (admin). 0 tant qu'il n'est pas créé : le lieu
+	-- est aussi reconnu à l'attribut Atelier du Workspace (build atelier.project.json).
+	Atelier = 0,
+}
+
+----------------------------------------------------------------------
+-- L'Atelier (plateforme admin) et la banque de contenu
+----------------------------------------------------------------------
+Config.Atelier = {
+	-- UserId Roblox des Propriétaires écrits en dur (en plus du créateur de l'expérience).
+	Owners = {},
+	StoreName = "Contenu_v1", -- DataStore de la banque de contenu
+	Topic = "ContenuPublie", -- MessagingService : « nouvelle version publiée »
+	MaxVersions = 200, -- versions gardées pour le retour arrière
+	WritesPerMinute = 30, -- écritures par minute et par admin
+	CheckInterval = 600, -- relecture de secours de la version publiée (s)
+	ChangeWarn = 0.5, -- alerte si un chiffre change de plus de 50 %
+	MinTtk = 0.4, -- alerte si le temps pour abattre passe sous 0,4 s…
+	TtkHealth = 150, -- … sur une cible de 150 PV
 }
 
 Config.Matchmaking = {

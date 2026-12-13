@@ -279,6 +279,31 @@ function Schema.validate(typeName: string, id: string, def: any, content: any?):
 	return errors
 end
 
+-- Description d'un champ (nil s'il n'est pas déclaré).
+function Schema.field(typeName: string, key: string): Field?
+	local ct = Schema.Types[typeName]
+	if not ct then
+		return nil
+	end
+	for _, f in ct.Fields do
+		if f.Key == key then
+			return f
+		end
+	end
+	return nil
+end
+
+-- Vérifie une seule valeur de champ (ce que l'Atelier envoie champ par champ).
+function Schema.checkField(typeName: string, id: string, key: string, value: any, content: any?): { string }
+	local f = Schema.field(typeName, key)
+	if not f then
+		return { typeName .. "." .. id .. "." .. key .. " : champ non déclaré dans Schema" }
+	end
+	local errors = {}
+	checkValue(f, value, typeName .. "." .. id .. "." .. key, errors, content)
+	return errors
+end
+
 -- Vérifie toutes les fiches de tous les types déclarés.
 function Schema.validateAll(content: any): { string }
 	local errors = {}
