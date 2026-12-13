@@ -14,7 +14,7 @@ aucun asset externe.
 | Classe | PV | Arme | Capacité | Corps à corps |
 |---|---|---|---|---|
 | Bagarreur | 150 | Fusil à rivets (auto) | Ruade : bond de 8 m | Poêle |
-| Pistonneur | 110 | Canon à piston (tir chargé, zoom) | Perchoir : grappin vers un toit | Clé à molette |
+| Pistonneur | 110 | Canon à piston (fusil à lunette : zoom, charge dans la lunette, culasse) | Perchoir : grappin vers un toit | Clé à molette |
 | Gros Calibre | 260 | Mitrailleuse à manivelle (montée en cadence) | Bouclier-barrique 6 s | Poêle |
 | Docteur Rustine | 125 | Lance-pansements (soigne les alliés, blesse les ennemis) | Pique-nique : zone de soin | Baguette |
 | Boumboum | 175 | Lance-pétards (rebonds, explosion de 4 m, chargeur de 4) | Saut-fusée qui projette les ennemis | Clé à molette |
@@ -56,7 +56,7 @@ messages rapides, droite ping.
 | Action | PC | Mobile |
 |---|---|---|
 | Viser / tirer | Souris, clic gauche | Glisser à droite, bouton TIR |
-| Canon à piston | Maintenir pour charger, relâcher pour tirer | Pareil avec le bouton TIR |
+| Canon à piston | Clic droit maintenu : lunette (la charge monte, le balancement baisse), clic gauche : tir. Sans lunette, la balle part de travers | Bouton Visée (bascule), puis TIR |
 | Sprint | Maj | Automatique après 0,5 s de course vers l'avant |
 | Saut / double saut | Espace, deux fois | Bouton saut, deux fois |
 | Glissade (après un sprint) | C ou Ctrl | Bouton Glisse |

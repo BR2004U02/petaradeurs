@@ -71,14 +71,21 @@ Config.Weapons = {
 		MinDamage = 50,
 		MaxDamage = 150,
 		HeadMultiplier = 2,
-		Cooldown = 1.5,
-		ChargeTime = 1.2,
+		Cooldown = 1.5, -- réarmement de la culasse
+		ChargeTime = 1.2, -- la charge monte seulement dans la lunette
 		MaxRange = 1200,
-		ChargeFov = 45, -- zoom pendant la charge
-		RecoilPitch = 3.5,
-		RecoilYaw = 0.4,
-		RecoilReturnTime = 0.07,
-		ViewmodelKick = 0.5,
+		-- Lunette (clic droit) : zoom, balancement, tir à la hanche imprécis
+		ScopeFov = 20,
+		ScopeTime = 0.22,
+		ScopeSensitivity = 0.35, -- souris ralentie dans la lunette
+		ScopeSway = 0.45, -- balancement dans la lunette (moitié moins à pleine charge)
+		ScopeSwayRate = 0.8,
+		HipSpread = 5, -- dispersion sans lunette
+		RecoilPitch = 7,
+		RecoilYaw = 1.2,
+		RecoilReturnTime = 0.18,
+		RecoilShake = 2.5, -- secousse de la caméra au tir
+		ViewmodelKick = 0.9,
 		Color = Color3.fromRGB(90, 90, 110),
 	},
 	Manivelle = {
@@ -477,6 +484,9 @@ Config.Bots = {
 Config.Sounds = {
 	Rivets = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.55, Pitch = 1.1 },
 	Piston = { Id = "rbxasset://sounds/swordlunge.wav", Volume = 0.9, Pitch = 0.6 },
+	PistonBoum = { Id = "rbxasset://sounds/collide.wav", Volume = 0.8, Pitch = 0.6 },
+	Culasse = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.8, Pitch = 0.55 },
+	Lunette = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 2.2 },
 	Hit = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.5, Pitch = 1.6 },
 	Headshot = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.6, Pitch = 1.3 },
 	Kill = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.8, Pitch = 0.8 },

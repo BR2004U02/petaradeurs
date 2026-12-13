@@ -602,6 +602,108 @@ local function buildPerfOverlay()
 	refs.perfClock = os.clock()
 end
 
+-- Lunette du fusil de précision : cercle net au centre, noir autour,
+-- réticule à graduations. Le noir autour du cercle est fait de quatre bandes
+-- (hors du carré) et d'un contour épais (les coins entre le cercle et le carré).
+local function buildScope()
+	local holder = frame(gui, {
+		Name = "Lunette",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 0,
+	})
+	refs.scope = holder
+	local lens = frame(holder, {
+		Name = "Verre",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.92, 0.92),
+		BackgroundColor3 = Color3.fromRGB(150, 220, 255),
+		BackgroundTransparency = 0.94,
+	})
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 1
+	ratio.DominantAxis = Enum.DominantAxis.Height
+	ratio.Parent = lens
+	corner(lens, 2000)
+	local ring = Instance.new("UIStroke")
+	ring.Color = INK
+	ring.Thickness = 600
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Parent = lens
+	refs.scopeLens = lens
+	-- Bandes noires à gauche et à droite du cercle (écrans larges)
+	for _, side in { -1, 1 } do
+		frame(lens, {
+			AnchorPoint = Vector2.new(if side < 0 then 1 else 0, 0.5),
+			Position = UDim2.new(if side < 0 then 0 else 1, 0, 0.5, 0),
+			Size = UDim2.new(4, 0, 4, 0),
+			BackgroundColor3 = INK,
+		})
+	end
+	for _, side in { -1, 1 } do
+		frame(lens, {
+			AnchorPoint = Vector2.new(0.5, if side < 0 then 1 else 0),
+			Position = UDim2.new(0.5, 0, if side < 0 then 0 else 1, 0),
+			Size = UDim2.new(1, 0, 4, 0),
+			BackgroundColor3 = INK,
+		})
+	end
+	-- Réticule : deux traits fins, plus épais vers le bord, et des graduations
+	frame(lens, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = INK,
+	})
+	frame(lens, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = INK,
+	})
+	for _, side in { -1, 1 } do
+		frame(lens, {
+			AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0.5),
+			Position = UDim2.fromScale(if side < 0 then 0 else 1, 0.5),
+			Size = UDim2.new(0.3, 0, 0, 7),
+			BackgroundColor3 = INK,
+		})
+		frame(lens, {
+			AnchorPoint = Vector2.new(0.5, if side < 0 then 0 else 1),
+			Position = UDim2.fromScale(0.5, if side < 0 then 0 else 1),
+			Size = UDim2.new(0, 7, 0.3, 0),
+			BackgroundColor3 = INK,
+		})
+		for i = 1, 4 do
+			frame(lens, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5 + side * i * 0.04, 0.5),
+				Size = UDim2.new(0, 2, 0, if i % 2 == 0 then 14 else 8),
+				BackgroundColor3 = INK,
+			})
+			frame(lens, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5 + side * i * 0.04),
+				Size = UDim2.new(0, if i % 2 == 0 then 14 else 8, 0, 2),
+				BackgroundColor3 = INK,
+			})
+		end
+	end
+	-- Point rouge au centre, qui grossit avec la charge
+	local dot = frame(lens, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(5, 5),
+		BackgroundColor3 = Color3.fromRGB(255, 70, 50),
+	})
+	corner(dot, 4)
+	refs.scopeDot = dot
+	refs.scopeKick = 0
+	refs.scopeClock = os.clock()
+end
+
 local function buildTouchControls()
 	if not isTouch then
 		return
@@ -638,6 +740,15 @@ local function buildTouchControls()
 		Size = UDim2.fromOffset(76, 76),
 	}, function()
 		callbacks.onAbility()
+	end)
+	refs.aimButton = button(gui, "Visée", WHITE, {
+		Name = "BoutonVisee",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -40, 1, -310),
+		Size = UDim2.fromOffset(84, 64),
+		Visible = false,
+	}, function()
+		callbacks.onAim()
 	end)
 	button(gui, "Coup", WHITE, {
 		Name = "BoutonCorpsACorps",
@@ -686,6 +797,7 @@ function Hud.init(cb: { [string]: (...any) -> () })
 	gui.Parent = player:WaitForChild("PlayerGui")
 	buildDamageEdges()
 	buildScoreboard()
+	buildScope()
 	buildCrosshair()
 	buildVitals()
 	buildKillFeed()
@@ -748,6 +860,10 @@ end
 
 function Hud.setClass(className: string)
 	local class = Config.Classes[className]
+	if refs.aimButton then
+		local weapon = class and Config.Weapons[class.Weapon]
+		refs.aimButton.Visible = weapon ~= nil and weapon.ScopeFov ~= nil
+	end
 	refs.classLabel.Text = if class then class.DisplayName .. " · " .. Config.Weapons[class.Weapon].Name else className
 	Hud.refreshClasses()
 end
@@ -813,6 +929,35 @@ function Hud.setAbility(name: string, remaining: number, cooldown: number)
 	else
 		refs.abilityText.Text = string.format("%s %.0f", name, math.ceil(remaining))
 		refs.abilityFill.Size = UDim2.fromScale(1 - remaining / cooldown, 1)
+	end
+end
+
+-- Lunette affichée (œil dans la lunette) ; charge de 0 à 1 (point rouge).
+function Hud.setScope(visible: boolean, charge: number)
+	local scope = refs.scope
+	if not scope then
+		return
+	end
+	scope.Visible = visible
+	refs.crosshair.Visible = not visible
+	local now = os.clock()
+	local dt = now - refs.scopeClock
+	refs.scopeClock = now
+	refs.scopeKick *= math.exp(-dt / 0.15)
+	if visible then
+		-- Au tir, la lunette saute vers le bas puis revient.
+		refs.scopeLens.Position = UDim2.new(0.5, 0, 0.5, refs.scopeKick * 9)
+		local size = 5 + 5 * charge
+		refs.scopeDot.Size = UDim2.fromOffset(size, size)
+		refs.scopeDot.BackgroundColor3 = if charge >= 1
+			then Color3.fromRGB(255, 220, 60)
+			else Color3.fromRGB(255, 70, 50)
+	end
+end
+
+function Hud.scopeKick(amount: number)
+	if refs.scopeKick then
+		refs.scopeKick += amount
 	end
 end
 
@@ -1162,7 +1307,7 @@ function Hud.update(alive: boolean)
 	end
 
 	-- Éléments de combat
-	refs.crosshair.Visible = alive
+	refs.crosshair.Visible = alive and not (refs.scope and refs.scope.Visible)
 	refs.vitals.Visible = alive
 	refs.ability.Visible = alive
 

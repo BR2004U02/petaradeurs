@@ -37,6 +37,7 @@ local Tutorial = require(Controllers.Tutorial)
 local Social = require(Controllers.Social)
 local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
+local Cursor = require(Controllers.Cursor)
 
 local player = Players.LocalPlayer
 
@@ -82,6 +83,7 @@ Hud.init({
 		Weapon.setTrigger(held)
 	end,
 	onAbility = Ability.use,
+	onAim = Weapon.toggleAim,
 	onMelee = Weapon.melee,
 	onSlide = Movement.slide,
 	onChooseClass = chooseClass,
@@ -106,6 +108,7 @@ Movement.init()
 Weapon.init()
 Ability.init()
 Projectiles.init()
+Cursor.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
@@ -122,6 +125,9 @@ end
 Input.init({
 	Fire = function(pressed: boolean)
 		Weapon.setTrigger(pressed)
+	end,
+	Aim = function(pressed: boolean)
+		Weapon.setAim(pressed)
 	end,
 	Ability = onPress(Ability.use),
 	Melee = onPress(Weapon.melee),

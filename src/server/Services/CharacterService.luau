@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local WeaponModels = require(Shared.WeaponModels)
 local Combatants = require(script.Parent.Combatants)
 
 local CharacterService = {}
@@ -200,24 +201,23 @@ local function dress(model: Model, className: string, team: string, look: { [str
 	-- Arme visible en troisième personne (le joueur local voit son propre viewmodel).
 	local weaponId = Config.Classes[className] and Config.Classes[className].Weapon or "Rivets"
 	local weapon = Config.Weapons[weaponId]
-	local gunLength = if weapon.Kind == "Charge"
-		then 4.2
-		elseif weaponId == "Manivelle" then 3.6
-		elseif weaponId == "Bouchons" then 1.8
-		else 3
 	local paint = look and look.Peinture
-	local gun = prop(gear, "Arme", Vector3.new(0.6, 0.7, gunLength), if paint then paint.Color else weapon.Color)
-	if paint and paint.Material and (Enum.Material :: any)[paint.Material] then
-		gun.Material = (Enum.Material :: any)[paint.Material]
-	end
+	local paintMaterial = if paint and paint.Material then (Enum.Material :: any)[paint.Material] else nil
+	local gunModel = WeaponModels.build(weaponId, weapon, {
+		paint = if paint then paint.Color elseif WeaponModels.Parts[weaponId] then color else weapon.Color,
+		paintMaterial = paintMaterial,
+		scale = if WeaponModels.Parts[weaponId] then 0.9 else 1,
+	})
+	gunModel.Parent = gear
+	-- L'arme se tient à droite du torse, poignée près de la hanche.
 	local rootWidth = root.Size.X
-	weld(gun, root, CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -gunLength / 2))
-	local muzzle = Instance.new("Attachment")
-	muzzle.Name = "Muzzle"
-	muzzle.Position = Vector3.new(0, 0.1, -gunLength / 2)
-	muzzle.Parent = gun
-	local stripe = prop(gear, "Bande", Vector3.new(0.65, 0.2, gunLength * 0.6), color)
-	weld(stripe, gun, CFrame.new(0, 0.3, 0))
+	local hold = CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -0.6)
+	for _, part in gunModel:GetDescendants() do
+		if part:IsA("BasePart") then
+			local offset = part:GetAttribute("Offset")
+			weld(part, root, hold * (if typeof(offset) == "CFrame" then offset else CFrame.new()))
+		end
+	end
 
 	-- Chapeau du Casier : remplace le couvre-chef de la classe.
 	local hat = look and look.Chapeau
