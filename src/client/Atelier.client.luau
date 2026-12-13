@@ -260,17 +260,11 @@ label({
 	Text = "L'Atelier · Les Pétaradeurs",
 	Font = BOLD,
 	TextSize = 18,
-	Size = UDim2.new(0, 260, 1, 0),
+	Position = UDim2.new(0, 210, 0, 0), -- les boutons de Roblox occupent le coin haut gauche
+	Size = UDim2.new(0, 240, 1, 0),
 	Parent = topBar,
 })
-local statusLabel = label({
-	Text = "",
-	TextColor3 = C.muted,
-	TextSize = 14,
-	Position = UDim2.new(0, 270, 0, 0),
-	Size = UDim2.new(1, -820, 1, 0),
-	Parent = topBar,
-})
+
 local actions = make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, 0, 0, 0),
@@ -308,6 +302,16 @@ local leftPane = make("Frame", {
 	BorderSizePixel = 0,
 	Parent = body,
 }, { pad(10) })
+local statusLabel = label({
+	Text = "",
+	TextColor3 = C.muted,
+	TextSize = 13,
+	TextWrapped = true,
+	TextTruncate = Enum.TextTruncate.None,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	Size = UDim2.new(1, 0, 0, 36),
+	Parent = leftPane,
+})
 local searchBox = make("TextBox", {
 	PlaceholderText = "Rechercher une fiche…",
 	Text = "",
@@ -318,10 +322,11 @@ local searchBox = make("TextBox", {
 	PlaceholderColor3 = C.muted,
 	BackgroundColor3 = C.field,
 	TextXAlignment = Enum.TextXAlignment.Left,
+	Position = UDim2.new(0, 0, 0, 40),
 	Size = UDim2.new(1, 0, 0, 30),
 	Parent = leftPane,
 }, { corner(6), pad(8) })
-local ficheList = scroller({ Position = UDim2.new(0, 0, 0, 40), Size = UDim2.new(1, 0, 1, -40), Parent = leftPane })
+local ficheList = scroller({ Position = UDim2.new(0, 0, 0, 80), Size = UDim2.new(1, 0, 1, -80), Parent = leftPane })
 list(ficheList, 2)
 
 local center = scroller({
@@ -500,7 +505,7 @@ local function renderList()
 		end)
 		order += 1
 		label({
-			Text = string.upper(ct.Label .. "s"),
+			Text = ct.Label .. "s",
 			Font = BOLD,
 			TextSize = 12,
 			TextColor3 = C.muted,
@@ -679,7 +684,7 @@ local function fieldEditor(parent: Instance, f: any, value: any, commit: (any) -
 			end)
 		end
 		local shown = if value == nil then "—" elseif t == "ref" then ficheName(f.Ref, value) else tostring(value)
-		local b = button(shown .. "  ▾", C.field, {
+		local b = button(shown .. "  v", C.field, {
 			AutomaticSize = Enum.AutomaticSize.None,
 			Size = UDim2.new(1, 0, 1, 0),
 			Font = FONT,
@@ -772,12 +777,12 @@ local function fieldRow(
 		Text = f.Label .. (if f.Unit then "  (" .. f.Unit .. ")" else ""),
 		TextColor3 = if indent > 0 then C.muted else C.text,
 		Position = UDim2.new(0, 12 + indent, 0, 0),
-		Size = UDim2.new(0.42, -12 - indent, 1, 0),
+		Size = UDim2.new(0.36, -12 - indent, 1, 0),
 		Parent = row,
 	})
 	local slot = make("Frame", {
-		Position = UDim2.new(0.42, 0, 0, 3),
-		Size = UDim2.new(0.33, 0, 1, -6),
+		Position = UDim2.new(0.36, 0, 0, 3),
+		Size = UDim2.new(0.3, 0, 1, -6),
 		BackgroundTransparency = 1,
 		Parent = row,
 	})
@@ -797,16 +802,16 @@ local function fieldRow(
 		Text = hint,
 		TextColor3 = C.muted,
 		TextSize = 12,
-		Position = UDim2.new(0.75, 10, 0, 0),
-		Size = UDim2.new(0.25, -50, 1, 0),
+		Position = UDim2.new(0.66, 10, 0, 0),
+		Size = UDim2.new(0.34, -84, 1, 0),
 		Parent = row,
 	})
 	if key and draftOver and state.perms.modifier then
-		local reset = button("↺", nil, {
+		local reset = button("Défaut", nil, {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
 			AutomaticSize = Enum.AutomaticSize.None,
-			Size = UDim2.new(0, 30, 0, 26),
+			Size = UDim2.new(0, 64, 0, 26),
 			Parent = row,
 		})
 		reset.MouseButton1Click:Connect(function()
@@ -873,7 +878,7 @@ local function renderForm()
 	for _, g in groupOrder do
 		rowOrder += 1
 		label({
-			Text = string.upper(g),
+			Text = g,
 			Font = BOLD,
 			TextSize = 12,
 			TextColor3 = C.muted,
@@ -969,7 +974,7 @@ local function renderRight()
 		"Chaque champ modifié est enregistré tout de suite dans le brouillon commun (trait orange). "
 			.. "Les joueurs ne voient rien avant « Publier » : les parties reçoivent la nouvelle version "
 			.. "à la manche suivante. Trait bleu : valeur déjà publiée, différente du code. "
-			.. "↺ remet la valeur du code.",
+			.. "« Défaut » remet la valeur du code.",
 		C.muted,
 		13
 	)
@@ -978,7 +983,7 @@ end
 local function renderTop()
 	clear(actions)
 	statusLabel.Text = string.format(
-		"%s · En jeu : v%d · Brouillon : %d changement%s",
+		"%s · en jeu : v%d\nBrouillon : %d changement%s",
 		state.roleName,
 		state.published.version,
 		#state.pending,

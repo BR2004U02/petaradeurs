@@ -27,14 +27,22 @@ local JOURNAL_PAGE = 50
 function ContentBank.memoryStore()
 	local data = {}
 	local store = {}
+	local inTransform = false
 	function store.GetAsync(_, key: string)
+		-- Comme Roblox : la fonction d'UpdateAsync ne doit jamais attendre.
+		assert(not inTransform, "Callbacks cannot yield (GetAsync dans UpdateAsync)")
 		return Content.copy(data[key])
 	end
 	function store.SetAsync(_, key: string, value: any)
 		data[key] = Content.copy(value)
 	end
 	function store.UpdateAsync(_, key: string, fn: (any) -> any)
-		local result = fn(Content.copy(data[key]))
+		inTransform = true
+		local ok, result = pcall(fn, Content.copy(data[key]))
+		inTransform = false
+		if not ok then
+			error(result)
+		end
 		if result ~= nil then
 			data[key] = Content.copy(result)
 		end
@@ -101,12 +109,14 @@ end
 function ContentBank.patch(self: Bank, ops: { any }, userId: number)
 	local errors = {}
 	local applied = {}
+	-- Lu avant : la fonction passée à UpdateAsync ne doit jamais attendre (GetAsync).
+	local publishedOverrides = self:published().overrides
 	local result = self.store:UpdateAsync("brouillon", function(old)
 		errors = {}
 		applied = {}
 		local draft = old
 		if type(draft) ~= "table" then
-			draft = { rev = 0, overrides = Content.copy(self:published().overrides) }
+			draft = { rev = 0, overrides = Content.copy(publishedOverrides) }
 		end
 		draft.overrides = draft.overrides or {}
 		local overrides = draft.overrides
