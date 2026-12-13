@@ -1007,7 +1007,7 @@ Config.Places = {
 	Match = 90392099647365, -- PlaceId de la place « Partie » (serveurs réservés)
 	-- PlaceId du lieu privé « Atelier » (admin). 0 tant qu'il n'est pas créé : le lieu
 	-- est aussi reconnu à l'attribut Atelier du Workspace (build atelier.project.json).
-	Atelier = 0,
+	Atelier = 125464726913928,
 }
 
 ----------------------------------------------------------------------
