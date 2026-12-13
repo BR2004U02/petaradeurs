@@ -32,6 +32,7 @@ local Tutorial = require(Controllers.Tutorial)
 local Social = require(Controllers.Social)
 local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
+local Cursor = require(Controllers.Cursor)
 
 local player = Players.LocalPlayer
 
@@ -102,6 +103,7 @@ Movement.init()
 Weapon.init()
 Ability.init()
 Projectiles.init()
+Cursor.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
