@@ -36,6 +36,14 @@ Controls.Categories = { "Combat", "Déplacement", "Interface" }
 
 Controls.Actions = {
 	{ Id = "Fire", Name = "Tirer", Category = "Combat", Keys = { "MouseButton1" }, Gamepad = "ButtonR2", Hold = true },
+	{
+		Id = "Aim",
+		Name = "Viser à la lunette",
+		Category = "Combat",
+		Keys = { "MouseButton2" },
+		Gamepad = "ButtonL2",
+		Hold = true,
+	},
 	{ Id = "Ability", Name = "Capacité spéciale", Category = "Combat", Keys = { "E", "Q" }, Gamepad = "ButtonL1" },
 	{ Id = "Melee", Name = "Corps à corps", Category = "Combat", Keys = { "F", "V" }, Gamepad = "ButtonR1" },
 	{
