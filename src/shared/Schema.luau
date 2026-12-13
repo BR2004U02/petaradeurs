@@ -190,6 +190,33 @@ Schema.Types = {
 			},
 		},
 	},
+	Structure = {
+		Label = "Structure",
+		Source = "Structures",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 40, Required = true },
+			{
+				Key = "Map",
+				Type = "enum",
+				Label = "Carte",
+				Group = "Général",
+				Options = { "Commun", "PortFrites", "Saucisserie", "Foire", "Lobby" },
+			},
+			{ Key = "Destructible", Type = "bool", Label = "Destructible", Group = "Solidité", Required = true },
+			num("Health", "Points de vie", "Solidité", 1, 5000, "PV"),
+			num("RespawnTime", "Retour après destruction (0 = manche suivante)", "Solidité", 0, 600, "s"),
+			{
+				Key = "Size",
+				Type = "vector3",
+				Label = "Taille du modèle 3D",
+				Group = "Modèle 3D",
+				Min = 0.1,
+				Max = 400,
+			},
+			-- Le butin n'existe pas encore : ce champ deviendra une référence vers les fiches Butin.
+			{ Key = "LootTable", Type = "text", Label = "Table de butin (bientôt)", Group = "Butin", MaxLength = 40 },
+		},
+	},
 } :: { [string]: ContentType }
 
 local function fieldMap(fields: { Field }): { [string]: Field }

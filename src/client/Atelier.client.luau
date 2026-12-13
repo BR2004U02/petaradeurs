@@ -45,7 +45,7 @@ local C = {
 }
 local FONT = Enum.Font.Gotham
 local BOLD = Enum.Font.GothamBold
-local TYPE_ORDER = { "Weapon", "Ability", "Class" }
+local TYPE_ORDER = { "Weapon", "Ability", "Class", "Structure" }
 
 local function make(className: string, props: { [string]: any }, children: { Instance }?): any
 	local obj = Instance.new(className)

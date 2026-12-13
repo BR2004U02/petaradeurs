@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local WeaponMath = require(Shared.WeaponMath)
 local Projectile = require(Shared.Projectile)
 local Combatants = require(script.Parent.Combatants)
+local StructureService = require(script.Parent.StructureService)
 
 local ProjectileService = {}
 
@@ -114,6 +115,7 @@ local function explode(p: Live, position: Vector3, directVictim: Combatants.Info
 			end
 		end
 	end
+	StructureService.splash(position, weapon.SplashRadius, weapon.SplashMax, weapon.SplashMin, shooter)
 	remotes.Explosion:FireAllClients(position, weapon.SplashRadius)
 end
 

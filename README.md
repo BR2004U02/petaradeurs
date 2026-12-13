@@ -348,3 +348,7 @@ deux fois, même quand la sauvegarde échoue.
 - Parties : `ContentService` applique la version publiée au démarrage, puis la suivante
   entre deux manches (avis MessagingService, relecture toutes les 10 min). Banque
   injoignable ou abîmée : valeurs du code. Les clients reçoivent les mêmes réglages.
+- **Structures** (`Config.Structures`, onglet Structures de l'Atelier) : une fiche par objet du
+  décor (nom, carte, destructible, PV 100 par défaut, retour après destruction, taille du modèle
+  3D, table de butin à venir). `StructureService` : les tirs et les explosions abîment les objets
+  destructibles ; à 0 PV ils disparaissent puis reviennent après `RespawnTime` secondes.

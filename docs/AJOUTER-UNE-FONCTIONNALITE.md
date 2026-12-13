@@ -119,6 +119,11 @@ modifiables et sauvegardées, sans rien coder de plus.
 3. L'admin posera une texture par couple (`Objet`, `Materiau`) : tous les
    renforts de toutes les caisses changent d'un coup.
 4. Les petits détails ne bloquent ni les tirs ni les joueurs (`solid` à faux).
+5. Une fiche dans `Config.Structures` au nom de l'attribut `Objet` (nom, carte,
+   destructible, PV, retour, taille du modèle) : `tests/maps.test.luau` échoue
+   sinon. Elle apparaît dans l'onglet Structures de l'Atelier ; nom traduit dans `Lang.EN`.
+   Les dégâts passent par `StructureService` (tirs, explosions).
+   Le butin (`LootTable`) est prévu mais pas encore construit.
 
 ### 3.6 Une carte
 
