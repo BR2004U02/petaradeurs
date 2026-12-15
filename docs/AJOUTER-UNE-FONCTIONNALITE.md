@@ -118,6 +118,17 @@ modifiables et sauvegardées, sans rien coder de plus.
 3. L'admin posera une texture par couple (`Objet`, `Materiau`) : tous les
    renforts de toutes les caisses changent d'un coup.
 4. Les petits détails ne bloquent ni les tirs ni les joueurs (`solid` à faux).
+5. **Modèle importé (Meshy ou Blender)** : prompt « low-poly cartoon » (smart topology,
+   ~1 000 à 3 000 triangles, texture 2k sans PBR). Le téléchargement depuis assets.meshy.ai
+   passe par Blender (urllib) sur le PC, pas par le cloud. Découper par matériau avec
+   `meshy/decoupe.py` (une MeshPart par `Materiau`), importer dans Studio, ranger dans
+   `ReplicatedStorage.Assets.Structures.<Objet>` puis extraire le dossier dans
+   `src/assets/Structures.rbxmx`. Attribut `Avant` (degrés) si l'avant du modèle n'est
+   pas à 180°.
+6. Pour remplacer un bloc des cartes : une ligne dans `Dressing.Entries`
+   (`src/server/Services/Dressing.luau`) ; le bloc d'origine devient invisible mais garde
+   sa collision, et le modèle est étiré à sa taille (`Tile` pour répéter, `Fit` pour garder
+   les proportions).
 
 ### 3.6 Une carte
 
