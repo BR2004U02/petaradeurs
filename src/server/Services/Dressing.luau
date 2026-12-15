@@ -23,6 +23,7 @@ export type Entry = {
 	Hide: { string }?, -- blocs voisins qui font partie de la structure
 	Tile: boolean?, -- longue structure : le modèle est répété sur la longueur
 	Fit: string?, -- "height" : seule la hauteur compte (le modèle déborde un peu)
+	Reach: number?, -- distance (studs) jusqu'où chercher les blocs voisins `Hide`
 }
 
 -- Nom du bloc principal dans MapBuilder → structure.
@@ -42,7 +43,7 @@ Dressing.Entries = {
 	Bitte = { Objet = "Bitte" },
 	ToilettesPortables = { Objet = "ToilettesPortables" },
 	CuveSardines = { Objet = "CuveSardines" },
-	PiedGrue = { Objet = "Grue", Hide = { "BrasGrue", "Cable", "CaisseSuspendue" } },
+	PiedGrue = { Objet = "Grue", Hide = { "BrasGrue", "Cable", "CaisseSuspendue" }, Reach = 28 },
 	PlateauManege = {
 		Objet = "Manege",
 		Hide = { "MatManege", "ToitManege", "Pointe", "ChevalDeBois", "BarreCheval" },
@@ -149,7 +150,7 @@ function Dressing.apply(root: Instance, center: Vector3): number
 			local mn, mx = worldBox(main)
 			local group = { main }
 			-- Blocs voisins de la même structure : à moins de la taille du bloc principal.
-			local reach = math.max(mx.X - mn.X, mx.Z - mn.Z) * 0.75 + 6
+			local reach = entry.Reach or math.max(mx.X - mn.X, mx.Z - mn.Z) * 0.75 + 6
 			local mid = (mn + mx) / 2
 			for _, hideName in entry.Hide or {} do
 				for _, p in byName[hideName] or {} do

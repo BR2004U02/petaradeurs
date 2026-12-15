@@ -127,40 +127,59 @@ function Props.placeTemplate(
 	local avant = template:GetAttribute("Avant")
 	local yaw = math.rad(if typeof(avant) == "number" then avant else Props.TemplateYaw)
 	local _, ext = template:GetBoundingBox()
-	local byHeight = size.Y / ext.Y
-	local factor
-	if opts.tile or opts.fit == "height" then
-		factor = math.min(byHeight, size.Z * 1.5 / ext.Z)
-	else
-		factor = math.min(size.X / ext.X, byHeight, size.Z * 1.5 / ext.Z)
+	-- Échelle par axe : le modèle remplit la boîte voulue (les murs invisibles du
+	-- gameplay restent couverts), sans déformer plus que ×1,8 par rapport à la hauteur.
+	local sy = size.Y / ext.Y
+	local function clampAxis(v: number): number
+		return math.clamp(v, sy * 0.55, sy * 1.8)
 	end
+	local sx, sz
 	local count = 1
-	if opts.tile then
-		count = math.max(1, math.floor(size.X / (ext.X * factor) + 0.5))
+	if opts.fit == "height" then
+		sx, sz = sy, sy
+	elseif opts.tile then
+		sz = clampAxis(size.Z / ext.Z)
+		count = math.max(1, math.floor(size.X / (ext.X * sy) + 0.5))
+		sx = size.X / count / ext.X
+	else
+		sx, sz = clampAxis(size.X / ext.X), clampAxis(size.Z / ext.Z)
 	end
+	local scale = Vector3.new(sx, sy, sz)
 	local holder = Instance.new("Model")
 	holder.Name = objet
 	holder:SetAttribute("Objet", objet)
+	local box = template:GetBoundingBox()
 	for i = 1, count do
-		local m = template:Clone()
-		if factor > 0 and math.abs(factor - 1) > 0.01 then
-			m:ScaleTo(m:GetScale() * factor)
-		end
 		local x = if count > 1 then -size.X / 2 + size.X * (i - 0.5) / count else 0
 		-- Posé au sol, centré : on part de la boîte englobante, pas du pivot importé.
-		local box, e = m:GetBoundingBox()
-		local offset = box:ToObjectSpace(m:GetPivot())
-		m:PivotTo(base * CFrame.new(x, 0, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, e.Y / 2, 0) * offset)
-		for _, d in m:GetDescendants() do
+		local target = base * CFrame.new(x, 0, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, ext.Y * sy / 2, 0)
+		for _, d in template:GetDescendants() do
 			if d:IsA("BasePart") then
-				d.Anchored = true
-				d.CanCollide = false
-				d.CanQuery = false
-				d.CanTouch = false
-				d.Parent = holder
+				local rel = box:ToObjectSpace(d.CFrame)
+				local p = d:Clone()
+				for _, child in p:GetChildren() do
+					if child:IsA("BasePart") then
+						child:Destroy()
+					end
+				end
+				-- Taille dans le repère de la pièce (les pièces importées ne sont pas tournées).
+				local r = rel.Rotation
+				local function axisScale(v: Vector3): number
+					return math.abs(v.X) * scale.X + math.abs(v.Y) * scale.Y + math.abs(v.Z) * scale.Z
+				end
+				p.Size = Vector3.new(
+					d.Size.X * axisScale(r.RightVector),
+					d.Size.Y * axisScale(r.UpVector),
+					d.Size.Z * axisScale(-r.LookVector)
+				)
+				p.CFrame = target * CFrame.new(rel.Position * scale) * r
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.Parent = holder
 			end
 		end
-		m:Destroy()
 	end
 	holder.Parent = parent
 	return holder
