@@ -72,13 +72,18 @@ function Props.piece(
 	return p
 end
 
--- Le modèle importé d'un objet, s'il existe.
-function Props.template(name: string): Model?
+-- Dossier des modèles importés (ReplicatedStorage.Assets.Structures), s'il existe.
+local function templateFolder(): Instance?
 	-- pcall : hors Roblox (tests Lune), ReplicatedStorage n'a pas FindFirstChild.
 	local ok, assets = pcall(function()
 		return ReplicatedStorage:FindFirstChild("Assets")
 	end)
-	local folder = ok and assets and assets:FindFirstChild("Structures")
+	return ok and assets and assets:FindFirstChild("Structures") or nil
+end
+
+-- Le modèle importé d'un objet, s'il existe.
+function Props.template(name: string): Model?
+	local folder = templateFolder()
 	local template = folder and folder:FindFirstChild(name)
 	if template and template:IsA("Model") then
 		return template
@@ -86,42 +91,100 @@ function Props.template(name: string): Model?
 	return nil
 end
 
+function Props.hasTemplates(): boolean
+	local folder = templateFolder()
+	return folder ~= nil and #folder:GetChildren() > 0
+end
+
+-- Les modèles Meshy regardent vers +Z une fois importés : on les tourne de 180° pour
+-- que leur face avant suive -Z, l'avant des objets du jeu (CFrame.lookAt). Un modèle
+-- déjà tourné dans Blender porte l'attribut « Avant » (degrés) qui remplace ce réglage.
+Props.TemplateYaw = 180
+
+export type PlaceOptions = {
+	tile: boolean?, -- répéter le modèle sur la longueur (X) au lieu de l'étirer
+	fit: string?, -- "height" : seule la hauteur fixe l'échelle
+}
+
+--[[
+	Pose une copie du modèle importé `templateName` (sans collision) : `base` est le
+	centre au sol, l'avant vers -Z local ; `size` la boîte voulue (largeur X, hauteur,
+	profondeur Z). L'échelle garde les proportions du modèle.
+]]
+function Props.placeTemplate(
+	templateName: string,
+	objet: string,
+	parent: Instance,
+	base: CFrame,
+	size: Vector3,
+	options: PlaceOptions?
+): Model?
+	local template = Props.template(templateName)
+	if not template then
+		return nil
+	end
+	local opts = options or {}
+	local avant = template:GetAttribute("Avant")
+	local yaw = math.rad(if typeof(avant) == "number" then avant else Props.TemplateYaw)
+	local _, ext = template:GetBoundingBox()
+	local byHeight = size.Y / ext.Y
+	local factor
+	if opts.tile or opts.fit == "height" then
+		factor = math.min(byHeight, size.Z * 1.5 / ext.Z)
+	else
+		factor = math.min(size.X / ext.X, byHeight, size.Z * 1.5 / ext.Z)
+	end
+	local count = 1
+	if opts.tile then
+		count = math.max(1, math.floor(size.X / (ext.X * factor) + 0.5))
+	end
+	local holder = Instance.new("Model")
+	holder.Name = objet
+	holder:SetAttribute("Objet", objet)
+	for i = 1, count do
+		local m = template:Clone()
+		if factor > 0 and math.abs(factor - 1) > 0.01 then
+			m:ScaleTo(m:GetScale() * factor)
+		end
+		local x = if count > 1 then -size.X / 2 + size.X * (i - 0.5) / count else 0
+		-- Posé au sol, centré : on part de la boîte englobante, pas du pivot importé.
+		local box, e = m:GetBoundingBox()
+		local offset = box:ToObjectSpace(m:GetPivot())
+		m:PivotTo(base * CFrame.new(x, 0, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, e.Y / 2, 0) * offset)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+				d.Parent = holder
+			end
+		end
+		m:Destroy()
+	end
+	holder.Parent = parent
+	return holder
+end
+
 --[[
 	Pose le modèle importé `name` si il existe, sinon renvoie nil (l'appelant
 	construit alors la version en pièces). `size` : boîte voulue en studs (largeur,
 	hauteur, profondeur) ; `collision` : boîtes {taille, décalage depuis le centre au
 	sol} qui bloquent joueurs et tirs (par défaut, toute la boîte).
+	`templateName` : modèle à utiliser s'il diffère de `name` (fiche « Objet »).
 ]]
 function Props.fromTemplate(
 	name: string,
 	parent: Instance,
 	base: CFrame,
 	size: Vector3,
-	collision: { { Vector3 } }?
+	collision: { { Vector3 } }?,
+	templateName: string?,
+	options: PlaceOptions?
 ): Model?
-	local template = Props.template(name)
-	if not template then
+	local m = Props.placeTemplate(templateName or name, name, parent, base, size, options)
+	if not m then
 		return nil
-	end
-	local m = template:Clone()
-	m.Name = name
-	m:SetAttribute("Objet", name)
-	local _, extents = m:GetBoundingBox()
-	local factor = math.min(size.X / extents.X, size.Y / extents.Y, size.Z / extents.Z)
-	if factor > 0 and math.abs(factor - 1) > 0.01 then
-		m:ScaleTo(m:GetScale() * factor)
-	end
-	-- Posé au sol, centré : on part de la boîte englobante, pas du pivot importé.
-	local box, ext = m:GetBoundingBox()
-	local offset = box:ToObjectSpace(m:GetPivot())
-	m:PivotTo(base * CFrame.new(0, ext.Y / 2, 0) * offset)
-	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-		end
 	end
 	local hit = Instance.new("Folder")
 	hit.Name = "Collision"
@@ -136,7 +199,6 @@ function Props.fromTemplate(
 		p.Parent = hit
 	end
 	hit.Parent = m
-	m.Parent = parent
 	return m
 end
 
@@ -146,6 +208,10 @@ local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- cylindres Roblox : axe X �
 
 -- Caisse en bois avec renforts métalliques. `base` : centre au sol.
 function Props.crate(parent: Instance, base: CFrame, size: number, wood: Color3?): Model
+	local imported = Props.fromTemplate("Caisse", parent, base, Vector3.new(size, size, size))
+	if imported then
+		return imported
+	end
 	local m = model("Caisse", parent)
 	local center = base * CFrame.new(0, size / 2, 0)
 	piece(m, "Bois", Vector3.new(size, size, size), center, wood or C.Bois, true)
@@ -190,6 +256,13 @@ end
 -- Stand de fête foraine : comptoir en bois, fond, auvent rayé en toile.
 -- `base` : centre au sol, le comptoir regarde vers -Z local.
 function Props.stand(parent: Instance, base: CFrame, width: number, stripe: Color3, name: string?): Model
+	local imported = Props.fromTemplate(name or "Stand", parent, base, Vector3.new(width, 11, 8), {
+		{ Vector3.new(width, 4, 3), Vector3.new(0, 2, -2.5) },
+		{ Vector3.new(width, 10, 1), Vector3.new(0, 5, 3) },
+	}, "StandJeu")
+	if imported then
+		return imported
+	end
 	local m = model(name or "Stand", parent)
 	piece(m, "Bois", Vector3.new(width, 4, 3), base * CFrame.new(0, 2, -2.5), C.Bois, true)
 	piece(m, "Bois", Vector3.new(width, 10, 1), base * CFrame.new(0, 5, 3), C.BoisFonce, true)
@@ -213,6 +286,12 @@ end
 -- Réverbère : poteau en métal, globe en verre lumineux.
 function Props.lamp(parent: Instance, base: CFrame, height: number?): Model
 	local h = height or 12
+	local imported = Props.fromTemplate("Reverbere", parent, base, Vector3.new(1.6, h + 1.4, 1.6), {
+		{ Vector3.new(0.6, h, 0.6), Vector3.new(0, h / 2, 0) },
+	}, nil, { fit = "height" })
+	if imported then
+		return imported
+	end
 	local m = model("Reverbere", parent)
 	piece(m, "Metal", Vector3.new(0.6, h, 0.6), base * CFrame.new(0, h / 2, 0), Color3.fromRGB(50, 55, 60), true)
 	local bulb = piece(
@@ -229,10 +308,12 @@ function Props.lamp(parent: Instance, base: CFrame, height: number?): Model
 end
 
 -- Auto-tamponneuse : carrosserie en métal peint, pare-chocs en caoutchouc, perche.
-function Props.bumperCar(parent: Instance, base: CFrame, paint: Color3): Model
-	local imported = Props.fromTemplate("AutoTamponneuse", parent, base, Vector3.new(5.6, 8, 7.6), {
+-- `name` : « Wagonnet » pour les wagonnets des montagnes russes (même gabarit).
+function Props.bumperCar(parent: Instance, base: CFrame, paint: Color3, name: string?): Model
+	local objet = name or "AutoTamponneuse"
+	local imported = Props.fromTemplate(objet, parent, base, Vector3.new(5.6, 8, 7.6), {
 		{ Vector3.new(5.6, 3.2, 7.6), Vector3.new(0, 1.6, 0) },
-	})
+	}, nil, { fit = if objet == "Wagonnet" then "height" else nil })
 	if imported then
 		-- La pièce « Peinture » prend la couleur de la voiture (rouge, bleu, rose…).
 		local body = imported:FindFirstChild("Peinture")
@@ -241,7 +322,7 @@ function Props.bumperCar(parent: Instance, base: CFrame, paint: Color3): Model
 		end
 		return imported
 	end
-	local m = model("AutoTamponneuse", parent)
+	local m = model(objet, parent)
 	piece(m, "Caoutchouc", Vector3.new(5.6, 1.2, 7.6), base * CFrame.new(0, 0.6, 0), C.Caoutchouc, true)
 	piece(m, "Metal", Vector3.new(5, 2.4, 7), base * CFrame.new(0, 2, 0), paint, true)
 	piece(m, "Metal", Vector3.new(4.2, 1.6, 2), base * CFrame.new(0, 3.6, 2.4), paint:Lerp(Color3.new(1, 1, 1), 0.3))
@@ -250,9 +331,12 @@ function Props.bumperCar(parent: Instance, base: CFrame, paint: Color3): Model
 end
 
 -- Kiosque à frites : cabane en bois, comptoir devant (-Z local), auvent rayé,
--- cornet de frites géant sur le toit. Taille 8 × 8 × 8 (la boîte du greybox).
+-- cornet de frites géant sur le toit. Collision : la cabane (8 × 6 × 8) ; le modèle
+-- importé est plus grand (12 × 13 × 12) pour bien se voir de loin.
 function Props.kiosk(parent: Instance, base: CFrame, stripe: Color3?): Model
-	local imported = Props.fromTemplate("Kiosque", parent, base, Vector3.new(8, 8, 8))
+	local imported = Props.fromTemplate("Kiosque", parent, base, Vector3.new(12, 13, 12), {
+		{ Vector3.new(10, 7, 10), Vector3.new(0, 3.5, 0) },
+	})
 	if imported then
 		return imported
 	end
@@ -276,6 +360,12 @@ end
 
 -- Barrière basse en bois (lisses et poteaux), le long de l'axe X local.
 function Props.fence(parent: Instance, base: CFrame, length: number, color: Color3?): Model
+	local imported = Props.fromTemplate("Barriere", parent, base, Vector3.new(length, 3.2, 0.6), {
+		{ Vector3.new(length, 3.2, 0.5), Vector3.new(0, 1.6, 0) },
+	}, nil, { tile = true })
+	if imported then
+		return imported
+	end
 	local m = model("Barriere", parent)
 	piece(m, "Bois", Vector3.new(length, 0.5, 0.4), base * CFrame.new(0, 2.6, 0), color or C.Toile, true)
 	piece(m, "Bois", Vector3.new(length, 0.5, 0.4), base * CFrame.new(0, 1.4, 0), color or C.Toile, true)
@@ -290,6 +380,12 @@ end
 -- Barbe à papa géante : bâton en bois, nuage rose.
 function Props.cottonCandy(parent: Instance, base: CFrame, height: number?): Model
 	local h = height or 10
+	local imported = Props.fromTemplate("BarbeAPapa", parent, base, Vector3.new(5, h + 4, 5), {
+		{ Vector3.new(0.6, h, 0.6), Vector3.new(0, h / 2, 0) },
+	}, nil, { fit = "height" })
+	if imported then
+		return imported
+	end
 	local m = model("BarbeAPapa", parent)
 	piece(m, "Bois", Vector3.new(0.6, h, 0.6), base * CFrame.new(0, h / 2, 0), C.Bois)
 	piece(

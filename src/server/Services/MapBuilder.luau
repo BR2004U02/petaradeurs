@@ -12,6 +12,7 @@
 local Lighting = game:GetService("Lighting")
 
 local Props = require(script.Parent.Props)
+local Dressing = require(script.Parent.Dressing)
 
 local MapBuilder = {}
 
@@ -797,10 +798,13 @@ local function foireHalf(s: number)
 	box("RambardeVoie", Vector3.new(56, 2, 0.4), Vector3.new(86 * s, 11.5, -66), C.Yellow)
 	-- Wagonnets sous la voie et le long du couloir : couvertures
 	for _, x in { 74, 98 } do
-		local car =
-			Props.bumperCar(currentParent, CFrame.new(x * s, 0, -80) * CFrame.Angles(0, math.rad(90), 0), stripe)
+		local car = Props.bumperCar(
+			currentParent,
+			CFrame.new(x * s, 0, -80) * CFrame.Angles(0, math.rad(90), 0),
+			stripe,
+			"Wagonnet"
+		)
 		car.Name = "Wagonnet"
-		car:SetAttribute("Objet", "Wagonnet")
 	end
 	crates(116 * s, -84, 3, seed + 1)
 	Props.barrel(currentParent, CFrame.new(46 * s, 0, -84), 4, 3)
@@ -976,10 +980,22 @@ function MapBuilder.buildFoire()
 end
 
 -- Cartes en rotation (une partie sur chaque, à tour de rôle).
+-- Chaque carte est construite en blocs, puis habillée des modèles 3D importés (Dressing).
+local function dressed(build: () -> any): () -> any
+	return function()
+		local result = build()
+		local map = workspace:FindFirstChild("Map")
+		if map then
+			Dressing.apply(map, Vector3.zero)
+		end
+		return result
+	end
+end
+
 MapBuilder.Maps = {
-	{ Id = "PortFrites", Name = "Port-Frites", build = MapBuilder.buildMap },
-	{ Id = "Saucisserie", Name = "La Saucisserie", build = MapBuilder.buildSaucisserie },
-	{ Id = "Foire", Name = "La Fête Foraine", build = MapBuilder.buildFoire },
+	{ Id = "PortFrites", Name = "Port-Frites", build = dressed(MapBuilder.buildMap) },
+	{ Id = "Saucisserie", Name = "La Saucisserie", build = dressed(MapBuilder.buildSaucisserie) },
+	{ Id = "Foire", Name = "La Fête Foraine", build = dressed(MapBuilder.buildFoire) },
 }
 
 ----------------------------------------------------------------------
@@ -1107,6 +1123,7 @@ function MapBuilder.buildLobby()
 	lobby:SetAttribute("TutoPlay", playPos)
 
 	currentParent = workspace
+	Dressing.apply(lobby, o)
 
 	local spawns = {}
 	for _, x in { -8, 0, 8 } do
