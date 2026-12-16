@@ -266,6 +266,10 @@ local function joinMatch(player: Player, team: string)
 	player.Team = teamObjects[team]
 	statFor(player.DisplayName, team, false)
 	ProgressionService.joined(player)
+	local def = MapBuilder.Maps[state.mapIndex]
+	DataService.update(player, function(data)
+		data.lastMap = if def then def.Id else ""
+	end)
 	spawnInMatch(player)
 end
 
@@ -322,9 +326,21 @@ local function loadMap(index: number)
 end
 
 local function startMatch(ready: { Player })
-	-- Rotation des cartes : une partie sur chacune, à tour de rôle
-	if state.mapPlayed or state.mapIndex == 0 then
-		loadMap((state.mapIndex % #MapBuilder.Maps) + 1)
+	-- Rotation des cartes : chaque partie a souvent son propre serveur, donc on se fie aussi
+	-- à la dernière carte jouée par chaque joueur pour ne pas la refaire.
+	local ids, lastPlayed = {}, {}
+	for _, def in MapBuilder.Maps do
+		table.insert(ids, def.Id)
+	end
+	for _, player in ready do
+		local data = DataService.get(player)
+		if data and data.lastMap ~= "" then
+			table.insert(lastPlayed, data.lastMap)
+		end
+	end
+	local nextIndex = MatchPlanner.chooseMap(ids, state.mapIndex, state.mapPlayed, lastPlayed)
+	if nextIndex ~= state.mapIndex then
+		loadMap(nextIndex)
 	end
 	state.mapPlayed = true
 	local mode = applyMode(pickMode(ready))
@@ -371,7 +387,11 @@ local function startMatch(ready: { Player })
 			teamOf[player] = teams[i]
 		end
 	end
+	local mapId = MapBuilder.Maps[state.mapIndex].Id
 	for _, player in ready do
+		DataService.update(player, function(data)
+			data.lastMap = mapId
+		end)
 		local team = if mode.Kind == "FFA" then "Melee" else teamOf[player]
 		player:SetAttribute("InMatch", true)
 		player.Neutral = team == "Melee"
