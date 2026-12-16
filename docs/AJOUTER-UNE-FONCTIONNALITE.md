@@ -97,6 +97,12 @@ modifiables et sauvegardées, sans rien coder de plus.
    `Assets.Armes` dans `src/assets/Armes.rbxm`. Une nouvelle pièce mobile = un nom
    dans `ROLES` du script, dans `Schema.Materials`, et son mouvement dans
    `animatedOffset` (`Weapon.luau`) réglé par le champ `Animation` de l'arme.
+   **Un skin d'arme (Armurerie)** : une fiche dans `Config.WeaponSkins` (`Source` =
+   `Pieces`, `Meshy` ou `Modele`, `Weapon` pour le réserver à une arme). Pour un skin
+   `Modele`, ranger le modèle importé dans `Assets.Armes.<Arme>.<Model>` (même repère
+   que les raretés : poignée à l'origine, canon vers -Z, attributs `Muzzle`/`Sight`),
+   puis régler son placement à l'écran dans `IMPORTED_VIEW["<Arme>_<Skin>"]`
+   (`Weapon.luau`). Tant que le modèle manque, la tuile reste « bientôt ».
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

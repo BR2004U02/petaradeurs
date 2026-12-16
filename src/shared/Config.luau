@@ -266,6 +266,39 @@ Config.WeaponRarities = {
 Config.DefaultWeaponRarity = "Commun"
 
 ----------------------------------------------------------------------
+-- Skins des armes (onglet Armurerie du menu) : l'allure du modèle 3D, sans
+-- aucun effet sur le tir. Source :
+-- - « Pieces » : le modèle en blocs Roblox (WeaponModels), toujours disponible ;
+-- - « Meshy » : les modèles Meshy par rareté (Assets.Armes.<Arme>.<Rareté>) ;
+-- - « Modele » : un modèle importé unique, Assets.Armes.<Arme>.<Model>.
+-- Weapon (facultatif) : réservé à une seule arme. Un skin dont le modèle n'est pas
+-- encore importé s'affiche « bientôt » et ne peut pas être équipé.
+----------------------------------------------------------------------
+Config.WeaponSkins = {
+	Cubique = {
+		Name = "Cubique",
+		Order = 1,
+		Source = "Pieces",
+		Description = "Le modèle de base en blocs, simple et lisible de loin.",
+	},
+	Meshy = {
+		Name = "Meshy IA",
+		Order = 2,
+		Source = "Meshy",
+		Description = "Le modèle détaillé généré par IA, qui change avec la rareté de l'arme.",
+	},
+	AR15 = {
+		Name = "AR15",
+		Order = 3,
+		Source = "Modele",
+		Model = "AR15",
+		Weapon = "Rivets",
+		Description = "Fusil d'assaut en pièces séparées : culasse qui recule, chargeur amovible.",
+	},
+}
+Config.DefaultWeaponSkin = "Meshy"
+
+----------------------------------------------------------------------
 -- Classes du prototype
 ----------------------------------------------------------------------
 Config.Classes = {
@@ -679,7 +712,7 @@ Config.Social = {
 ----------------------------------------------------------------------
 Config.Onboarding = {
 	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
-	TabUnlocks = { Casier = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+	TabUnlocks = { Casier = 1, Armurerie = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
 }
 
 ----------------------------------------------------------------------

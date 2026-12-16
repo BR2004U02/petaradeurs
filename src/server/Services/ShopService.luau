@@ -18,6 +18,7 @@ local Clock = require(Shared.Clock)
 local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local ProgressionService = require(script.Parent.ProgressionService)
+local WeaponModels = require(Shared.WeaponModels)
 
 local ShopService = {}
 
@@ -115,6 +116,49 @@ function ShopService.equip(player: Player, className: any, kind: any, itemId: an
 	return true, "Équipé"
 end
 
+-- Armurerie : choisit le skin d'une arme (les skins sont gratuits pour l'instant).
+-- L'arme doit être celle d'une classe, et le skin disponible pour elle.
+function ShopService.equipSkin(player: Player, weaponId: any, skinId: any): (boolean, string)
+	local data = DataService.get(player)
+	if not data then
+		return false, "Données pas encore chargées"
+	end
+	local usable = false
+	for _, class in Config.Classes do
+		if class.Weapon == weaponId then
+			usable = true
+		end
+	end
+	if typeof(weaponId) ~= "string" or not usable then
+		return false, "Arme inconnue"
+	end
+	local skin = if typeof(skinId) == "string" then Config.WeaponSkins[skinId] else nil
+	if not skin or not WeaponModels.skinAvailable(weaponId, skinId, skin) then
+		return false, "Skin indisponible"
+	end
+	DataService.update(player, function(d)
+		if typeof(d.weaponSkins) ~= "table" then
+			d.weaponSkins = {}
+		end
+		d.weaponSkins[weaponId] = skinId
+	end)
+	Economy.onChanged(player)
+	return true, "Skin équipé"
+end
+
+-- Skin de l'arme d'une classe : celui choisi à l'Armurerie s'il est encore
+-- disponible, sinon le skin par défaut.
+function ShopService.weaponSkin(player: Player, className: string): string
+	local data = DataService.get(player)
+	local class = Config.Classes[className]
+	local skins = data and data.weaponSkins
+	local chosen = if class and typeof(skins) == "table" then skins[class.Weapon] else nil
+	if typeof(chosen) == "string" and class and WeaponModels.skinAvailable(class.Weapon, chosen) then
+		return chosen
+	end
+	return Config.DefaultWeaponSkin
+end
+
 -- Tenue d'un joueur pour une classe : { Chapeau = Item?, Peinture = Item? }
 -- Rareté de l'arme de la classe : son niveau d'amélioration (1 = Commune).
 -- Dans Studio, workspace:SetAttribute("TestRarete", "Legendaire") montre une rareté à tous.
@@ -140,10 +184,12 @@ end
 function ShopService.lookFor(player: Player, className: string): { [string]: any }?
 	local data = DataService.get(player)
 	local loadout = data and data.equipped[className]
+	local rarity = ShopService.weaponRarity(player, className)
+	local skin = ShopService.weaponSkin(player, className)
 	if typeof(loadout) ~= "table" then
-		return { Rarete = ShopService.weaponRarity(player, className) }
+		return { Rarete = rarity, Skin = skin }
 	end
-	local look: { [string]: any } = { Rarete = ShopService.weaponRarity(player, className) }
+	local look: { [string]: any } = { Rarete = rarity, Skin = skin }
 	for _, kind in Catalog.Kinds do
 		local item = Catalog.get(loadout[kind])
 		if item and data.owned[item.Id] then

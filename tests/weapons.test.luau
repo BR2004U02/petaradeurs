@@ -180,6 +180,35 @@ imp = builtRarity("Epique")
 check(imp == true, "rareté sans modèle : la Commune la remplace")
 check(WeaponModels.hasImport("Rivets") and not WeaponModels.hasImport("Bouchons"), "hasImport")
 
+-- Skins de l'Armurerie : Cubique force les blocs, Meshy prend les raretés,
+-- AR15 attend son modèle (Assets.Armes.Rivets.AR15) et reste réservé aux Rivets.
+local Skins = Config.WeaponSkins
+check(Skins[Config.DefaultWeaponSkin] ~= nil, "skin par défaut connu")
+for id, skin in Skins do
+	check(skin.Weapon == nil or Config.Weapons[skin.Weapon] ~= nil, id .. " : arme du skin inconnue")
+	check(skin.Source ~= "Modele" or typeof(skin.Model) == "string", id .. " : skin Modele sans nom de modèle")
+end
+check(WeaponModels.skinAvailable("Bouchons", "Cubique"), "Cubique toujours disponible")
+check(not WeaponModels.skinAvailable("Bouchons", "Meshy"), "Meshy sans import : indisponible")
+check(WeaponModels.skinAvailable("Rivets", "Meshy"), "Meshy disponible avec les raretés")
+check(not WeaponModels.skinAvailable("Rivets", "AR15"), "AR15 sans modèle : bientôt")
+check(not WeaponModels.skinAvailable("Piston", "AR15"), "AR15 réservé au fusil à rivets")
+check(not WeaponModels.skinAvailable("Rivets", "Inconnu"), "skin inconnu refusé")
+local cube = WeaponModels.build("Rivets", Config.Weapons.Rivets, { skin = "Cubique", rarity = "Legendaire" })
+check(cube:GetAttribute("Importe") == nil and cube:GetAttribute("Skin") == "Cubique", "skin Cubique : blocs Roblox")
+check(not WeaponModels.hasImport("Rivets", "Cubique"), "hasImport suit le skin")
+local ar = roblox.Instance.new("Model")
+ar.Name = "AR15"
+local arBody = roblox.Instance.new("Part")
+arBody.Name = "Culasse"
+arBody:SetAttribute("Role", "Body")
+arBody.Parent = ar
+ar.Parent = rivets
+check(WeaponModels.skinAvailable("Rivets", "AR15"), "AR15 disponible une fois importé")
+local arModel = WeaponModels.build("Rivets", Config.Weapons.Rivets, { skin = "AR15" })
+check(arModel.PrimaryPart and arModel.PrimaryPart.Name == "Culasse", "skin AR15 : son propre modèle")
+ar.Parent = nil
+
 -- Animations et chargeurs : les rôles animés ont leurs réglages.
 for id, def in Config.Weapons do
 	if def.Magazine then

@@ -79,7 +79,7 @@ messages rapides, droite ping.
 | Classe | 1 à 6 | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Choix de classe (libère la souris) | M | Bouton Classe |
-| Casier, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
+| Casier, Armurerie, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
 | Messages rapides à l'équipe | T, puis 1 à 6 | Bouton 💬 du bandeau |
 | Ping sur la carte (« ! » pour l'équipe) | G | — |
 
@@ -126,6 +126,13 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   Présentoir : en haut le chapeau et la peinture portés, en dessous les tuiles des
   objets (vrai modèle 3D, rareté, cadenas), à droite la fiche de l'objet choisi
   (modèle qui tourne et se fait pivoter au doigt, phrase, provenance, Équiper).
+- **Armurerie** : pour chaque classe, son arme puis le **skin** de l'arme (allure du
+  modèle 3D, aucun effet sur le tir) : **Cubique** (blocs Roblox), **Meshy IA**
+  (modèles Meshy par rareté, par défaut) et **AR15** (réservé au fusil à rivets du
+  Bagarreur). Skins gratuits pour l'instant, sauvegardés par arme (`weaponSkins`).
+  Un skin est une fiche de `Config.WeaponSkins` ; un skin « Modele » se range dans
+  `ReplicatedStorage.Assets.Armes.<Arme>.<Model>` et reste « bientôt » tant que ce
+  modèle n'est pas importé.
 - **Boutique** : 4 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur). Pas de caisse aléatoire.
@@ -194,7 +201,7 @@ renvoie `Spawns`, `Zones` et `PayloadPath`, puis une ligne dans `MapBuilder.Maps
 
 - **Tutoriel du contremaître** (`OnboardingService`, `client/Controllers/Tutorial`) : à la première connexion, le contremaître de la Place du Port fait faire trois gestes (courir et sauter, tirer sur trois mannequins, entrer dans le cercle JOUER), avec une bulle et une flèche. Bouton « Passer » à tout moment.
 - **Première partie** : mode caché `Premiere` (4 min, Prise de chantier) contre des bots faciles (`BotService.skill = 0.45`). À la fin : niveau 2 garanti et le *Casque d'apprenti* offert, puis retour au port.
-- **Onglets qui s'allument** : Casier après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
+- **Onglets qui s'allument** : Casier et Armurerie après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
 - **Onglet Réglages** : sensibilité de la souris, volume des effets, mode économie (moins de confettis, sans ombres ni contours), mode daltonien (la Fanfare Rouge en orange). Gardés dans la sauvegarde.
 - **Statistiques Roblox** (`Analytics`) : entonnoir du tutoriel (Creator Dashboard > Analytics > Onboarding), entrées et sorties de Pièces et de Sardines (Economy), fins de partie (`FinDePartie` : mode, classe, victoire). Rien n'est envoyé depuis Studio.
 - **Anti-AFK** : 60 s sans bouger ni tirer en partie (temps mort exclu), avertissement à 45 s, puis retour au port sans récompense et un bot prend la place (`Config.Match.AfkTimeout`).
@@ -246,7 +253,7 @@ src/client/                 StarterPlayerScripts.Client
   Controllers/Ability       Capacités des six classes (partie client)
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
-  Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe, Groupe
+  Controllers/Menu          Menu à onglets : Casier, Armurerie, Boutique, Missions, Passe, Groupe
   Controllers/ItemPreview   Aperçu 3D des chapeaux et peintures (ViewportFrame)
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox

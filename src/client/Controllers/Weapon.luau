@@ -202,8 +202,17 @@ local function buildViewmodel()
 	local material = if typeof(paintMaterial) == "string" then (Enum.Material :: any)[paintMaterial] else nil
 	local rarityId = localPlayer:GetAttribute("WeaponRarity")
 	local rarity = Config.WeaponRarities[rarityId] or Config.WeaponRarities[Config.DefaultWeaponRarity]
-	local spec = (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil) or VIEW[id]
+	-- Skin choisi à l'Armurerie ; un skin « Modele » peut avoir son propre réglage
+	-- d'affichage (IMPORTED_VIEW["<Arme>_<Skin>"]), sinon celui de l'arme.
+	local skinId = localPlayer:GetAttribute("WeaponSkin")
+	local weaponSkin = if typeof(skinId) == "string" then skinId else nil
+	local spec = (
+		if WeaponModels.hasImport(id, weaponSkin)
+			then IMPORTED_VIEW[id .. "_" .. tostring(weaponSkin)] or IMPORTED_VIEW[id]
+			else nil
+	) or VIEW[id]
 	local model = WeaponModels.build(id, def, {
+		skin = weaponSkin,
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,
 		scale = if spec then spec.Scale else 1,
@@ -999,7 +1008,7 @@ function Weapon.init()
 		buildViewmodel()
 		buildMelee()
 	end)
-	for _, attribute in { "PaintColor", "WeaponRarity" } do
+	for _, attribute in { "PaintColor", "WeaponRarity", "WeaponSkin" } do
 		Players.LocalPlayer:GetAttributeChangedSignal(attribute):Connect(function()
 			if LocalCharacter.character then
 				buildViewmodel()

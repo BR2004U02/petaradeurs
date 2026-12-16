@@ -233,6 +233,25 @@ Schema.Types = {
 			{ Key = "TracerColor", Type = "color", Label = "Couleur de la traçante", Group = "Effets" },
 		},
 	},
+	WeaponSkin = {
+		Label = "Skin d'arme",
+		Source = "WeaponSkins",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 30, Required = true },
+			int("Order", "Ordre dans l'Armurerie", "Général", 1, 99),
+			{
+				Key = "Source",
+				Type = "enum",
+				Label = "Source du modèle 3D",
+				Group = "Modèle",
+				Options = { "Pieces", "Meshy", "Modele" },
+				Required = true,
+			},
+			{ Key = "Model", Type = "text", Label = "Nom du modèle importé", Group = "Modèle", MaxLength = 40 },
+			{ Key = "Weapon", Type = "ref", Label = "Réservé à l'arme", Group = "Modèle", Ref = "Weapon" },
+			{ Key = "Description", Type = "text", Label = "Phrase", Group = "Général", MaxLength = 120 },
+		},
+	},
 	Ability = {
 		Label = "Capacité",
 		Source = "Abilities",
