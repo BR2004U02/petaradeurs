@@ -68,8 +68,8 @@ Config.Movement = {
 -- repère de l'arme vue à l'écran (x à droite, y en haut, z vers l'arrière).
 ----------------------------------------------------------------------
 Config.Viewmodel = {
-	RightElbow = Vector3.new(0.45, -1.0, 1.15), -- direction main droite → coude (bas à droite, vers soi)
-	LeftElbow = Vector3.new(-0.75, -1.0, 1.1), -- main gauche → coude (bas à gauche)
+	RightElbow = Vector3.new(0.55, -1.0, 1.1), -- direction main droite → coude (bas à droite, vers soi)
+	LeftElbow = Vector3.new(-1.15, -0.9, 0.85), -- main gauche → coude : bien ouvert vers la gauche
 	ForearmLength = 2.2,
 	SleeveWidth = 0.46,
 	SleeveDarken = 0.25, -- manche : couleur de l'équipe assombrie
@@ -77,6 +77,60 @@ Config.Viewmodel = {
 	CuffColor = Color3.fromRGB(45, 42, 50),
 	GloveSize = Vector3.new(0.5, 0.52, 0.5),
 	GloveColor = Color3.fromRGB(245, 240, 228),
+}
+
+-- Prise en main des armes importées, arme par arme (référence : document
+-- « Armes : taille, prise en main et animations », lien dans le README).
+-- Repère de l'arme : origine en haut de la poignée, canon vers -Z, Y vers le
+-- haut, X vers la droite ; mains en studs du modèle d'origine (avant Scale).
+-- Anchor : position de la poignée à l'écran (repère de la caméra).
+-- LeftHand absent : arme tenue à une main.
+Config.WeaponHolds = {
+	Rivets = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.05, -1.05, -2.3),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.12), -- poignée
+		LeftHand = Vector3.new(0, 0.2, -1.75), -- sous le garde-main, devant le chargeur
+		ReloadHand = Vector3.new(0, -0.85, -1.2), -- bas du chargeur
+	},
+	Piston = {
+		Scale = 0.84,
+		Anchor = Vector3.new(0.95, -0.95, -2.3),
+		Rotation = Vector3.new(0, 5, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.3, 0.25), -- poignée pistolet
+		LeftHand = Vector3.new(0, 0.05, -1.5), -- sous le fût, derrière le piston
+	},
+	Manivelle = {
+		Scale = 1.25, -- +60 % (voir le document)
+		Anchor = Vector3.new(1.2, -1.55, -3.3),
+		Rotation = Vector3.new(0, 8, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, 0.15, 0.7), -- arrière du corps, près de la manivelle
+		LeftHand = Vector3.new(-0.8, -0.05, -0.9), -- flanc gauche, sous les canons
+		LeftElbow = Vector3.new(-0.9, -1.0, 0.7),
+	},
+	Pansements = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.0, -1.0, -2.2),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.22),
+		LeftHand = Vector3.new(0, -0.15, -1.35), -- sous l'avant du canon
+	},
+	Petards = {
+		Scale = 1.47, -- +70 %
+		Anchor = Vector3.new(1.4, -1.8, -3.1),
+		Rotation = Vector3.new(0, 4, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
+		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
+		LeftElbow = Vector3.new(-1.1, -1.0, 0.7),
+	},
+	Bouchons = {
+		Scale = 0.936,
+		Anchor = Vector3.new(0.75, -0.85, -2.2),
+		Rotation = Vector3.new(0, 6, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.2), -- pistolet : une seule main
+		RightElbow = Vector3.new(0.35, -0.8, 1.3),
+	},
 }
 
 ----------------------------------------------------------------------

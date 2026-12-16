@@ -125,7 +125,8 @@ type ViewSpec = {
 	Anchor: CFrame, -- à la hanche, dans le repère de la caméra
 	Scale: number,
 	RightHand: Vector3,
-	LeftHand: Vector3,
+	LeftHand: Vector3?, -- nil : arme tenue à une main
+	ReloadHand: Vector3?, -- où va la main gauche pendant le rechargement (chargeur)
 	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme, échelle comprise), pour épauler
 	RightElbow: Vector3?, -- direction main → coude (sinon Config.Viewmodel)
 	LeftElbow: Vector3?,
@@ -139,45 +140,27 @@ local VIEW: { [string]: ViewSpec } = {
 	},
 }
 
--- Modèles importés (origine à la poignée, canon vers -Z) : placement à l'écran.
-local IMPORTED_VIEW: { [string]: ViewSpec } = {
-	Rivets = {
-		Anchor = CFrame.new(0.9, -0.95, -2.2),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.05, -0.3, -1.1),
-	},
-	Piston = {
-		Anchor = CFrame.new(0.85, -0.9, -2.1),
-		Scale = 0.84,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.05, -0.3, -1.6),
-	},
-	Manivelle = {
-		Anchor = CFrame.new(1.05, -1.25, -2.7),
-		Scale = 0.78,
-		RightHand = Vector3.new(0.1, -0.15, 0.25),
-		LeftHand = Vector3.new(-0.25, 0.4, -0.25),
-	},
-	Pansements = {
-		Anchor = CFrame.new(0.9, -0.95, -2.1),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.15, -0.3, -0.5),
-	},
-	Petards = {
-		Anchor = CFrame.new(0.95, -1, -2.4),
-		Scale = 0.864,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.1, -0.3, -1.1),
-	},
-	Bouchons = {
-		Anchor = CFrame.new(0.85, -0.9, -2.1),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.2, -0.3, 0),
-	},
-}
+-- Modèles importés (origine à la poignée, canon vers -Z) : taille, placement
+-- et prise des mains dans Config.WeaponHolds.
+local function importedView(id: string): ViewSpec?
+	local h = Config.WeaponHolds[id]
+	if not h then
+		return nil
+	end
+	return {
+		Anchor = CFrame.new(h.Anchor) * CFrame.Angles(
+			math.rad(h.Rotation and h.Rotation.X or 0),
+			math.rad(h.Rotation and h.Rotation.Y or 0),
+			math.rad(h.Rotation and h.Rotation.Z or 0)
+		),
+		Scale = h.Scale,
+		RightHand = h.RightHand,
+		LeftHand = h.LeftHand,
+		ReloadHand = h.ReloadHand,
+		RightElbow = h.RightElbow,
+		LeftElbow = h.LeftElbow,
+	}
+end
 
 local viewSpec: ViewSpec? = nil
 local vmParts: { BasePart } = {}
@@ -197,38 +180,51 @@ local function between(from: Vector3, to: Vector3): (CFrame, number)
 	return CFrame.lookAt((from + to) / 2, to, up), dir.Magnitude
 end
 
-local function buildArm(model: Model, side: string, hand: Vector3, elbowDir: Vector3, sleeve: Color3)
+local function buildArm(model: Model, side: string, hand: Vector3, elbowDir: Vector3, sleeve: Color3): { BasePart }
 	local elbow = hand + elbowDir.Unit * A.ForearmLength
 	local cuffAt = hand + elbowDir.Unit * (A.GloveSize.Z * 0.5 + A.CuffLength * 0.5)
 	local sleeveStart = hand + elbowDir.Unit * (A.GloveSize.Z * 0.5 + A.CuffLength)
 	local cf, length = between(sleeveStart, elbow)
-	vmPart(model, "Manche" .. side, Vector3.new(A.SleeveWidth, A.SleeveWidth, length), cf, sleeve)
+	local parts = {}
+	table.insert(parts, vmPart(model, "Manche" .. side, Vector3.new(A.SleeveWidth, A.SleeveWidth, length), cf, sleeve))
 	local cuff, cuffLength =
 		between(cuffAt - elbowDir.Unit * A.CuffLength * 0.5, cuffAt + elbowDir.Unit * A.CuffLength * 0.5)
-	vmPart(
-		model,
-		"Poignet" .. side,
-		Vector3.new(A.SleeveWidth * 1.08, A.SleeveWidth * 1.08, cuffLength),
-		cuff,
-		A.CuffColor
+	table.insert(
+		parts,
+		vmPart(
+			model,
+			"Poignet" .. side,
+			Vector3.new(A.SleeveWidth * 1.08, A.SleeveWidth * 1.08, cuffLength),
+			cuff,
+			A.CuffColor
+		)
 	)
 	-- Le gant suit l'axe de l'avant-bras ; les doigts referment la prise.
 	local glove = CFrame.lookAt(hand, hand - elbowDir, Vector3.yAxis)
-	vmPart(model, "Main" .. side, A.GloveSize, glove, A.GloveColor)
-	vmPart(
-		model,
-		"Doigts" .. side,
-		Vector3.new(A.GloveSize.X * 0.9, A.GloveSize.Y * 0.45, A.GloveSize.Z * 0.55),
-		glove * CFrame.new(0, A.GloveSize.Y * 0.35, -A.GloveSize.Z * 0.55),
-		A.GloveColor
+	table.insert(parts, vmPart(model, "Main" .. side, A.GloveSize, glove, A.GloveColor))
+	table.insert(
+		parts,
+		vmPart(
+			model,
+			"Doigts" .. side,
+			Vector3.new(A.GloveSize.X * 0.9, A.GloveSize.Y * 0.45, A.GloveSize.Z * 0.55),
+			glove * CFrame.new(0, A.GloveSize.Y * 0.35, -A.GloveSize.Z * 0.55),
+			A.GloveColor
+		)
 	)
+	return parts
 end
 
 local function buildArms(model: Model, view: ViewSpec, teamColor: Color3)
 	local s = view.Scale
 	local sleeve = teamColor:Lerp(Color3.new(0, 0, 0), A.SleeveDarken)
 	buildArm(model, "Droite", view.RightHand * s, view.RightElbow or A.RightElbow, sleeve)
-	buildArm(model, "Gauche", view.LeftHand * s, view.LeftElbow or A.LeftElbow, sleeve)
+	if view.LeftHand then
+		-- La main gauche peut aller chercher le chargeur pendant le rechargement.
+		for _, part in buildArm(model, "Gauche", view.LeftHand * s, view.LeftElbow or A.LeftElbow, sleeve) do
+			part:SetAttribute("Role", "LeftHand")
+		end
+	end
 end
 
 local function buildViewmodel()
@@ -252,7 +248,7 @@ local function buildViewmodel()
 	local material = if typeof(paintMaterial) == "string" then (Enum.Material :: any)[paintMaterial] else nil
 	local rarityId = localPlayer:GetAttribute("WeaponRarity")
 	local rarity = Config.WeaponRarities[rarityId] or Config.WeaponRarities[Config.DefaultWeaponRarity]
-	local spec = (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil) or VIEW[id]
+	local spec = (if WeaponModels.hasImport(id) then importedView(id) else nil) or VIEW[id]
 	local model = WeaponModels.build(id, def, {
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,
@@ -473,6 +469,14 @@ local function animatedOffset(part: BasePart, offset: CFrame, def, scale: number
 		-- Le chargeur tombe, puis un neuf remonte et claque.
 		local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
 		return CFrame.new(0, -(anim.MagazineDrop or 1) * scale * easeInOut(out), 0) * offset
+	elseif role == "LeftHand" and reload and viewSpec and viewSpec.ReloadHand and viewSpec.LeftHand then
+		-- La main gauche va saisir le chargeur, descend avec lui, en remonte un
+		-- neuf, puis revient sous le canon.
+		local grab = math.clamp(reload / 0.1, 0, 1) - math.clamp((reload - 0.85) / 0.15, 0, 1)
+		local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
+		local reach = (viewSpec.ReloadHand - viewSpec.LeftHand) * scale * easeInOut(grab)
+		local drop = Vector3.new(0, -(anim.MagazineDrop or 1) * scale * easeInOut(out), 0)
+		return CFrame.new(reach + drop) * offset
 	end
 	return offset
 end
