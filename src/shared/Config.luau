@@ -68,15 +68,11 @@ Config.Movement = {
 -- repère de l'arme vue à l'écran (x à droite, y en haut, z vers l'arrière).
 ----------------------------------------------------------------------
 Config.Viewmodel = {
-	RightElbow = Vector3.new(0.55, -1.0, 1.1), -- direction main droite → coude (bas à droite, vers soi)
-	LeftElbow = Vector3.new(-1.15, -0.9, 0.85), -- main gauche → coude : bien ouvert vers la gauche
-	ForearmLength = 2.2,
-	SleeveWidth = 0.46,
-	SleeveDarken = 0.25, -- manche : couleur de l'équipe assombrie
-	CuffLength = 0.16,
-	CuffColor = Color3.fromRGB(45, 42, 50),
-	GloveSize = Vector3.new(0.5, 0.52, 0.5),
-	GloveColor = Color3.fromRGB(245, 240, 228),
+	ArmScale = 0.75, -- bras de l'avatar à l'écran (1 = taille du personnage)
+	ArmBend = 0.85, -- distance main → épaule au repos, en part de la longueur du bras (coude plié)
+	RightShoulder = Vector3.new(0.9, -1.4, 0.3), -- épaule droite « anatomique », sous la caméra
+	LeftShoulder = Vector3.new(-0.9, -1.4, 0.3),
+	ElbowOut = 0.6, -- le coude part vers l'extérieur (0) ou vers le bas seulement
 }
 
 -- Prise en main des armes importées, arme par arme (référence : document
@@ -107,7 +103,6 @@ Config.WeaponHolds = {
 		Rotation = Vector3.new(0, 8, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
 		RightHand = Vector3.new(0, 0.15, 0.7), -- arrière du corps, près de la manivelle
 		LeftHand = Vector3.new(-0.8, -0.05, -0.9), -- flanc gauche, sous les canons
-		LeftElbow = Vector3.new(-0.9, -1.0, 0.7),
 	},
 	Pansements = {
 		Scale = 0.936,
@@ -122,14 +117,12 @@ Config.WeaponHolds = {
 		Rotation = Vector3.new(0, 4, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
 		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
 		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
-		LeftElbow = Vector3.new(-1.1, -1.0, 0.7),
 	},
 	Bouchons = {
 		Scale = 0.936,
 		Anchor = Vector3.new(0.75, -0.85, -2.2),
 		Rotation = Vector3.new(0, 6, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
 		RightHand = Vector3.new(0, -0.35, 0.2), -- pistolet : une seule main
-		RightElbow = Vector3.new(0.35, -0.8, 1.3),
 	},
 }
 
