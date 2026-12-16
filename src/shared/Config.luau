@@ -425,6 +425,13 @@ Config.Debug = {
 	-- La sauvegarde en ligne n'est ni lue ni touchée. Mettre false pour tester
 	-- avec son vrai profil (ou le parcours d'un nouveau joueur).
 	StudioMaxLevel = true,
+	-- Ce que contient en plus ce profil de test (Studio seulement, jamais sauvegardé) :
+	-- tous les cosmétiques, toutes les classes au niveau de classe max, le passe premium
+	-- complet, et de quoi tout acheter. Au niveau max, la partie suivante fait passer
+	-- un prestige (pour le tester) ; StudioPrestige fixe le prestige de départ.
+	StudioCoins = 100000,
+	StudioSardines = 100000,
+	StudioPrestige = 1,
 }
 
 ----------------------------------------------------------------------

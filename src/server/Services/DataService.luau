@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Signal = require(Shared.Signal)
 local Progression = require(Shared.Progression)
+local Catalog = require(Shared.Catalog)
 
 local DataService = {}
 DataService.Loaded = Signal.new() -- (player, data)
@@ -162,16 +163,39 @@ local function tryLoad(player: Player, steal: boolean): Data?
 	return nil
 end
 
--- Profil de test de Studio (Config.Debug.StudioMaxLevel) : niveau max, rien à débloquer.
+-- Profil de test de Studio (Config.Debug.StudioMaxLevel) : tout est débloqué pour tester
+-- cosmétiques, classes, passe et prestige. Gardé en mémoire, jamais sauvegardé.
 local function studioProfile(): Data
+	local debug = Config.Debug
 	local data = defaultData()
 	data.xp = Progression.totalXpForLevel(Config.Progression.MaxLevel)
+	data.prestige = debug.StudioPrestige or 0
+	data.coins = debug.StudioCoins or 0
+	data.sardines = debug.StudioSardines or 0
 	data.tutorialDone = true
 	local unlocks = 0
 	for _, matches in Config.Onboarding.TabUnlocks do
 		unlocks = math.max(unlocks, matches)
 	end
 	data.stats.matches = unlocks
+	-- Tous les cosmétiques du catalogue (boutique, passe, connexion, accueil).
+	for _, item in Catalog.Items do
+		data.owned[item.Id] = true
+	end
+	-- Toutes les classes au niveau de classe max.
+	local classXp = Progression.totalClassXpForLevel(Config.Progression.MaxClassLevel)
+	for className in Config.Classes do
+		data.classXp[className] = classXp
+	end
+	-- Passe premium de la saison en cours, tous les paliers atteints et déjà reçus.
+	local tiers = Config.Season.Tiers
+	data.pass = {
+		season = Config.Season.Id,
+		xp = tiers * Config.Season.TierXp,
+		premium = true,
+		free = tiers,
+		prem = tiers,
+	}
 	return data
 end
 
