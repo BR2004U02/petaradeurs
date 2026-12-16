@@ -112,4 +112,33 @@ function MatchPlanner.splitTeams(groups: { { size: number } }, startRed: number?
 	return result
 end
 
+-- Choisit la carte de la prochaine partie.
+-- ids : Id des cartes, dans l'ordre de la rotation ; current : index de la carte en place (0 = aucune) ;
+-- mustChange : la carte en place a déjà servi ; lastPlayed : Id de la dernière carte jouée par
+-- chaque joueur prêt. On évite la carte que le plus de joueurs viennent de faire ; à égalité, on
+-- garde la carte en place si elle n'a pas servi, sinon la suivante dans la rotation.
+-- Chaque partie a son propre serveur : sans cet historique, on retomberait toujours sur la première carte.
+function MatchPlanner.chooseMap(ids: { string }, current: number, mustChange: boolean, lastPlayed: { string }): number
+	local n = #ids
+	if n == 0 then
+		return 0
+	end
+	local seen = {}
+	for _, id in lastPlayed do
+		seen[id] = (seen[id] or 0) + 1
+	end
+	local best, bestScore = 0, math.huge
+	local start = if current >= 1 and current <= n and not mustChange then current else (current % n) + 1
+	for step = 0, n - 1 do
+		local index = ((start - 1 + step) % n) + 1
+		if not (mustChange and index == current and n > 1) then
+			local score = seen[ids[index]] or 0
+			if score < bestScore then
+				best, bestScore = index, score
+			end
+		end
+	end
+	return best
+end
+
 return MatchPlanner
