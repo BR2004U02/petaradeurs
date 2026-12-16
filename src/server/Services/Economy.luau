@@ -56,7 +56,7 @@ local function apply(player: Player, data: any, reward: { [string]: any }, notes
 			if data.owned[item.Id] then
 				local refund = 100 * Catalog.rarityRank(item)
 				data.coins += refund
-				table.insert(notes, item.Name .. " déjà possédé : +" .. refund .. " 🪙")
+				table.insert(notes, item.Name .. " déjà possédé : +" .. refund .. " 💰")
 			else
 				data.owned[item.Id] = true
 			end

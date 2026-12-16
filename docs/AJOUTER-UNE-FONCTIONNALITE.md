@@ -133,11 +133,21 @@ test des trois modes, perf mobile (mode économie).
   `Settings.apply`, nettoyage serveur dans `MetaService` (`SaveSettings`), défaut
   dans `DataService`.
 
+- Interface : l'emoji 🪙 (et les emojis récents en général) ne s'affiche pas dans
+  Roblox. Pour les Pièces, utiliser 💰 dans un texte, ou l'icône dessinée
+  `coinIcon` du Menu. Une `ScrollingFrame` reçoit toujours un `UIPadding` d'au moins
+  l'épaisseur des contours (`UIStroke`), sinon les bords des cases sont rognés.
+  `tests/menu.test.luau` construit chaque écran du Casier et de la Boutique avec de
+  vraies instances : y ajouter les nouveaux cas.
+
 ### 3.8 Un produit Robux ou un objet de boutique
 
 Produit développeur créé dans le Creator Hub (prix choisi par BRU), ID dans
 `Config.Products`, nom traduit dans le Creator Hub (Localisation > Produits) et
-dans `Lang.EN`. Jamais de caisse aléatoire payante : la progression donne de la
+dans `Lang.EN`. Un nouveau cosmétique (chapeau ou peinture) reçoit sa phrase dans
+`DESCRIPTIONS` de `Catalog.luau` (traduite dans `Lang.EN`) ; son aperçu 3D du Casier
+et de la Boutique (`ItemPreview.luau`) se construit tout seul à partir de ses pièces.
+Jamais de caisse aléatoire payante : la progression donne de la
 variété, pas de la puissance.
 
 ## 4. Vérifier et publier

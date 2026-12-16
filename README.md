@@ -110,10 +110,15 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
 
 - **Casier** : chapeaux et peintures d'arme, équipés classe par classe. Un chapeau
   remplace le couvre-chef de la classe ; le corps garde sa silhouette pour qu'on
-  reconnaisse la classe de loin. 21 chapeaux et 17 peintures (`src/shared/Catalog.luau`).
+  reconnaisse la classe de loin. 22 chapeaux et 17 peintures (`src/shared/Catalog.luau`).
+  Présentoir : en haut le chapeau et la peinture portés, en dessous les tuiles des
+  objets (vrai modèle 3D, rareté, cadenas), à droite la fiche de l'objet choisi
+  (modèle qui tourne et se fait pivoter au doigt, phrase, provenance, Équiper).
 - **Boutique** : 4 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur). Pas de caisse aléatoire.
+  La fiche de gauche montre l'objet choisi en 3D avec ses prix ; la liste du jour
+  à droite permet d'acheter directement.
 - **Missions** : 3 du jour, 3 de la semaine, une par classe (XP de classe),
   et la récompense de connexion sur 7 jours. Elles se valident toutes seules.
 - **Passe** : 50 paliers, piste gratuite et piste premium (800 Sardines d'or).
@@ -230,6 +235,7 @@ src/client/                 StarterPlayerScripts.Client
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
   Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe, Groupe
+  Controllers/ItemPreview   Aperçu 3D des chapeaux et peintures (ViewportFrame)
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox
 ```

@@ -1,0 +1,215 @@
+--[[
+	ItemPreview : le vrai modèle 3D d'un objet du Casier, affiché dans l'interface
+	(ViewportFrame). Chapeaux : les pièces décrites dans Shared.Catalog ; peintures :
+	l'arme peinte (celle de la classe si on la connaît, sinon un petit blaster).
+
+	ItemPreview.mount(parent, item, props, options) renvoie le ViewportFrame.
+	options.spin : le modèle tourne doucement ; options.drag : on le fait tourner
+	en glissant (souris ou doigt). Une seule boucle anime tous les aperçus visibles.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local WeaponModels = require(Shared.WeaponModels)
+
+local ItemPreview = {}
+
+export type Options = {
+	spin: boolean?,
+	drag: boolean?,
+	weaponId: string?, -- arme à peindre pour un aperçu de peinture
+}
+
+type View = {
+	frame: ViewportFrame,
+	camera: Camera,
+	center: Vector3,
+	distance: number,
+	yaw: number,
+	pitch: number,
+	spin: boolean,
+	dragging: boolean,
+	idle: number, -- secondes depuis le dernier glissement (reprise de la rotation)
+}
+
+local SPIN_SPEED = 0.6 -- radians par seconde
+local DRAG_SPEED = 0.012 -- radians par pixel
+local FOV = 30
+
+local views: { View } = {}
+local looping = false
+
+local function anchor(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
+local function hatModel(item: any): Model
+	local model = Instance.new("Model")
+	for i, spec in item.Parts or {} do
+		local p = Instance.new("Part")
+		p.Name = "Cosmetique" .. i
+		if spec.shape then
+			p.Shape = (Enum.PartType :: any)[spec.shape]
+		end
+		p.Size = spec.size
+		p.Color = spec.color
+		p.Material = Enum.Material.SmoothPlastic
+		if spec.material and (Enum.Material :: any)[spec.material] then
+			p.Material = (Enum.Material :: any)[spec.material]
+		end
+		p.Transparency = spec.transparency or 0
+		p.CFrame = spec.offset
+		anchor(p)
+		p.Parent = model
+	end
+	return model
+end
+
+local function paintModel(item: any, weaponId: string?): Model
+	local id = if weaponId and Config.Weapons[weaponId] then weaponId else "Apercu"
+	local material = if item.Material then (Enum.Material :: any)[item.Material] else nil
+	local model = WeaponModels.build(id, Config.Weapons[id] or {}, {
+		paint = item.Color,
+		paintMaterial = material,
+	})
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local offset = part:GetAttribute("Offset")
+			if typeof(offset) == "CFrame" then
+				part.CFrame = offset
+			end
+			anchor(part)
+		end
+	end
+	return model
+end
+
+function ItemPreview.buildModel(item: any, weaponId: string?): Model
+	if item.Kind == "Chapeau" then
+		return hatModel(item)
+	end
+	return paintModel(item, weaponId)
+end
+
+local function place(view: View)
+	local rot = CFrame.Angles(0, view.yaw, 0) * CFrame.Angles(-view.pitch, 0, 0)
+	local eye = view.center + rot:VectorToWorldSpace(Vector3.new(0, 0, view.distance))
+	view.camera.CFrame = CFrame.lookAt(eye, view.center)
+end
+
+local function startLoop()
+	if looping then
+		return
+	end
+	looping = true
+	RunService.RenderStepped:Connect(function(dt)
+		for i = #views, 1, -1 do
+			local view = views[i]
+			if not view.frame.Parent then
+				table.remove(views, i)
+			elseif view.spin and not view.dragging then
+				view.idle += dt
+				if view.idle > 1.5 then
+					view.yaw += dt * SPIN_SPEED
+					place(view)
+				end
+			end
+		end
+	end)
+end
+
+local function enableDrag(view: View)
+	local last: Vector3? = nil
+	view.frame.Active = true
+	view.frame.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			view.dragging = true
+			last = input.Position
+		end
+	end)
+	local moved = UserInputService.InputChanged:Connect(function(input)
+		if not view.dragging or not last then
+			return
+		end
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+			local delta = input.Position - last
+			last = input.Position
+			view.yaw -= delta.X * DRAG_SPEED
+			view.pitch = math.clamp(view.pitch + delta.Y * DRAG_SPEED, -0.2, 1.1)
+			view.idle = 0
+			place(view)
+		end
+	end)
+	local ended = UserInputService.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			view.dragging = false
+			last = nil
+		end
+	end)
+	view.frame.Destroying:Connect(function()
+		moved:Disconnect()
+		ended:Disconnect()
+	end)
+end
+
+function ItemPreview.mount(parent: Instance, item: any, props: { [string]: any }, options: Options?): ViewportFrame
+	local opts = options or {}
+	local frame = Instance.new("ViewportFrame")
+	frame.Name = "Apercu"
+	frame.BackgroundTransparency = 1
+	frame.Ambient = Color3.fromRGB(165, 160, 170)
+	frame.LightColor = Color3.fromRGB(255, 250, 240)
+	frame.LightDirection = Vector3.new(-0.6, -1, -0.8)
+	for k, v in props do
+		(frame :: any)[k] = v
+	end
+
+	local world = Instance.new("WorldModel")
+	world.Parent = frame
+	local model = ItemPreview.buildModel(item, opts.weaponId)
+	model.Parent = world
+
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FOV
+	camera.Parent = frame
+	frame.CurrentCamera = camera
+
+	local box, size = model:GetBoundingBox()
+	local radius = math.max(size.Magnitude / 2, 0.5)
+	local view: View = {
+		frame = frame,
+		camera = camera,
+		center = box.Position,
+		distance = radius / math.sin(math.rad(FOV / 2)) * 1.02,
+		yaw = if item.Kind == "Chapeau" then 0.55 else 2.2,
+		pitch = if item.Kind == "Chapeau" then 0.42 else 0.3,
+		spin = opts.spin == true,
+		dragging = false,
+		idle = 2,
+	}
+	place(view)
+	frame.Parent = parent
+	if view.spin or opts.drag then
+		table.insert(views, view)
+		startLoop()
+	end
+	if opts.drag then
+		enableDrag(view)
+	end
+	return frame
+end
+
+return ItemPreview

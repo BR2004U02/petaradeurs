@@ -583,7 +583,7 @@ local function buildBand()
 		Position = UDim2.fromOffset(180, 6),
 		Size = UDim2.fromOffset(114, 30),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "🪙 0  🐟 0",
+		Text = "💰 0  🐟 0",
 	})
 	refs.band = band
 end
@@ -1318,7 +1318,7 @@ function Hud.update(alive: boolean)
 	refs.bandXp.Size =
 		UDim2.fromScale(if need > 0 then math.clamp((player:GetAttribute("LevelXp") or 0) / need, 0, 1) else 1, 1)
 	refs.bandMoney.Text =
-		string.format("🪙 %d  🐟 %d", player:GetAttribute("Coins") or 0, player:GetAttribute("Sardines") or 0)
+		string.format("💰 %d  🐟 %d", player:GetAttribute("Coins") or 0, player:GetAttribute("Sardines") or 0)
 	if refs.picker.Visible then
 		Hud.refreshClasses()
 	end
