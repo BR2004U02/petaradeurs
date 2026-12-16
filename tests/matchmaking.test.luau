@@ -83,20 +83,24 @@ end
 check(math.abs(red - blue) <= 1, string.format("équipes équilibrées %d/%d", red, blue))
 check(MatchPlanner.splitTeams({ { size = 4 } })[1] ~= nil, "un groupe seul a une équipe")
 
--- Choix de la carte : ne pas refaire la carte qu'on vient de jouer
-local ids = { "PortFrites", "Saucisserie", "Foire" }
-check(MatchPlanner.chooseMap(ids, 1, false, {}) == 1, "carte en place gardée sans historique")
-check(MatchPlanner.chooseMap(ids, 1, false, { "PortFrites" }) == 2, "nouveau serveur : on quitte Port-Frites")
-check(MatchPlanner.chooseMap(ids, 2, false, { "Saucisserie" }) == 3, "on passe à la suivante")
-check(MatchPlanner.chooseMap(ids, 1, true, {}) == 2, "rejouer : carte suivante")
-check(MatchPlanner.chooseMap(ids, 3, true, {}) == 1, "rejouer : la rotation boucle")
-check(MatchPlanner.chooseMap(ids, 1, true, { "Saucisserie" }) == 3, "rejouer sans refaire sa dernière carte")
-check(
-	MatchPlanner.chooseMap(ids, 1, false, { "PortFrites", "PortFrites", "Foire" }) == 2,
-	"la carte la moins jouée en dernier par le groupe"
-)
-check(MatchPlanner.chooseMap(ids, 0, false, {}) == 1, "aucune carte en place : la première")
-check(MatchPlanner.chooseMap({ "Seule" }, 1, true, { "Seule" }) == 1, "une seule carte : on la garde")
+-- Choix de la carte : tirage au hasard, jamais deux fois de suite la même sur un serveur
+local seen = {}
+for _ = 1, 300 do
+	local index = MatchPlanner.randomMap(3)
+	seen[index] = true
+	check(index >= 1 and index <= 3, "carte tirée dans la liste")
+end
+check(seen[1] and seen[2] and seen[3], "les trois cartes sortent")
+for avoid = 1, 3 do
+	for roll = 1, 2 do
+		local index = MatchPlanner.randomMap(3, avoid, function()
+			return roll
+		end)
+		check(index ~= avoid and index >= 1 and index <= 3, "rejouer : jamais la même carte")
+	end
+end
+check(MatchPlanner.randomMap(1, 1) == 1, "une seule carte : on la garde")
+check(MatchPlanner.randomMap(0) == 0, "aucune carte")
 
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

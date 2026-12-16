@@ -266,10 +266,6 @@ local function joinMatch(player: Player, team: string)
 	player.Team = teamObjects[team]
 	statFor(player.DisplayName, team, false)
 	ProgressionService.joined(player)
-	local def = MapBuilder.Maps[state.mapIndex]
-	DataService.update(player, function(data)
-		data.lastMap = if def then def.Id else ""
-	end)
 	spawnInMatch(player)
 end
 
@@ -326,21 +322,9 @@ local function loadMap(index: number)
 end
 
 local function startMatch(ready: { Player })
-	-- Rotation des cartes : chaque partie a souvent son propre serveur, donc on se fie aussi
-	-- à la dernière carte jouée par chaque joueur pour ne pas la refaire.
-	local ids, lastPlayed = {}, {}
-	for _, def in MapBuilder.Maps do
-		table.insert(ids, def.Id)
-	end
-	for _, player in ready do
-		local data = DataService.get(player)
-		if data and data.lastMap ~= "" then
-			table.insert(lastPlayed, data.lastMap)
-		end
-	end
-	local nextIndex = MatchPlanner.chooseMap(ids, state.mapIndex, state.mapPlayed, lastPlayed)
-	if nextIndex ~= state.mapIndex then
-		loadMap(nextIndex)
+	-- Carte tirée au hasard ; en rejouant sur le même serveur, jamais deux fois la même d'affilée.
+	if state.mapPlayed or state.mapIndex == 0 then
+		loadMap(MatchPlanner.randomMap(#MapBuilder.Maps, state.mapIndex))
 	end
 	state.mapPlayed = true
 	local mode = applyMode(pickMode(ready))
@@ -387,11 +371,7 @@ local function startMatch(ready: { Player })
 			teamOf[player] = teams[i]
 		end
 	end
-	local mapId = MapBuilder.Maps[state.mapIndex].Id
 	for _, player in ready do
-		DataService.update(player, function(data)
-			data.lastMap = mapId
-		end)
 		local team = if mode.Kind == "FFA" then "Melee" else teamOf[player]
 		player:SetAttribute("InMatch", true)
 		player.Neutral = team == "Melee"
@@ -1164,7 +1144,7 @@ function GameService.init()
 	createTeams()
 	-- La Place du Port (rôle lobby) n'a pas besoin de carte de combat : moins de pièces à charger.
 	if Places.role() ~= "lobby" then
-		loadMap(1)
+		loadMap(MatchPlanner.randomMap(#MapBuilder.Maps)) -- chaque serveur de partie démarre sur une carte au hasard
 	end
 	state.lobby = MapBuilder.buildLobby()
 	PayloadMode.Pushed:Connect(function(info: Combatants.Info)
