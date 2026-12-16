@@ -205,6 +205,18 @@ check(not ShopService.equip(player, "Bagarreur", "Chaussures", nil), "emplacemen
 ShopService.equip(player, "Bagarreur", item.Kind, nil)
 check(ShopService.lookFor(player, "Bagarreur")[item.Kind] == nil, "retirer un objet")
 
+-- Rareté de l'arme : niveau d'amélioration sauvegardé, ou test Studio
+check(ShopService.weaponRarity(player, "Bagarreur") == "Commun", "arme Commune par défaut")
+data.weaponLevels.Rivets = 5
+check(ShopService.lookFor(player, "Bagarreur").Rarete == "Legendaire", "niveau 5 = Légendaire")
+check(ShopService.weaponRarity(player, "Pistonneur") == "Commun", "le niveau est propre à chaque arme")
+H.workspaceAttributes.TestRarete = "Rare"
+check(ShopService.weaponRarity(player, "Bagarreur") == "Rare", "TestRarete l'emporte dans Studio")
+H.workspaceAttributes.TestRarete = "Inconnue"
+check(ShopService.weaponRarity(player, "Bagarreur") == "Legendaire", "TestRarete inconnue ignorée")
+H.workspaceAttributes.TestRarete = nil
+data.weaponLevels.Rivets = nil
+
 -- Passe
 Economy.addPassXp(player, 5000)
 task.wait(0.05)

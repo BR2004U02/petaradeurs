@@ -111,6 +111,20 @@ local function prop(parent: Instance, name: string, size: Vector3, color: Color3
 end
 
 -- Accessoires en blocs qui font la silhouette de la classe, et l'arme visible des autres.
+-- Rareté de l'arme portée : celle du joueur, sinon celle du test Studio
+-- (workspace « TestRarete », pour voir les bots en Légendaire), sinon Commune.
+local function weaponRarity(look: { [string]: any }?): string
+	local rarity = look and look.Rarete
+	if typeof(rarity) == "string" and Config.WeaponRarities[rarity] then
+		return rarity
+	end
+	local test = workspace:GetAttribute("TestRarete")
+	if typeof(test) == "string" and Config.WeaponRarities[test] then
+		return test
+	end
+	return Config.DefaultWeaponRarity
+end
+
 local function dress(model: Model, className: string, team: string, look: { [string]: any }?)
 	local head = model:FindFirstChild("Head") :: BasePart
 	local torso = (model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")) :: BasePart
@@ -203,10 +217,12 @@ local function dress(model: Model, className: string, team: string, look: { [str
 	local weapon = Config.Weapons[weaponId]
 	local paint = look and look.Peinture
 	local paintMaterial = if paint and paint.Material then (Enum.Material :: any)[paint.Material] else nil
+	local detailed = WeaponModels.Parts[weaponId] ~= nil or WeaponModels.hasImport(weaponId)
 	local gunModel = WeaponModels.build(weaponId, weapon, {
-		paint = if paint then paint.Color elseif WeaponModels.Parts[weaponId] then color else weapon.Color,
+		paint = if paint then paint.Color elseif detailed then color else weapon.Color,
 		paintMaterial = paintMaterial,
-		scale = if WeaponModels.Parts[weaponId] then 0.9 else 1,
+		scale = if detailed then 0.9 else 1,
+		rarity = weaponRarity(look),
 	})
 	gunModel.Parent = gear
 	-- L'arme se tient à droite du torse, poignée près de la hanche.
@@ -285,6 +301,7 @@ function CharacterService.spawnPlayer(
 	-- Lu par le viewmodel du client pour peindre l'arme en vue à la première personne.
 	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
 	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
+	player:SetAttribute("WeaponRarity", weaponRarity(look))
 	local ok, err = pcall(function()
 		player:LoadCharacterWithHumanoidDescription(desc)
 	end)
@@ -349,6 +366,7 @@ function CharacterService.refreshLook(player: Player)
 	local paint = look and look.Peinture
 	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
 	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
+	player:SetAttribute("WeaponRarity", weaponRarity(look))
 	dress(character, className, team, look)
 end
 

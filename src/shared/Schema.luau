@@ -70,6 +70,16 @@ Schema.Materials = {
 	"Huile",
 	"Papier",
 	"Nourriture",
+	-- pièces des armes importées (une texture Meshy par pièce, mobiles ou non)
+	"Corps",
+	"Chargeur",
+	"Barillet",
+	"Tambour",
+	"Manivelle",
+	"Ventilateur",
+	"Piston",
+	"Bobines",
+	"Bouchon",
 }
 
 -- Matières Roblox proposées pour le sol des cartes.
@@ -195,6 +205,32 @@ Schema.Types = {
 			int("Bounces", "Rebonds", "Projectile", 0, 10),
 			num("Bounciness", "Élasticité des rebonds", "Projectile", 0, 1),
 			num("Fuse", "Mèche", "Projectile", 0, 10, "s"),
+			{
+				Key = "Animation",
+				Type = "struct",
+				Label = "Animation des pièces mobiles",
+				Group = "Animation",
+				Fields = {
+					num("PartKick", "Recul du piston ou du bouchon", "Animation", 0, 3, "studs"),
+					num("SpinPerShot", "Rotation du barillet à chaque tir", "Animation", 0, 360, "°"),
+					num("SpinSpeed", "Rotation des canons à pleine cadence", "Animation", 0, 3600, "°/s"),
+					num("CrankSpeed", "Rotation de la manivelle", "Animation", 0, 3600, "°/s"),
+					num("MagazineDrop", "Descente du chargeur au rechargement", "Animation", 0, 5, "studs"),
+					num("ReloadTilt", "Inclinaison de l'arme au rechargement", "Animation", 0, 90, "°"),
+				},
+			},
+		},
+	},
+	WeaponRarity = {
+		Label = "Rareté d'arme",
+		Source = "WeaponRarities",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 30, Required = true },
+			int("Order", "Niveau d'amélioration", "Général", 1, 5),
+			{ Key = "Color", Type = "color", Label = "Couleur d'interface", Group = "Apparence" },
+			{ Key = "FlashColor", Type = "color", Label = "Couleur du flash au tir", Group = "Effets" },
+			num("FlashSize", "Taille du flash", "Effets", 0.5, 3, "×"),
+			{ Key = "TracerColor", Type = "color", Label = "Couleur de la traçante", Group = "Effets" },
 		},
 	},
 	Ability = {

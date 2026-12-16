@@ -98,18 +98,96 @@ end
 -- Les modèles importés du dépôt (src/assets/Armes) : pièces nommées par matériau
 -- du schéma, bouche du canon et oculaire renseignés.
 local fs = require("@lune/fs")
-for _, file in fs.readDir("src/assets/Armes") do
-	local m = roblox.deserializeModel(fs.readFile("src/assets/Armes/" .. file))[1]
-	check(Config.Weapons[m.Name] ~= nil, file .. " : arme connue de Config")
-	check(typeof(m:GetAttribute("Muzzle")) == "Vector3", file .. " : attribut Muzzle")
-	check(m.PrimaryPart ~= nil, file .. " : pièce principale (porte le pivot)")
+local ROLES = { "Body", "Bolt", "Lens", "Magazine", "Cylinder", "Drum", "Crank", "Fan", "Piston", "Cork", "Coils" }
+local function checkVersion(m, label: string)
+	check(typeof(m:GetAttribute("Muzzle")) == "Vector3", label .. " : attribut Muzzle")
+	check(m.PrimaryPart ~= nil, label .. " : pièce principale (porte le pivot)")
+	local parts = 0
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
+			parts += 1
 			check(
 				table.find(Schema.Materials, p.Name) ~= nil,
-				file .. " : pièce " .. p.Name .. " hors Schema.Materials"
+				label .. " : pièce " .. p.Name .. " hors Schema.Materials"
 			)
+			local role = p:GetAttribute("Role")
+			check(role == nil or table.find(ROLES, role) ~= nil, label .. " : rôle inconnu " .. tostring(role))
 		end
+	end
+	check(parts > 0 and parts <= MAX_PARTS, label .. " : " .. parts .. " pièces")
+end
+-- Soit un fichier par arme (src/assets/Armes/<Id>.rbxm), soit tout le dossier
+-- enregistré depuis Studio (src/assets/Armes.rbxm, voir tools/import_armes.luau).
+local imports = {}
+if fs.isFile("src/assets/Armes.rbxm") then
+	for _, m in roblox.deserializeModel(fs.readFile("src/assets/Armes.rbxm"))[1]:GetChildren() do
+		imports["Armes.rbxm/" .. m.Name] = m
+	end
+end
+if fs.isDir("src/assets/Armes") then
+	for _, file in fs.readDir("src/assets/Armes") do
+		imports[file] = roblox.deserializeModel(fs.readFile("src/assets/Armes/" .. file))[1]
+	end
+end
+for file, m in imports do
+	check(Config.Weapons[m.Name] ~= nil, file .. " : arme connue de Config")
+	if m:FindFirstChildWhichIsA("BasePart") then
+		checkVersion(m, file) -- ancien format : un seul modèle
+	else
+		-- Une version par rareté (Armes.<Id>.<Rareté>), la Commune au moins.
+		check(m:FindFirstChild(Config.DefaultWeaponRarity) ~= nil, file .. " : version Commune")
+		for _, version in m:GetChildren() do
+			check(Config.WeaponRarities[version.Name] ~= nil, file .. " : rareté inconnue " .. version.Name)
+			checkVersion(version, file .. "/" .. version.Name)
+		end
+	end
+end
+
+-- Raretés : 5 niveaux, dans l'ordre, et la rareté choisit la version importée.
+local orders = {}
+for id, rarity in Config.WeaponRarities do
+	check(rarity.Order >= 1 and rarity.Order <= 5 and not orders[rarity.Order], id .. " : niveau unique de 1 à 5")
+	orders[rarity.Order] = id
+end
+check(#orders == 5, "5 raretés d'arme")
+check(Config.WeaponRarities[Config.DefaultWeaponRarity].Order == 1, "rareté par défaut = niveau 1")
+
+local rivets = roblox.Instance.new("Model")
+rivets.Name = "Rivets"
+for _, rarity in { "Commun", "Legendaire" } do
+	local version = roblox.Instance.new("Model")
+	version.Name = rarity
+	version:SetAttribute("Muzzle", roblox.Vector3.new(0, 0.3, -3))
+	local body = roblox.Instance.new("Part")
+	body.Name = "Corps"
+	body:SetAttribute("Role", "Body")
+	body.Parent = version
+	local mag = roblox.Instance.new("Part")
+	mag.Name = "Chargeur"
+	mag:SetAttribute("Role", "Magazine")
+	mag.Parent = version
+	version.PrimaryPart = body
+	version.Parent = rivets
+end
+rivets.Parent = armes
+local function builtRarity(rarity: string?)
+	local m = WeaponModels.build("Rivets", Config.Weapons.Rivets, { rarity = rarity })
+	return m:GetAttribute("Importe"), m:GetAttribute("Rarete"), m.PrimaryPart and m.PrimaryPart.Name
+end
+local imp, rar, primary = builtRarity("Legendaire")
+check(imp == true and rar == "Legendaire" and primary == "Corps", "version Légendaire importée, corps principal")
+imp = builtRarity("Epique")
+check(imp == true, "rareté sans modèle : la Commune la remplace")
+check(WeaponModels.hasImport("Rivets") and not WeaponModels.hasImport("Bouchons"), "hasImport")
+
+-- Animations et chargeurs : les rôles animés ont leurs réglages.
+for id, def in Config.Weapons do
+	if def.Magazine then
+		check((def.ReloadTime or 0) > 0, id .. " : chargeur sans temps de rechargement")
+	end
+	local anim = def.Animation
+	if anim and anim.MagazineDrop then
+		check(def.Magazine ~= nil, id .. " : chargeur animé sans chargeur")
 	end
 end
 

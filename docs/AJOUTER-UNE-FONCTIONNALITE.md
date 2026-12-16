@@ -85,6 +85,18 @@ modifiables et sauvegardées, sans rien coder de plus.
    Y (l'importateur inverse l'avant), attributs `Materiau`, `Muzzle`, `Sight`,
    `PivotOffset` de la pièce principale = poignée ; Sauvegarder dans un fichier
    `.rbxm` → `src/assets/Armes/<Id>.rbxm` (ReplicatedStorage.Assets via Rojo).
+   **Les 5 raretés d'une arme (Meshy, déc. 2026)** : un prompt par rareté, chacun
+   reprend le précédent et ajoute ses détails, avec la **même graine** (`seed`) pour
+   garder la forme ; `target_polycount` 1 500 / 2 000 / 2 500 / 3 500 / 5 000 et
+   `should_remesh` ; texture 2k sans PBR (prompts et graines : fichiers du projet
+   `petaradeurs/armes/meshy30/`). Dans Blender : découpe des pièces mobiles par boîtes
+   sur une vue de côté (`annot.json`), texture réduite à 512 (1 024 en Légendaire),
+   un seul `Armes30.glb` avec deux cubes repères par arme. Dans Studio : importer ce
+   GLB puis lancer `tools/import_armes.luau` (barre de commande), qui range
+   `Assets.Armes.<Arme>.<Rareté>` (rôles, pivots, bouche, oculaire), et enregistrer
+   `Assets.Armes` dans `src/assets/Armes.rbxm`. Une nouvelle pièce mobile = un nom
+   dans `ROLES` du script, dans `Schema.Materials`, et son mouvement dans
+   `animatedOffset` (`Weapon.luau`) réglé par le champ `Animation` de l'arme.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

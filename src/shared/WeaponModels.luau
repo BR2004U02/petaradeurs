@@ -9,10 +9,14 @@
 	  habille toute la crosse et le garde-main d'un coup.
 
 	Deux sources possibles, dans cet ordre :
-	1. un modèle importé (maillages Meshy découpés par matériau) rangé dans
-	   ReplicatedStorage.Assets.Armes.<Id> : pivot (WorldPivot) à la poignée, canon
-	   vers -Z, pièces nommées par matériau ; attributs du Model « Muzzle » et
-	   « Sight » (Vector3, repère de l'arme) ; une pièce peut porter « Role » (Bolt) ;
+	1. un modèle importé (Meshy retravaillé dans Blender) rangé dans
+	   ReplicatedStorage.Assets.Armes.<Id>.<Rareté> (une version par rareté :
+	   Commun, PeuCommun, Rare, Epique, Legendaire ; à défaut la Commune, ou un
+	   Model Armes.<Id> sans rareté) : pivot (WorldPivot) à la poignée, canon vers -Z ;
+	   attributs du Model « Muzzle » et « Sight » (Vector3, repère de l'arme) ;
+	   une pièce peut porter « Role » (Body, Bolt, Magazine, Cylinder, Drum, Crank,
+	   Fan, Piston, Cork, Coils) et « Pivot » (Vector3, axe de rotation) ;
+	   tools/import_armes.luau prépare ces modèles dans Studio ;
 	2. sinon, le modèle en pièces Roblox décrit ici (Parts), toujours disponible.
 
 	Repère : origine à la poignée (main droite), l'arme pointe vers -Z, Y vers le haut.
@@ -195,18 +199,34 @@ function WeaponModels.objectName(id: string): string
 	return "Arme_" .. id
 end
 
--- Le modèle importé (Meshy, Studio) s'il existe.
-local function imported(id: string): Model?
+-- Le modèle importé (Meshy, Studio) s'il existe : la version de la rareté
+-- demandée, sinon la Commune, sinon un modèle unique sans rareté.
+local function imported(id: string, rarity: string?): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Armes")
-	local template = folder and folder:FindFirstChild(id)
-	if template and template:IsA("Model") then
-		return template
+	local entry = folder and folder:FindFirstChild(id)
+	if not entry then
+		return nil
+	end
+	for _, name in { rarity or "Commun", "Commun" } do
+		local version = entry:FindFirstChild(name)
+		if version and version:IsA("Model") then
+			return version
+		end
+	end
+	if entry:IsA("Model") and entry:FindFirstChildWhichIsA("BasePart") then
+		return entry
 	end
 	return nil
 end
 
+-- Vrai si l'arme a un modèle importé (réglages d'affichage propres).
+function WeaponModels.hasImport(id: string): boolean
+	return imported(id) ~= nil
+end
+
 export type BuildOptions = {
+	rarity: string?, -- version du modèle importé (Config.WeaponRarities)
 	paint: Color3?, -- couleur des pièces « Peinture » (Casier ou équipe)
 	paintMaterial: Enum.Material?,
 	scale: number?,
@@ -225,16 +245,15 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	local muzzlePos: Vector3
 
 	local sight: Vector3? = nil
-	local template = imported(id)
+	local template = imported(id, opts.rarity)
 	if template then
 		model = template:Clone()
-		-- Pivot à la poignée (GetPivot absent hors Roblox, dans les tests Lune).
-		local okPivot, pivot = pcall(function()
-			return model:GetPivot()
-		end)
-		if not okPivot then
-			pivot = CFrame.new()
-		end
+		model:SetAttribute("Importe", true)
+		-- Les pièces sont rangées dans le repère de l'arme (origine à la poignée,
+		-- canon vers -Z) par tools/import_armes.luau. Ne pas utiliser GetPivot :
+		-- avec un PrimaryPart, il renvoie le centre (et la rotation) du corps,
+		-- ce qui retournait l'arme et la collait à la caméra.
+		local pivot = CFrame.new()
 		local m = template:GetAttribute("Muzzle")
 		local sg = template:GetAttribute("Sight")
 		muzzlePos = (if typeof(m) == "Vector3" then m else Vector3.new(0, 0, -3)) * scale
@@ -248,6 +267,10 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 				if scale ~= 1 then
 					part.Size *= scale
 					offset = CFrame.new(offset.Position * scale) * offset.Rotation
+					local axis = part:GetAttribute("Pivot")
+					if typeof(axis) == "Vector3" then
+						part:SetAttribute("Pivot", axis * scale)
+					end
 				end
 				part:SetAttribute("Offset", offset)
 			end
@@ -290,6 +313,7 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	model:SetAttribute("Sight", sight)
 	model:SetAttribute("Objet", WeaponModels.objectName(id))
 	model:SetAttribute("Arme", id)
+	model:SetAttribute("Rarete", opts.rarity or "Commun")
 	local primary: BasePart? = nil
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

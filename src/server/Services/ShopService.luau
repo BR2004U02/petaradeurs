@@ -116,13 +116,34 @@ function ShopService.equip(player: Player, className: any, kind: any, itemId: an
 end
 
 -- Tenue d'un joueur pour une classe : { Chapeau = Item?, Peinture = Item? }
+-- Rareté de l'arme de la classe : son niveau d'amélioration (1 = Commune).
+-- Dans Studio, workspace:SetAttribute("TestRarete", "Legendaire") montre une rareté à tous.
+function ShopService.weaponRarity(player: Player, className: string): string
+	local test = workspace:GetAttribute("TestRarete")
+	if typeof(test) == "string" and Config.WeaponRarities[test] then
+		return test
+	end
+	local data = DataService.get(player)
+	local class = Config.Classes[className]
+	local levels = data and data.weaponLevels
+	local level = if class and typeof(levels) == "table" then levels[class.Weapon] else nil
+	if typeof(level) == "number" then
+		for id, rarity in Config.WeaponRarities do
+			if rarity.Order == level then
+				return id
+			end
+		end
+	end
+	return Config.DefaultWeaponRarity
+end
+
 function ShopService.lookFor(player: Player, className: string): { [string]: any }?
 	local data = DataService.get(player)
 	local loadout = data and data.equipped[className]
 	if typeof(loadout) ~= "table" then
-		return nil
+		return { Rarete = ShopService.weaponRarity(player, className) }
 	end
-	local look = {}
+	local look: { [string]: any } = { Rarete = ShopService.weaponRarity(player, className) }
 	for _, kind in Catalog.Kinds do
 		local item = Catalog.get(loadout[kind])
 		if item and data.owned[item.Id] then

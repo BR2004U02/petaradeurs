@@ -13,12 +13,24 @@ aucun asset externe.
 
 | Classe | PV | Arme | Capacité | Corps à corps |
 |---|---|---|---|---|
-| Bagarreur | 150 | Fusil à rivets (auto) | Ruade : bond de 8 m | Poêle |
+| Bagarreur | 150 | Fusil à rivets (auto, chargeur de 30) | Ruade : bond de 8 m | Poêle |
 | Pistonneur | 110 | Canon à piston (fusil à lunette : zoom, charge dans la lunette, culasse) | Perchoir : grappin vers un toit | Clé à molette |
 | Gros Calibre | 260 | Mitrailleuse à manivelle (montée en cadence) | Bouclier-barrique 6 s | Poêle |
-| Docteur Rustine | 125 | Lance-pansements (soigne les alliés, blesse les ennemis) | Pique-nique : zone de soin | Baguette |
+| Docteur Rustine | 125 | Lance-pansements (soigne les alliés, blesse les ennemis, chargeur de 8) | Pique-nique : zone de soin | Baguette |
 | Boumboum | 175 | Lance-pétards (rebonds, explosion de 4 m, chargeur de 4) | Saut-fusée qui projette les ennemis | Clé à molette |
-| Fouine | 100 | Pistolet à bouchons (rafales de 3) | Glissade + invisibilité 2 s | Baguette |
+| Fouine | 100 | Pistolet à bouchons (rafales de 3, chargeur de 12) | Glissade + invisibilité 2 s | Baguette |
+
+### Raretés des armes
+
+Chaque arme principale existe en 5 raretés, qui sont ses 5 niveaux d'amélioration :
+Commune, Peu commune, Rare, Épique, Légendaire (`Config.WeaponRarities`). Chaque
+rareté a son modèle 3D (Meshy, retravaillé dans Blender, rangé dans
+`ReplicatedStorage.Assets.Armes.<Arme>.<Rareté>`) et son flash au tir ; la
+Légendaire a aussi une traçante colorée. Le niveau de chaque arme est sauvegardé
+(`weaponLevels`, 1 par défaut) ; l'amélioration elle-même (plans et Pièces) reste à faire.
+Les pièces mobiles sont animées par le client (`Animation` de chaque arme) : barillet
+du lance-pétards, canons et manivelle de la mitrailleuse, tambour de pansements,
+piston, bouchons, chargeur qui tombe au rechargement.
 
 ## Lancer le jeu dans Roblox Studio
 
@@ -256,6 +268,9 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
   ligne n'est ni lue ni modifiée. Sans effet sur les vrais serveurs. Mettre `false`
   pour tester avec son vrai profil ou le parcours d'un nouveau joueur.
 
+- **Voir une rareté** : dans Studio, `workspace:SetAttribute("TestRarete", "Legendaire")`
+  dans la barre de commande (côté serveur), puis réapparaître : joueurs et bots portent
+  cette version. Remettre `nil` pour revenir au niveau sauvegardé.
 - **Mesure du TTK** : au stand de tir, abattre un mannequin affiche le temps écoulé
   depuis le premier coup (cible du design doc : 0,6 à 0,9 s avec le Fusil à rivets).
 - **F3** (ou bouton FPS sur mobile) : images par seconde, ping et mémoire.
