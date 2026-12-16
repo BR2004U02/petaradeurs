@@ -1097,8 +1097,8 @@ end
 -- Chemins dessinés au sol (Sol.luau) : des portes des bases vers le centre.
 local Paths = {
 	PortFrites = {
-		mirrored({ { -160, -93 }, { 0, -93 } }), -- promenade du quai
-		mirrored({ { -144, -31 }, { -142, -58 }, { -100, -60 }, { -50, -58 }, { -20, -62 }, { 0, -62 } }),
+		-- (le quai, au nord de Z = -60, est déjà en planches : pas de chemin dessus)
+		mirrored({ { -144, -31 }, { -142, -54 }, { -100, -55 }, { -50, -54 }, { -20, -55 }, { 0, -55 } }),
 		mirrored({ { -144, 31 }, { -142, 56 }, { -100, 58 }, { -50, 60 }, { -20, 58 }, { 0, 64 } }),
 	},
 	Saucisserie = {
