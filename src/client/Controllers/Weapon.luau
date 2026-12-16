@@ -140,34 +140,40 @@ local VIEW: { [string]: ViewSpec } = {
 -- Modèles importés (origine à la poignée, canon vers -Z) : placement à l'écran.
 local IMPORTED_VIEW: { [string]: ViewSpec } = {
 	Rivets = {
-		Anchor = CFrame.new(0.8, -0.85, -1.3),
-		Scale = 0.75,
-		RightHand = Vector3.new(0, -0.25, 0.1),
-		LeftHand = Vector3.new(-0.05, -0.35, -1.4),
+		Anchor = CFrame.new(0.9, -0.9, -1.8),
+		Scale = 0.6,
+		RightHand = Vector3.new(0, -0.2, 0.1),
+		LeftHand = Vector3.new(-0.05, -0.3, -1.1),
+	},
+	Piston = {
+		Anchor = CFrame.new(0.8, -0.85, -1.7),
+		Scale = 0.55,
+		RightHand = Vector3.new(0, -0.2, 0.1),
+		LeftHand = Vector3.new(-0.05, -0.3, -1.6),
 	},
 	Manivelle = {
-		Anchor = CFrame.new(0.85, -1.05, -1.5),
-		Scale = 0.75,
-		RightHand = Vector3.new(0.1, -0.2, 0.3),
-		LeftHand = Vector3.new(-0.3, 0.5, -0.3),
+		Anchor = CFrame.new(1.05, -1.2, -2.4),
+		Scale = 0.5,
+		RightHand = Vector3.new(0.1, -0.15, 0.25),
+		LeftHand = Vector3.new(-0.25, 0.4, -0.25),
 	},
 	Pansements = {
-		Anchor = CFrame.new(0.8, -0.8, -1.4),
-		Scale = 0.75,
-		RightHand = Vector3.new(0, -0.25, 0.1),
-		LeftHand = Vector3.new(-0.2, -0.35, -0.6),
+		Anchor = CFrame.new(0.9, -0.9, -1.7),
+		Scale = 0.6,
+		RightHand = Vector3.new(0, -0.2, 0.1),
+		LeftHand = Vector3.new(-0.15, -0.3, -0.5),
 	},
 	Petards = {
-		Anchor = CFrame.new(0.8, -0.85, -1.4),
-		Scale = 0.75,
-		RightHand = Vector3.new(0, -0.25, 0.1),
-		LeftHand = Vector3.new(-0.1, -0.35, -1.5),
+		Anchor = CFrame.new(0.95, -0.95, -2),
+		Scale = 0.55,
+		RightHand = Vector3.new(0, -0.2, 0.1),
+		LeftHand = Vector3.new(-0.1, -0.3, -1.1),
 	},
 	Bouchons = {
-		Anchor = CFrame.new(0.75, -0.75, -1.3),
-		Scale = 0.75,
-		RightHand = Vector3.new(0, -0.25, 0.1),
-		LeftHand = Vector3.new(-0.25, -0.4, 0),
+		Anchor = CFrame.new(0.85, -0.85, -1.7),
+		Scale = 0.6,
+		RightHand = Vector3.new(0, -0.2, 0.1),
+		LeftHand = Vector3.new(-0.2, -0.3, 0),
 	},
 }
 
@@ -196,7 +202,7 @@ local function buildViewmodel()
 	local material = if typeof(paintMaterial) == "string" then (Enum.Material :: any)[paintMaterial] else nil
 	local rarityId = localPlayer:GetAttribute("WeaponRarity")
 	local rarity = Config.WeaponRarities[rarityId] or Config.WeaponRarities[Config.DefaultWeaponRarity]
-	local spec = VIEW[id] or (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil)
+	local spec = (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil) or VIEW[id]
 	local model = WeaponModels.build(id, def, {
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,

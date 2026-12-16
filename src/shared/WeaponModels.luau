@@ -249,13 +249,11 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	if template then
 		model = template:Clone()
 		model:SetAttribute("Importe", true)
-		-- Pivot à la poignée (GetPivot absent hors Roblox, dans les tests Lune).
-		local okPivot, pivot = pcall(function()
-			return model:GetPivot()
-		end)
-		if not okPivot then
-			pivot = CFrame.new()
-		end
+		-- Les pièces sont rangées dans le repère de l'arme (origine à la poignée,
+		-- canon vers -Z) par tools/import_armes.luau. Ne pas utiliser GetPivot :
+		-- avec un PrimaryPart, il renvoie le centre (et la rotation) du corps,
+		-- ce qui retournait l'arme et la collait à la caméra.
+		local pivot = CFrame.new()
 		local m = template:GetAttribute("Muzzle")
 		local sg = template:GetAttribute("Sight")
 		muzzlePos = (if typeof(m) == "Vector3" then m else Vector3.new(0, 0, -3)) * scale
