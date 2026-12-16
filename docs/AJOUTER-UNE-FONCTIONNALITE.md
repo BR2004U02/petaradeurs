@@ -142,6 +142,21 @@ modifiables et sauvegardées, sans rien coder de plus.
    sa collision, et le modèle est étiré à sa taille (`Tile` pour répéter, `Fit` pour garder
    les proportions).
 
+### 3.5 bis Les déplacements (physique)
+
+1. La physique vit dans `bibliotheques/Mouvement` (`Noyau.luau` en calcul pur,
+   `Humanoide.luau` pour Roblox). Elle ne doit **rien** lire du jeu : elle est gardée
+   à part pour être réutilisée dans d'autres jeux. Un nouveau réglage = un champ de
+   `Noyau.Reglages`, documenté dans son README.
+2. Les valeurs du jeu sont dans `Config.Movement` ; `Movement.luau` (`settingsFor`)
+   les traduit en réglages de la bibliothèque, classe par classe.
+3. Un droit réservé à une classe (ex. `Slide`) : champ de la classe déclaré dans
+   `Schema.Types.Class`, et le bouton mobile caché pour les autres classes.
+4. Toute vitesse nouvelle doit rester sous `Config.Combat.MaxHorizontalSpeed`
+   (contrôle anti-vitesse du serveur).
+5. Tester avec `tests/mouvement.test.luau`, puis dans Studio (sauts, glissade,
+   tyrolienne, trampolines, capacités Ruade et Perchoir, poussée du Boumboum).
+
 ### 3.6 Une carte
 
 `MapBuilder.Maps` (fonction `build` qui renvoie zones, apparitions, chemin de la

@@ -215,6 +215,7 @@ end)
 ----------------------------------------------------------------------
 LocalCharacter.Changed:Connect(function()
 	Hud.setClass(LocalCharacter.className())
+	Hud.setSlideAvailable(Movement.canSlide())
 end)
 player:GetAttributeChangedSignal("PendingClass"):Connect(function()
 	Hud.setClass(LocalCharacter.className())

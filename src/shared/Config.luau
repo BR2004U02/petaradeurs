@@ -33,11 +33,34 @@ Config.Movement = {
 	SprintAutoDelay = 0.5, -- mobile : sprint auto après 0,5 s de course vers l'avant
 	JumpHeight = 9,
 	DoubleJumpHeight = 6,
-	SlideDuration = 0.6,
-	SlideMultiplier = 1.3,
-	SlideCooldown = 0.6,
 	SprintFireRecovery = 0.15, -- reprise du tir après un sprint
 	TrampolineVelocity = 110, -- ~31 studs : atteint les toits et passerelles hautes
+	-- Physique de déplacement (bibliothèque bibliotheques/Mouvement). Les vitesses
+	-- sont multipliées par le SpeedMultiplier de la classe.
+	GroundAccel = 12, -- on atteint sa vitesse en ~0,1 s
+	GroundFriction = 8, -- on s'arrête en ~0,15 s
+	StopSpeed = 6, -- studs/s
+	OverspeedFriction = 2.5, -- l'élan d'une glissade fond en ~1 s au lieu de tomber d'un coup
+	AirAccel = 8,
+	AirControl = 8, -- studs/s qu'on peut ajouter dans une direction en l'air
+	JumpBuffer = 0.12, -- appui mémorisé juste avant de toucher le sol (s)
+	CoyoteTime = 0.1, -- saut encore permis après avoir quitté un rebord (s)
+	LandingGrace = 0.12, -- pas de friction juste après l'atterrissage : sauts enchaînés (s)
+	MaxSpeed = 45, -- plafond horizontal (studs/s), sous Combat.MaxHorizontalSpeed
+	-- Glissade (seulement pour les classes qui ont Slide = true)
+	SlideEntrySpeed = 34, -- studs/s au départ (~130 % du sprint)
+	SlideMinSpeed = 14, -- il faut au moins courir
+	SlideDeceleration = 14, -- studs/s perdus chaque seconde
+	SlideEndSpeed = 18,
+	SlideDuration = 1.0, -- s au plus
+	SlideCooldown = 0.5,
+	SlideJumpMultiplier = 1.15, -- saut pendant la glissade : vitesse gardée × 1,15 dans les airs
+	SlideSteer = 60, -- degrés par seconde
+	-- Caméra
+	CameraTiltSlide = 6, -- degrés de roulis en glissade
+	CameraTiltStrafe = 2, -- degrés de roulis en pas chassé
+	FovBonusMax = 8, -- degrés de champ de vision en plus à la vitesse max
+	CameraSmoothing = 10,
 }
 
 ----------------------------------------------------------------------
@@ -278,6 +301,7 @@ Config.Classes = {
 		Weapon = "Rivets",
 		Ability = "Ruade",
 		Melee = "Poele",
+		Slide = true, -- glissade et saut glissé : propres au Bagarreur
 		Order = 1,
 		-- Silhouette : carré et trapu
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },

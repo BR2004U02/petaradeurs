@@ -808,7 +808,8 @@ local function updateScope(def, dt: number)
 
 	local aim = easeInOut(scopeAlpha)
 	local fov = def.ScopeFov or 40
-	camera.FieldOfView = BASE_FOV + (fov - BASE_FOV) * aim
+	local base = BASE_FOV + Movement.fovBonus() * (1 - aim)
+	camera.FieldOfView = base + (fov - base) * aim
 	UserInputService.MouseDeltaSensitivity = 1 + ((def.ScopeSensitivity or 1) - 1) * aim
 	Hud.setScope(aim > 0.9, if inScope then charge / def.ChargeTime else 0)
 	Hud.setCharge(if inScope then charge / def.ChargeTime elseif not ready then 0 else nil)
@@ -826,8 +827,10 @@ local function updateFiring(dt: number)
 	else
 		Hud.setCharge(nil)
 		resetScope()
-		if camera.FieldOfView ~= BASE_FOV then
-			camera.FieldOfView += (BASE_FOV - camera.FieldOfView) * 0.25
+		-- Champ de vision : un peu plus large quand on va vite (glissade, saut glissé).
+		local targetFov = BASE_FOV + Movement.fovBonus()
+		if math.abs(camera.FieldOfView - targetFov) > 0.01 then
+			camera.FieldOfView += (targetFov - camera.FieldOfView) * 0.25
 		end
 		-- Chargeur (si l'arme en a un) : vide, elle se recharge pendant ReloadTime.
 		local loaded = currentAmmo(def)

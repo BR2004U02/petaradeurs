@@ -766,7 +766,7 @@ local function buildTouchControls()
 	}, function()
 		Hud.togglePerf()
 	end)
-	button(gui, "Glisse", WHITE, {
+	refs.slideButton = button(gui, "Glisse", WHITE, {
 		Name = "BoutonGlissade",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -170, 1, -140),
@@ -787,6 +787,13 @@ end
 ----------------------------------------------------------------------
 -- API
 ----------------------------------------------------------------------
+-- Bouton mobile de glissade : seulement pour les classes qui glissent.
+function Hud.setSlideAvailable(available: boolean)
+	if refs.slideButton then
+		refs.slideButton.Visible = available
+	end
+end
+
 function Hud.init(cb: { [string]: (...any) -> () })
 	callbacks = cb
 	gui = Instance.new("ScreenGui")

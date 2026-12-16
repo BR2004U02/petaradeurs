@@ -10,5 +10,5 @@
   par `src/shared/Schema.luau` (lu par la future plateforme admin).
 - Le serveur fait autorité ; le client affiche.
 - Le jeu reste **privé** : ne jamais le rendre public sans le feu vert explicite de BRU.
-- Vérifications : `stylua src tests && selene src`, puis
+- Vérifications : `stylua src tests bibliotheques && selene src bibliotheques`, puis
   `for t in tests/*.test.luau; do lune run $t; done`, puis `rojo build`.

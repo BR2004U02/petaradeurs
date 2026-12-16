@@ -265,6 +265,7 @@ Schema.Types = {
 			int("UnlockLevel", "Niveau de déblocage", "Général", 1, 100),
 			num("Health", "Points de vie", "Combat", 1, 1000, "PV"),
 			num("SpeedMultiplier", "Vitesse", "Combat", 0.3, 2, "×"),
+			{ Key = "Slide", Type = "bool", Label = "Glissade et saut glissé", Group = "Déplacement" },
 			{ Key = "Weapon", Type = "ref", Label = "Arme", Group = "Équipement", Ref = "Weapon", Required = true },
 			{
 				Key = "Melee",
