@@ -854,8 +854,15 @@ function Sol.apply(map: Instance, def: any, paths: { { Vector3 } }?, payloadPath
 		local color = tints[(i % 2) + 1] or tints[1]
 		if color then
 			local m = newModel(scene, "Teintes", "Teinte")
-			local x, z = rng:NextNumber(b.minX, b.maxX), rng:NextNumber(b.minZ, b.maxZ)
-			blob(scene, m, "Sol", x, z, b.top + LAYER.Teinte, rng:NextNumber(0.5, 1) * (def.TintSize or 24), color, {
+			-- La tache reste sur le sol : son centre est assez loin du bord (≈ 0,75 × taille).
+			local size = rng:NextNumber(0.5, 1) * (def.TintSize or 24)
+			local edge = size * 0.75
+			local function inside(lo: number, hi: number): number
+				return if hi > lo then rng:NextNumber(lo, hi) else (lo + hi) / 2
+			end
+			local x = inside(b.minX + edge, b.maxX - edge)
+			local z = inside(b.minZ + edge, b.maxZ - edge)
+			blob(scene, m, "Sol", x, z, b.top + LAYER.Teinte, size, color, {
 				Material = ground.Material,
 			})
 			count += 1
