@@ -63,6 +63,9 @@ Config.Weapons = {
 		RecoilYaw = 0.12,
 		RecoilReturnTime = 0.05, -- constante de retour (retour quasi complet en 0,15 s)
 		ViewmodelKick = 0.18,
+		Magazine = 30, -- rivets par chargeur
+		ReloadTime = 1.6, -- chargeur vide, ou rien tiré pendant ce temps
+		Animation = { MagazineDrop = 1.2, ReloadTilt = 25 },
 		Color = Color3.fromRGB(120, 100, 80),
 	},
 	Piston = {
@@ -86,6 +89,7 @@ Config.Weapons = {
 		RecoilReturnTime = 0.18,
 		RecoilShake = 2.5, -- secousse de la caméra au tir
 		ViewmodelKick = 0.9,
+		Animation = { PartKick = 0.5 },
 		Color = Color3.fromRGB(90, 90, 110),
 	},
 	Manivelle = {
@@ -108,6 +112,7 @@ Config.Weapons = {
 		RecoilYaw = 0.2,
 		RecoilReturnTime = 0.05,
 		ViewmodelKick = 0.1,
+		Animation = { SpinSpeed = 1080, CrankSpeed = 540 },
 		Color = Color3.fromRGB(110, 110, 100),
 	},
 	Bouchons = {
@@ -131,6 +136,9 @@ Config.Weapons = {
 		RecoilYaw = 0.25,
 		RecoilReturnTime = 0.05,
 		ViewmodelKick = 0.15,
+		Magazine = 12, -- 4 rafales
+		ReloadTime = 1.4,
+		Animation = { PartKick = 0.35, ReloadTilt = 20 },
 		Color = Color3.fromRGB(230, 120, 160),
 	},
 	Pansements = {
@@ -148,6 +156,9 @@ Config.Weapons = {
 		RecoilYaw = 0.1,
 		RecoilReturnTime = 0.05,
 		ViewmodelKick = 0.15,
+		Magazine = 8,
+		ReloadTime = 1.5,
+		Animation = { SpinPerShot = 45, ReloadTilt = 20 },
 		Color = Color3.fromRGB(240, 240, 240),
 		ProjectileColor = Color3.fromRGB(255, 225, 200),
 	},
@@ -172,6 +183,7 @@ Config.Weapons = {
 		RecoilYaw = 0.3,
 		RecoilReturnTime = 0.08,
 		ViewmodelKick = 0.4,
+		Animation = { SpinPerShot = 90, ReloadTilt = 30 },
 		Color = Color3.fromRGB(180, 60, 50),
 		ProjectileColor = Color3.fromRGB(220, 40, 40),
 	},
@@ -207,6 +219,51 @@ Config.Weapons = {
 		Color = Color3.fromRGB(215, 160, 80),
 	},
 }
+
+----------------------------------------------------------------------
+-- Raretés des armes : une arme a 5 niveaux d'amélioration, chaque niveau a
+-- son modèle 3D (ReplicatedStorage.Assets.Armes.<Arme>.<Rareté>) et ses effets.
+-- Les effets restent visuels : aucun avantage de visée.
+----------------------------------------------------------------------
+Config.WeaponRarities = {
+	Commun = {
+		Name = "Commune",
+		Order = 1,
+		Color = Color3.fromRGB(170, 180, 190),
+		FlashColor = Color3.fromRGB(255, 220, 90),
+		FlashSize = 1,
+	},
+	PeuCommun = {
+		Name = "Peu commune",
+		Order = 2,
+		Color = Color3.fromRGB(80, 190, 90),
+		FlashColor = Color3.fromRGB(255, 220, 90),
+		FlashSize = 1,
+	},
+	Rare = {
+		Name = "Rare",
+		Order = 3,
+		Color = Color3.fromRGB(70, 150, 255),
+		FlashColor = Color3.fromRGB(255, 230, 120),
+		FlashSize = 1.1,
+	},
+	Epique = {
+		Name = "Épique",
+		Order = 4,
+		Color = Color3.fromRGB(180, 90, 240),
+		FlashColor = Color3.fromRGB(120, 230, 255),
+		FlashSize = 1.25,
+	},
+	Legendaire = {
+		Name = "Légendaire",
+		Order = 5,
+		Color = Color3.fromRGB(255, 170, 30),
+		FlashColor = Color3.fromRGB(255, 90, 220),
+		FlashSize = 1.4,
+		TracerColor = Color3.fromRGB(110, 240, 255),
+	},
+}
+Config.DefaultWeaponRarity = "Commun"
 
 ----------------------------------------------------------------------
 -- Classes du prototype
@@ -518,6 +575,7 @@ Config.Economy = {
 	-- Prix par rareté. Une rareté sans prix en Pièces ne s'achète qu'en Sardines d'or.
 	Prices = {
 		Commun = { Coins = 250 },
+		PeuCommun = { Coins = 400 },
 		Rare = { Coins = 600 },
 		Epique = { Coins = 1500, Sardines = 300 },
 		Legendaire = { Sardines = 800 },

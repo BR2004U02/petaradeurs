@@ -115,6 +115,9 @@ Lang.EN = {
 	-- Casier, boutique, objets
 	----------------------------------------------------------------------
 	["Commun"] = "Common",
+	["Peu commun"] = "Uncommon",
+	["Commune"] = "Common",
+	["Peu commune"] = "Uncommon",
 	["Rare"] = "Rare",
 	["Épique"] = "Epic",
 	["Epique"] = "Epic",

@@ -25,7 +25,7 @@ export type Item = {
 	Id: string,
 	Name: string,
 	Kind: string, -- "Chapeau" | "Peinture"
-	Rarity: string, -- "Commun" | "Rare" | "Epique" | "Legendaire"
+	Rarity: string, -- "Commun" | "PeuCommun" | "Rare" | "Epique" | "Legendaire"
 	Source: string,
 	Icon: string,
 	Color: Color3,
@@ -37,6 +37,7 @@ export type Item = {
 
 Catalog.RarityNames = {
 	Commun = "Commun",
+	PeuCommun = "Peu commun",
 	Rare = "Rare",
 	Epique = "Épique",
 	Legendaire = "Légendaire",
@@ -44,12 +45,14 @@ Catalog.RarityNames = {
 
 Catalog.RarityColors = {
 	Commun = Color3.fromRGB(170, 180, 190),
+	PeuCommun = Color3.fromRGB(80, 190, 90),
 	Rare = Color3.fromRGB(70, 150, 255),
 	Epique = Color3.fromRGB(180, 90, 240),
 	Legendaire = Color3.fromRGB(255, 170, 30),
 }
 
-local RARITY_ORDER = { Commun = 1, Rare = 2, Epique = 3, Legendaire = 4 }
+-- Peu commun s'intercale sans décaler les rangs (remboursements, vedette).
+local RARITY_ORDER = { Commun = 1, PeuCommun = 1.5, Rare = 2, Epique = 3, Legendaire = 4 }
 
 Catalog.Kinds = { "Chapeau", "Peinture" }
 

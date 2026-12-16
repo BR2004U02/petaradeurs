@@ -68,6 +68,13 @@ local bobClock = 0
 local viewmodel: Model? = nil
 local muzzle: Attachment? = nil
 local flash: BasePart? = nil
+local flashSize = 1 -- taille du flash selon la rareté
+
+-- Pièces mobiles des armes importées (Config.Weapons.<Id>.Animation)
+local drumAngle, drumTarget = 0, 0 -- barillet qui tourne d'un cran par tir
+local spinAngle = 0 -- canons de la mitrailleuse, manivelle, ventilateur
+local partKick = 0 -- piston ou bouchon poussé au tir (1 → 0)
+local reloadClick = false -- clic du chargeur neuf déjà joué
 
 -- Corps à corps
 local meleeModel: Model? = nil
@@ -130,6 +137,40 @@ local VIEW: { [string]: ViewSpec } = {
 	},
 }
 
+-- Modèles importés (origine à la poignée, canon vers -Z) : placement à l'écran.
+local IMPORTED_VIEW: { [string]: ViewSpec } = {
+	Rivets = {
+		Anchor = CFrame.new(0.8, -0.85, -1.3),
+		Scale = 0.75,
+		RightHand = Vector3.new(0, -0.25, 0.1),
+		LeftHand = Vector3.new(-0.05, -0.35, -1.4),
+	},
+	Manivelle = {
+		Anchor = CFrame.new(0.85, -1.05, -1.5),
+		Scale = 0.75,
+		RightHand = Vector3.new(0.1, -0.2, 0.3),
+		LeftHand = Vector3.new(-0.3, 0.5, -0.3),
+	},
+	Pansements = {
+		Anchor = CFrame.new(0.8, -0.8, -1.4),
+		Scale = 0.75,
+		RightHand = Vector3.new(0, -0.25, 0.1),
+		LeftHand = Vector3.new(-0.2, -0.35, -0.6),
+	},
+	Petards = {
+		Anchor = CFrame.new(0.8, -0.85, -1.4),
+		Scale = 0.75,
+		RightHand = Vector3.new(0, -0.25, 0.1),
+		LeftHand = Vector3.new(-0.1, -0.35, -1.5),
+	},
+	Bouchons = {
+		Anchor = CFrame.new(0.75, -0.75, -1.3),
+		Scale = 0.75,
+		RightHand = Vector3.new(0, -0.25, 0.1),
+		LeftHand = Vector3.new(-0.25, -0.4, 0),
+	},
+}
+
 local viewSpec: ViewSpec? = nil
 local vmParts: { BasePart } = {}
 
@@ -153,12 +194,16 @@ local function buildViewmodel()
 	local paintColor = localPlayer:GetAttribute("PaintColor")
 	local paintMaterial = localPlayer:GetAttribute("PaintMaterial")
 	local material = if typeof(paintMaterial) == "string" then (Enum.Material :: any)[paintMaterial] else nil
-	local spec = VIEW[id]
+	local rarityId = localPlayer:GetAttribute("WeaponRarity")
+	local rarity = Config.WeaponRarities[rarityId] or Config.WeaponRarities[Config.DefaultWeaponRarity]
+	local spec = VIEW[id] or (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil)
 	local model = WeaponModels.build(id, def, {
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,
 		scale = if spec then spec.Scale else 1,
+		rarity = if typeof(rarityId) == "string" then rarityId else nil,
 	})
+	flashSize = rarity.FlashSize or 1
 	model.Name = "Viewmodel"
 	if not spec then
 		-- Modèle simple : le corps de l'arme reste où il était avant (centre à l'écran).
@@ -196,7 +241,7 @@ local function buildViewmodel()
 		"Flash",
 		Vector3.new(0.6, 0.6, 0.6),
 		CFrame.new(muzzleOffset.Position + Vector3.new(0, 0, -0.1)),
-		Color3.fromRGB(255, 220, 90),
+		rarity.FlashColor or Color3.fromRGB(255, 220, 90),
 		Enum.PartType.Ball
 	)
 	f.Material = Enum.Material.Neon
@@ -336,6 +381,55 @@ local function boltAlpha(def): number?
 	return (t - start) / (finish - start)
 end
 
+-- Rechargement en cours (0 → 1), ou nil : chargeur vide, il se remplit en ReloadTime.
+local function reloadAlpha(def): number?
+	if not def.Magazine or ammo == nil or ammo > 0 then
+		return nil
+	end
+	local alpha = (os.clock() - lastShotAt) / def.ReloadTime
+	if alpha < 0 or alpha >= 1 then
+		return nil
+	end
+	return alpha
+end
+
+-- Position d'une pièce mobile (rôle posé à l'import) dans le repère de l'arme.
+local function animatedOffset(part: BasePart, offset: CFrame, def, scale: number, reload: number?): CFrame
+	local role = part:GetAttribute("Role")
+	if role == nil or role == "Body" then
+		return offset
+	end
+	local anim = def.Animation or {}
+	local turn = function(angles: CFrame, pivot: Vector3?): CFrame
+		local center = pivot or offset.Position
+		return CFrame.new(center) * angles * CFrame.new(-center) * offset
+	end
+	if role == "Cylinder" then
+		-- Barillet (lance-pétards) ou canons (mitrailleuse) : axe du canon.
+		local angle = if anim.SpinSpeed then spinAngle else drumAngle
+		return turn(CFrame.Angles(0, 0, math.rad(angle)))
+	elseif role == "Drum" then
+		-- Tambour de pansements : tourne sur le côté.
+		return turn(CFrame.Angles(math.rad(drumAngle), 0, 0))
+	elseif role == "Crank" or role == "Fan" then
+		local pivot = part:GetAttribute("Pivot")
+		local ratio = (anim.CrankSpeed or 0) / math.max(anim.SpinSpeed or 1, 1)
+		return turn(
+			CFrame.Angles(math.rad(spinAngle * (if role == "Crank" then ratio else 1)), 0, 0),
+			if typeof(pivot) == "Vector3" then pivot else nil
+		)
+	elseif role == "Piston" then
+		return CFrame.new(0, 0, (anim.PartKick or 0) * scale * partKick) * offset
+	elseif role == "Cork" then
+		return CFrame.new(0, 0, -(anim.PartKick or 0) * scale * partKick) * offset
+	elseif role == "Magazine" and reload then
+		-- Le chargeur tombe, puis un neuf remonte et claque.
+		local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
+		return CFrame.new(0, -(anim.MagazineDrop or 1) * scale * easeInOut(out), 0) * offset
+	end
+	return offset
+end
+
 local function updateViewmodel(dt: number)
 	local model = viewmodel
 	local view = viewSpec
@@ -382,6 +476,25 @@ local function updateViewmodel(dt: number)
 			Sound.play("Culasse", nil, 0.05)
 		end
 	end
+	-- Pièces mobiles : barillet qui rattrape son cran, canons qui tournent avec la cadence.
+	local anim = def.Animation or {}
+	drumAngle += (drumTarget - drumAngle) * (1 - math.exp(-dt / 0.06))
+	local spinRate = if def.SpinUpTime then spin / def.SpinUpTime else 0
+	spinAngle = (spinAngle + (anim.SpinSpeed or 0) * spinRate * dt) % 360
+	partKick *= math.exp(-dt / 0.07)
+	local reload = reloadAlpha(def)
+	if not reload then
+		reloadClick = false
+	elseif reload >= 0.75 and not reloadClick then
+		reloadClick = true
+		Sound.play("Culasse", nil, 0.05)
+	end
+	if reload then
+		local lean = math.sin(reload * math.pi)
+		tilt = tilt
+			* CFrame.new(-0.1 * lean, -0.15 * lean, 0)
+			* CFrame.Angles(math.rad(8 * lean), 0, math.rad((anim.ReloadTilt or 20) * lean))
+	end
 	local dip = CFrame.new()
 	local alpha = swingAlpha()
 	if alpha then
@@ -396,7 +509,7 @@ local function updateViewmodel(dt: number)
 			if bolt and part:GetAttribute("Role") == "Bolt" then
 				part.CFrame = base * boltOffset * offset
 			else
-				part.CFrame = base * offset
+				part.CFrame = base * animatedOffset(part, offset, def, view.Scale, reload)
 			end
 		end
 		if part ~= flash then
@@ -521,10 +634,12 @@ local function shoot(charge: number?, extraSpread: number?)
 
 	-- Retours immédiats : flash, traçante, impact, son, recul.
 	local from = if muzzle then muzzle.WorldPosition else origin
+	local rarity = Config.WeaponRarities[Players.LocalPlayer:GetAttribute("WeaponRarity")]
+	local tracerColor = rarity and rarity.TracerColor
 	Effects.tracer(
 		from,
 		hitPos,
-		if def.Kind == "Charge" then Color3.fromRGB(255, 250, 200) else nil,
+		tracerColor or (if def.Kind == "Charge" then Color3.fromRGB(255, 250, 200) else nil),
 		if def.Kind == "Charge" then 0.25 else 0.12
 	)
 	if result then
@@ -539,7 +654,7 @@ local function shoot(charge: number?, extraSpread: number?)
 	if flash then
 		local f = flash
 		f.Transparency = 0
-		f.Size = Vector3.one * (0.5 + math.random() * 0.4) * (if def.Kind == "Charge" then 2 else 1)
+		f.Size = Vector3.one * (0.5 + math.random() * 0.4) * (if def.Kind == "Charge" then 2 else 1) * flashSize
 		task.delay(0.04, function()
 			f.Transparency = 1
 		end)
@@ -547,6 +662,8 @@ local function shoot(charge: number?, extraSpread: number?)
 	if def.Kind ~= "Charge" then
 		ejectShell()
 	end
+	partKick = 1
+	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	Sound.play(id, nil, 0.06)
 	if def.Kind == "Charge" then
 		Sound.play("PistonBoum", nil, 0.05)
@@ -607,8 +724,11 @@ local function shootProjectile()
 	local origin = camera.CFrame.Position + camera.CFrame.LookVector * 1.5
 	local direction = camera.CFrame.LookVector
 	Projectiles.fireLocal(id, origin, direction)
+	partKick = 1
+	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	if flash then
 		local f = flash
+		f.Size = Vector3.one * 0.7 * flashSize
 		f.Transparency = 0
 		task.delay(0.05, function()
 			f.Transparency = 1
@@ -703,32 +823,37 @@ local function updateFiring(dt: number)
 		if camera.FieldOfView ~= BASE_FOV then
 			camera.FieldOfView += (BASE_FOV - camera.FieldOfView) * 0.25
 		end
+		-- Chargeur (si l'arme en a un) : vide, elle se recharge pendant ReloadTime.
+		local loaded = currentAmmo(def)
+		local reloading = loaded ~= nil and loaded <= 0
+		local function useRound()
+			if ammo then
+				ammo -= 1
+			end
+		end
 		if def.Kind == "Burst" then
 			-- Pistolet à bouchons : rafales de 3, 3 rafales par seconde.
 			if burstLeft > 0 then
-				if t >= nextShot and LocalCharacter.alive() then
+				if reloading then
+					burstLeft = 0
+				elseif t >= nextShot and LocalCharacter.alive() then
 					burstLeft -= 1
 					nextShot = t + def.BurstInterval
+					useRound()
 					shoot(nil)
 				end
-			elseif triggerHeld and canShoot() and t >= burstReadyAt then
+			elseif triggerHeld and canShoot() and t >= burstReadyAt and not reloading then
 				burstLeft = def.BurstCount - 1
 				burstReadyAt = t + 1 / def.BurstsPerSecond
 				nextShot = t + def.BurstInterval
+				useRound()
 				shoot(nil)
 			end
 		elseif def.Kind == "Projectile" then
-			local loaded = currentAmmo(def)
-			local reloading = loaded ~= nil and loaded <= 0
 			if triggerHeld and canShoot() and t >= nextShot and not reloading then
 				nextShot = t + 1 / def.FireRate
-				if loaded then
-					ammo = loaded - 1
-				end
+				useRound()
 				shootProjectile()
-			end
-			if loaded then
-				Hud.setAmmo(if reloading then "Recharge…" else string.format("%d / %d", ammo or loaded, def.Magazine))
 			end
 		else
 			-- Armes automatiques ; la mitrailleuse à manivelle monte en cadence.
@@ -741,13 +866,16 @@ local function updateFiring(dt: number)
 				end
 				rate = def.SpinUpStartRate + (def.FireRate - def.SpinUpStartRate) * (spin / def.SpinUpTime)
 			end
-			if triggerHeld and canShoot() and t >= nextShot then
+			if triggerHeld and canShoot() and t >= nextShot and not reloading then
 				-- Cadence régulière : on garde le rythme si on tire en continu, sinon on repart de maintenant.
 				nextShot = (if t - nextShot < 0.05 then nextShot else t) + 1 / rate
+				useRound()
 				shoot(nil)
 			end
 		end
-		if not def.Magazine then
+		if loaded then
+			Hud.setAmmo(if reloading then "Recharge…" else string.format("%d / %d", ammo or loaded, def.Magazine))
+		else
 			Hud.setAmmo(nil)
 		end
 	end
@@ -861,14 +989,17 @@ function Weapon.init()
 		spin = 0
 		burstLeft = 0
 		ammo = nil
+		drumAngle, drumTarget, spinAngle, partKick = 0, 0, 0, 0
 		buildViewmodel()
 		buildMelee()
 	end)
-	Players.LocalPlayer:GetAttributeChangedSignal("PaintColor"):Connect(function()
-		if LocalCharacter.character then
-			buildViewmodel()
-		end
-	end)
+	for _, attribute in { "PaintColor", "WeaponRarity" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(attribute):Connect(function()
+			if LocalCharacter.character then
+				buildViewmodel()
+			end
+		end)
+	end
 	RunService:BindToRenderStep("PetaradeursWeapon", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		updateRecoil(dt)
 		aimAssist(dt)

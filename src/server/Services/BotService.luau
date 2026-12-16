@@ -408,8 +408,9 @@ local function engage(brain: Brain, target: Combatants.Info)
 			return
 		end
 		if brain.burstLeft <= 0 then
-			if weapon.Magazine then
-				-- Chargeur vide : les bots rechargent comme les joueurs.
+			if weapon.Magazine and weapon.Kind == "Projectile" then
+				-- Chargeur vide : les bots rechargent comme les joueurs (les tirs
+				-- directs des bots gardent leurs rafales courtes, plus lisibles).
 				brain.burstLeft = weapon.Magazine
 				brain.nextShot = t + weapon.ReloadTime
 			else

@@ -58,6 +58,7 @@ export type Data = {
 	lastMode: string, -- dernier mode choisi (présélectionné, jalon M6)
 	pass: { season: string, xp: number, premium: boolean, free: number, prem: number },
 	lock: { job: string, time: number }?,
+	weaponLevels: { [string]: number }, -- niveau 1 à 5 de chaque arme (= sa rareté)
 }
 
 local function defaultData(): Data
@@ -80,6 +81,7 @@ local function defaultData(): Data
 		lastMode = "Chantier",
 		pass = { season = "", xp = 0, premium = false, free = 0, prem = 0 },
 		lock = nil,
+		weaponLevels = {},
 	}
 end
 

@@ -12,6 +12,7 @@ local ROOT = process.cwd .. "/src/" -- lancer depuis la racine du dépôt
 local cache = {}
 H.overrides = {} -- nom de module -> table de remplacement
 H.services = {}
+H.workspaceAttributes = {} -- attributs du faux workspace (ex. TestRarete)
 H.globals = {} -- globales en plus (workspace réel, Instance…) pour un test
 
 -- Random déterministe (pas le même algorithme que Roblox, mais suffisant pour les tests)
@@ -172,6 +173,9 @@ env = setmetatable({
 	workspace = {
 		GetServerTimeNow = function()
 			return H.now or os.time()
+		end,
+		GetAttribute = function(_, name)
+			return H.workspaceAttributes[name]
 		end,
 	},
 	require = fakeRequire,

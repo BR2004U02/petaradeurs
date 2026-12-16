@@ -81,7 +81,7 @@ local function checkRate(info: Combatants.Info, weapon, charge: number?): (boole
 	return true, 0
 end
 
--- Chargeur (Lance-pétards) : rechargé quand il est vide ou après un temps sans tirer.
+-- Chargeur : rechargé quand il est vide ou après un temps sans tirer.
 local function checkAmmo(info: Combatants.Info, weapon): boolean
 	if not weapon.Magazine then
 		return true
@@ -129,9 +129,20 @@ local function onFire(
 	if weapon.Kind == "Projectile" then
 		return -- ces armes passent par FireProjectile
 	end
+	local lastShot = shooter.fire.lastShot
 	local ok, cappedCharge = checkRate(shooter, weapon, if typeof(charge) == "number" then charge else 0)
 	if not ok then
 		return
+	end
+	-- Chargeur (fusil à rivets, pistolet à bouchons) : vérifié avec l'heure du tir précédent.
+	if weapon.Magazine then
+		local now = shooter.fire.lastShot
+		shooter.fire.lastShot = lastShot
+		local hasAmmo = checkAmmo(shooter, weapon)
+		shooter.fire.lastShot = now
+		if not hasAmmo then
+			return
+		end
 	end
 	shooter.spawnProtectedUntil = 0 -- tirer retire la protection d'apparition
 	Combatants.reveal(shooter) -- et l'invisibilité
