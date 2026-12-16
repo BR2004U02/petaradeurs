@@ -76,6 +76,7 @@ local drumAngle, drumTarget = 0, 0 -- barillet qui tourne d'un cran par tir
 local spinAngle = 0 -- canons de la mitrailleuse, manivelle, ventilateur
 local partKick = 0 -- piston ou bouchon poussé au tir (1 → 0)
 local reloadClick = false -- clic du chargeur neuf déjà joué
+local boltClick = false -- claquement de la culasse relâchée déjà joué
 
 -- Corps à corps
 local meleeModel: Model? = nil
@@ -406,11 +407,16 @@ local function updateMelee(alpha: number?)
 	end
 end
 
+-- Repère de l'arme à la dernière image (pour sortir la douille de la fenêtre).
+local lastBase: CFrame? = nil
+
 local function ejectShell(big: boolean?)
 	local m = muzzle
 	if not m then
 		return
 	end
+	local def = weaponDef()
+	local port = def.Animation and def.Animation.EjectPort
 	local shell = Instance.new("Part")
 	shell.Size = if big then Vector3.new(0.18, 0.18, 0.55) else Vector3.new(0.12, 0.12, 0.3)
 	shell.Color = Color3.fromRGB(220, 180, 60)
@@ -419,8 +425,19 @@ local function ejectShell(big: boolean?)
 	shell.CanQuery = false
 	shell.CanTouch = false
 	shell.CastShadow = false
-	shell.CFrame = camera.CFrame * CFrame.new(1.1, -0.6, -1.4)
-	shell.AssemblyLinearVelocity = camera.CFrame.RightVector * 12 + Vector3.new(0, 10, 0)
+	if port and lastBase and viewSpec then
+		-- Douille éjectée par la fenêtre de la culasse : vers la droite, un peu
+		-- vers l'arrière et le haut, en tournoyant.
+		local base = lastBase
+		shell.Size = Vector3.new(0.07, 0.07, 0.2)
+		shell.CFrame = base * CFrame.new(port * viewSpec.Scale) * CFrame.Angles(0, math.rad(90), 0)
+		shell.AssemblyLinearVelocity = base.RightVector * (9 + math.random() * 3)
+			+ base.UpVector * (6 + math.random() * 2)
+			+ base.LookVector * -2
+	else
+		shell.CFrame = camera.CFrame * CFrame.new(1.1, -0.6, -1.4)
+		shell.AssemblyLinearVelocity = camera.CFrame.RightVector * 12 + Vector3.new(0, 10, 0)
+	end
 	shell.AssemblyAngularVelocity = Vector3.new(math.random(-30, 30), math.random(-30, 30), 0)
 	shell.Parent = Effects.folder
 	Debris:AddItem(shell, if big then 1.5 else 0.8)
@@ -480,6 +497,15 @@ local function animatedOffset(part: BasePart, offset: CFrame, def, scale: number
 		return CFrame.new(0, 0, (anim.PartKick or 0) * scale * partKick) * offset
 	elseif role == "Cork" then
 		return CFrame.new(0, 0, -(anim.PartKick or 0) * scale * partKick) * offset
+	elseif role == "Bolt" then
+		-- Culasse d'arme automatique : recule à chaque tir, puis on la tire en
+		-- fin de rechargement (chargeur neuf en place) et elle claque en avant.
+		local back = (anim.BoltKick or 0) * partKick
+		if reload then
+			local pull = math.clamp((reload - 0.78) / 0.08, 0, 1) - math.clamp((reload - 0.9) / 0.05, 0, 1)
+			back = math.max(back, (anim.BoltPull or 0) * pull)
+		end
+		return CFrame.new(0, 0, back * scale) * offset
 	elseif role == "Magazine" and reload then
 		-- Le chargeur tombe, puis un neuf remonte et claque.
 		local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
@@ -543,8 +569,12 @@ local function updateViewmodel(dt: number)
 	local reload = reloadAlpha(def)
 	if not reload then
 		reloadClick = false
+		boltClick = false
 	elseif reload >= 0.75 and not reloadClick then
 		reloadClick = true
+		Sound.play("Culasse", nil, 0.05)
+	elseif anim.BoltPull and reload >= 0.9 and not boltClick then
+		boltClick = true
 		Sound.play("Culasse", nil, 0.05)
 	end
 	if reload then
@@ -559,6 +589,7 @@ local function updateViewmodel(dt: number)
 		dip = CFrame.new(0.3, -1.2 * math.sin(alpha * math.pi), 0)
 	end
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
+	lastBase = base
 	-- Dans la lunette, l'arme disparaît : on regarde par l'overlay.
 	local hidden = not alive or aim > 0.9
 	for _, part in vmParts do

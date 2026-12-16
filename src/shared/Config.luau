@@ -118,6 +118,14 @@ Config.WeaponHolds = {
 		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
 		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
 	},
+	Fusil = {
+		Scale = 1.0, -- modèle déjà à la bonne taille (≈ 2,9 studs)
+		Anchor = Vector3.new(1.05, -1.0, -2.3),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.25, 0.1), -- poignée pistolet
+		LeftHand = Vector3.new(0, -0.1, -1.3), -- sous le garde-main
+		ReloadHand = Vector3.new(0, -0.7, -0.45), -- bas du chargeur
+	},
 	Bouchons = {
 		Scale = 0.936,
 		Anchor = Vector3.new(0.75, -0.85, -2.2),
@@ -153,6 +161,37 @@ Config.Weapons = {
 		ReloadTime = 1.6, -- chargeur vide, ou rien tiré pendant ce temps
 		Animation = { MagazineDrop = 1.2, ReloadTilt = 25 },
 		Color = Color3.fromRGB(120, 100, 80),
+	},
+	-- Fusil d'assaut d'essai (modèle AR15 de BRU, sans lunette) : culasse qui
+	-- recule à chaque tir, douille éjectée par la fenêtre, rechargement complet.
+	Fusil = {
+		Name = "Fusil d'assaut",
+		Kind = "Auto",
+		Damage = 20,
+		HeadMultiplier = 1.5,
+		FireRate = 10,
+		FalloffStart = 25 * 3,
+		FalloffEnd = 50 * 3,
+		FalloffMinMultiplier = 0.6,
+		MaxRange = 400,
+		SpreadFreeShots = 4,
+		SpreadPerShot = 0.35,
+		SpreadMax = 2.5,
+		SpreadResetTime = 0.25,
+		RecoilPitch = 0.55,
+		RecoilYaw = 0.12,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.18,
+		Magazine = 30,
+		ReloadTime = 2.0, -- un peu plus long : on manœuvre la culasse à la fin
+		Animation = {
+			MagazineDrop = 1.1,
+			ReloadTilt = 22,
+			BoltKick = 0.3, -- recul de la culasse à chaque tir (studs)
+			BoltPull = 0.45, -- course de la culasse tirée à la fin du rechargement
+			EjectPort = Vector3.new(0.17, 0.26, -0.05), -- fenêtre d'éjection (repère de l'arme)
+		},
+		Color = Color3.fromRGB(60, 62, 68),
 	},
 	Piston = {
 		Name = "Canon à piston",
@@ -361,7 +400,7 @@ Config.Classes = {
 		Role = "Assaut polyvalent",
 		Health = 150,
 		SpeedMultiplier = 1.0,
-		Weapon = "Rivets",
+		Weapon = "Fusil", -- essai : fusil AR15 (avant : "Rivets")
 		Ability = "Ruade",
 		Melee = "Poele",
 		Slide = true, -- glissade et saut glissé : propres au Bagarreur
@@ -634,6 +673,7 @@ Config.Bots = {
 ----------------------------------------------------------------------
 Config.Sounds = {
 	Rivets = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.55, Pitch = 1.1 },
+	Fusil = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.6, Pitch = 0.9 },
 	Piston = { Id = "rbxasset://sounds/swordlunge.wav", Volume = 0.9, Pitch = 0.6 },
 	PistonBoum = { Id = "rbxasset://sounds/collide.wav", Volume = 0.8, Pitch = 0.6 },
 	Culasse = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.8, Pitch = 0.55 },

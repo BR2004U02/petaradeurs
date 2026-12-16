@@ -207,7 +207,7 @@ check(ShopService.lookFor(player, "Bagarreur")[item.Kind] == nil, "retirer un ob
 
 -- Rareté de l'arme : niveau d'amélioration sauvegardé, ou test Studio
 check(ShopService.weaponRarity(player, "Bagarreur") == "Commun", "arme Commune par défaut")
-data.weaponLevels.Rivets = 5
+data.weaponLevels[Config.Classes.Bagarreur.Weapon] = 5
 check(ShopService.lookFor(player, "Bagarreur").Rarete == "Legendaire", "niveau 5 = Légendaire")
 check(ShopService.weaponRarity(player, "Pistonneur") == "Commun", "le niveau est propre à chaque arme")
 H.workspaceAttributes.TestRarete = "Rare"

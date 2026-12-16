@@ -61,6 +61,9 @@ Schema.Materials = {
 	"Pierre",
 	"Plastique",
 	"Laiton",
+	"Acier", -- fusil AR15 : canon, organes de visée
+	"Polymere", -- fusil AR15 : crosse, poignée, garde-main
+	"Culasse",
 	"Peinture", -- pièce aux couleurs de l'équipe ou de la peinture du Casier
 	-- habillage du sol (Sol.luau)
 	"Sol",
@@ -217,6 +220,14 @@ Schema.Types = {
 					num("CrankSpeed", "Rotation de la manivelle", "Animation", 0, 3600, "°/s"),
 					num("MagazineDrop", "Descente du chargeur au rechargement", "Animation", 0, 5, "studs"),
 					num("ReloadTilt", "Inclinaison de l'arme au rechargement", "Animation", 0, 90, "°"),
+					num("BoltKick", "Recul de la culasse à chaque tir", "Animation", 0, 2, "studs"),
+					num("BoltPull", "Culasse tirée en fin de rechargement", "Animation", 0, 2, "studs"),
+					{
+						Key = "EjectPort",
+						Type = "vector3",
+						Label = "Fenêtre d'éjection des douilles",
+						Group = "Animation",
+					},
 				},
 			},
 		},

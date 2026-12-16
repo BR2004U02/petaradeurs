@@ -40,6 +40,7 @@ Lang.EN = {
 	["Démolisseur, dégâts de zone"] = "Demolisher, splash damage",
 	["Flanqueur rapide"] = "Fast flanker",
 	["Fusil à rivets"] = "Rivet Rifle",
+	["Fusil d'assaut"] = "Assault Rifle",
 	["Canon à piston"] = "Piston Cannon",
 	["Mitrailleuse à manivelle"] = "Crank Gun",
 	["Pistolet à bouchons double"] = "Double Cork Pistol",
