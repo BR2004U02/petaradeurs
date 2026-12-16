@@ -131,7 +131,7 @@ function Props.placeTemplate(
 	-- gameplay restent couverts), sans déformer plus que ×1,8 par rapport à la hauteur.
 	local sy = size.Y / ext.Y
 	local function clampAxis(v: number): number
-		return math.clamp(v, sy * 0.55, sy * 1.8)
+		return math.clamp(v, sy * 0.4, sy * 1.8)
 	end
 	local sx, sz
 	local count = 1

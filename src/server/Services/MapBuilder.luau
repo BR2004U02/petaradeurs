@@ -18,6 +18,11 @@ local Props = require(script.Parent.Props)
 local Dressing = require(script.Parent.Dressing)
 local Sol = require(script.Parent.Sol)
 
+-- Hauteur des bâtiments (maisons, entrepôts, immeubles, cabanes…) par rapport aux
+-- blocs d'origine : à 1, une porte de maison importée était plus petite que le
+-- personnage (~5,5 studs). Les toits accessibles, échelles et passerelles suivent.
+local HB = 1.5
+
 local MapBuilder = {}
 
 local C = {
@@ -295,7 +300,7 @@ local function buildZipline()
 	local previous = currentParent
 	currentParent = folder
 
-	local roofY = 14 -- toits des maisons de la rangée sud (X = ±70, Z = 44)
+	local roofY = 14 * HB -- toits des maisons de la rangée sud (X = ±70, Z = 44)
 	local topY = roofY + 12
 	local z = 44
 	local ends = {}
@@ -332,14 +337,14 @@ end
 local function buildHalf(s: number)
 	local seed = if s < 0 then 100 else 200
 	-- Rangée nord (sépare les quais du marché)
-	block("Entrepot", Vector3.new(20, 14, 12), 112 * s, -44, C.Brick)
-	block("Entrepot", Vector3.new(24, 14, 12), 70 * s, -44, C.Wood)
+	block("Entrepot", Vector3.new(20, 14 * HB, 12), 112 * s, -44, C.Brick)
+	block("Entrepot", Vector3.new(24, 14 * HB, 12), 70 * s, -44, C.Wood)
 	Props.kiosk(currentParent, CFrame.new(34 * s, 0, -44) * CFrame.Angles(0, math.pi, 0))
 	-- Rangée sud (toits accessibles par échelles)
-	block("Maison", Vector3.new(20, 14, 12), 112 * s, 44, C.BlueGray)
-	block("Maison", Vector3.new(24, 14, 12), 70 * s, 44, C.Brick)
-	truss(14, 112 * s + 11 * s, 44)
-	truss(14, 70 * s, 51)
+	block("Maison", Vector3.new(20, 14 * HB, 12), 112 * s, 44, C.BlueGray)
+	block("Maison", Vector3.new(24, 14 * HB, 12), 70 * s, 44, C.Brick)
+	truss(14 * HB, 112 * s + 11 * s, 44)
+	truss(14 * HB, 70 * s, 51)
 
 	-- Marché (couloir central) : étals serrés
 	for _, z in { -16, 16 } do
@@ -350,10 +355,10 @@ local function buildHalf(s: number)
 	crates(50 * s, 22, 3, seed + 1)
 	crates(50 * s, -22, 3, seed + 2)
 	-- Petits toits autour de la place centrale
-	block("Cabane", Vector3.new(12, 10, 10), 38 * s, -22, C.Olive)
-	block("Cabane", Vector3.new(12, 10, 10), 38 * s, 22, C.Wood)
-	truss(10, 38 * s + 7 * s, -22)
-	truss(10, 38 * s + 7 * s, 22)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 38 * s, -22, C.Olive)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 38 * s, 22, C.Wood)
+	truss(10 * HB, 38 * s + 7 * s, -22)
+	truss(10 * HB, 38 * s + 7 * s, 22)
 
 	-- Quais (couloir nord) : long et ouvert, des bateaux comme couvertures
 	block("Bateau", Vector3.new(26, 6, 10), 64 * s, -76, C.BlueGray)
@@ -365,12 +370,12 @@ local function buildHalf(s: number)
 	block("ToilettesPortables", Vector3.new(4, 8, 4), 126 * s, -64, C.Bleu:Lerp(C.White, 0.3))
 
 	-- Toits et passerelles (couloir sud) : vertical
-	block("Immeuble", Vector3.new(24, 18, 26), 115 * s, 80, C.Brick)
-	block("Immeuble", Vector3.new(22, 18, 20), 65 * s, 75, C.BlueGray)
-	box("Passerelle", Vector3.new(27, 1, 6), Vector3.new(89.5 * s, 17.5, 78), C.DarkWood)
-	box("Passerelle", Vector3.new(41, 1, 6), Vector3.new(33.5 * s, 19.5, 82), C.DarkWood)
-	truss(18, 115 * s, 66)
-	truss(18, 65 * s, 64)
+	block("Immeuble", Vector3.new(24, 18 * HB, 26), 115 * s, 80, C.Brick)
+	block("Immeuble", Vector3.new(22, 18 * HB, 20), 65 * s, 75, C.BlueGray)
+	box("Passerelle", Vector3.new(27, 1, 6), Vector3.new(89.5 * s, 18 * HB - 0.5, 78), C.DarkWood)
+	box("Passerelle", Vector3.new(41, 1, 6), Vector3.new(33.5 * s, 20 * HB - 0.5, 82), C.DarkWood)
+	truss(18 * HB, 115 * s, 66)
+	truss(18 * HB, 65 * s, 64)
 	trampoline(90 * s, 60)
 	trampoline(40 * s, 64)
 	crates(88 * s, 96, 3, seed + 4)
@@ -468,13 +473,13 @@ function MapBuilder.buildMap()
 	buildHalf(1)
 
 	-- Centre : place, grande roue, bâtiment central nord et sud
-	block("HalleCentrale", Vector3.new(20, 14, 12), 0, -44, C.Olive)
-	block("MaisonCentrale", Vector3.new(20, 14, 12), 0, 44, C.Wood)
-	truss(14, 0, 51)
+	block("HalleCentrale", Vector3.new(20, 14 * HB, 12), 0, -44, C.Olive)
+	block("MaisonCentrale", Vector3.new(20, 14 * HB, 12), 0, 44, C.Wood)
+	truss(14 * HB, 0, 51)
 	buildFerrisWheel()
 	buildZipline()
-	block("ImmeubleCentral", Vector3.new(26, 20, 22), 0, 85, C.Olive)
-	truss(20, 0, 73)
+	block("ImmeubleCentral", Vector3.new(26, 20 * HB, 22), 0, 85, C.Olive)
+	truss(20 * HB, 0, 73)
 	block("BateauCentral", Vector3.new(30, 7, 10), 0, -80, C.Wood)
 	block("CabineCentrale", Vector3.new(9, 5, 7), -4, -80, C.White, 7)
 
@@ -602,10 +607,10 @@ local function saucisserieHalf(s: number)
 	block("Armoire", Vector3.new(4, 8, 10), 118 * s, -18, S.Steel)
 	crates(48 * s, 24, 3, if s < 0 then 33 else 34)
 	crates(48 * s, -24, 3, if s < 0 then 35 else 36)
-	block("Cabane", Vector3.new(12, 10, 10), 36 * s, -24, S.Tile)
-	block("Cabane", Vector3.new(12, 10, 10), 36 * s, 24, S.Tile)
-	truss(10, 36 * s + 7 * s, -24)
-	truss(10, 36 * s + 7 * s, 24)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 36 * s, -24, S.Tile)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 36 * s, 24, S.Tile)
+	truss(10 * HB, 36 * s + 7 * s, -24)
+	truss(10 * HB, 36 * s + 7 * s, 24)
 
 	-- Couloir sud : passerelles à 12 studs, échelles et trampolines
 	box("Passerelle", Vector3.new(60, 1, 8), Vector3.new(85 * s, 12, 50), S.Steel)
@@ -669,10 +674,10 @@ function MapBuilder.buildSaucisserie()
 	end
 	sausage(-5, 4, 4.5, 8, math.rad(30))
 	sausage(6, -4, 4.5, 8, math.rad(-20))
-	block("Bureau", Vector3.new(20, 14, 12), 0, -48, S.Tile)
-	block("Vestiaire", Vector3.new(20, 14, 12), 0, 48, S.Tile)
-	truss(14, 0, 55)
-	box("PasserelleCentrale", Vector3.new(50, 1, 8), Vector3.new(0, 14, 62), S.Steel)
+	block("Bureau", Vector3.new(20, 14 * HB, 12), 0, -48, S.Tile)
+	block("Vestiaire", Vector3.new(20, 14 * HB, 12), 0, 48, S.Tile)
+	truss(14 * HB, 0, 55)
+	box("PasserelleCentrale", Vector3.new(50, 1, 8), Vector3.new(0, 14 * HB, 62), S.Steel)
 
 	-- Détails absurdes
 	local mascot = block("SocleMascotte", Vector3.new(6, 4, 6), 0, 82, S.Concrete)
@@ -815,9 +820,9 @@ local function foireHalf(s: number)
 	Props.barrel(currentParent, CFrame.new(50 * s, 0, -88), 4, 3)
 
 	-- Couloir central : guichets et petites couvertures entre bases et zones
-	local ticket = block("Guichet", Vector3.new(8, 8, 6), 116 * s, -18, F.Purple)
-	sign("TICKETS", ticket, Vector3.new(0, 6, 0), C.Yellow, 6)
-	block("Guichet", Vector3.new(8, 8, 6), 116 * s, 18, F.Purple)
+	local ticket = block("Guichet", Vector3.new(8, 8 * HB, 6), 116 * s, -18, F.Purple)
+	sign("TICKETS", ticket, Vector3.new(0, 4 * HB + 2, 0), C.Yellow, 6)
+	block("Guichet", Vector3.new(8, 8 * HB, 6), 116 * s, 18, F.Purple)
 	for _, z in { -22, 22 } do
 		Props.stand(
 			currentParent,
@@ -829,10 +834,10 @@ local function foireHalf(s: number)
 	end
 	crates(40 * s, -30, 2, seed + 2)
 	crates(40 * s, 30, 2, seed + 3)
-	block("Cabane", Vector3.new(12, 10, 10), 30 * s, -44, F.Pink)
-	block("Cabane", Vector3.new(12, 10, 10), 30 * s, 44, F.Teal)
-	truss(10, 30 * s + 7 * s, -44)
-	truss(10, 30 * s + 7 * s, 44)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 30 * s, -44, F.Pink)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 30 * s, 44, F.Teal)
+	truss(10 * HB, 30 * s + 7 * s, -44)
+	truss(10 * HB, 30 * s + 7 * s, 44)
 
 	-- Couloir sud : l'allée des stands, toits accessibles
 	for i, x in { 66, 88, 110 } do
@@ -844,8 +849,8 @@ local function foireHalf(s: number)
 			({ "StandFlechettes", "StandPecheAuxCanards", "StandChambouleTout" })[i]
 		)
 	end
-	block("Roulotte", Vector3.new(20, 12, 10), 88 * s, 92, F.Purple)
-	truss(12, 88 * s + 11 * s, 92)
+	block("Roulotte", Vector3.new(20, 12 * HB, 10), 88 * s, 92, F.Purple)
+	truss(12 * HB, 88 * s + 11 * s, 92)
 	trampoline(52 * s, 56)
 	Props.cottonCandy(currentParent, CFrame.new(76 * s, 0, 52))
 	Props.cottonCandy(currentParent, CFrame.new(100 * s, 0, 52), 8)
@@ -920,9 +925,9 @@ function MapBuilder.buildFoire()
 	sign("AUTOS TAMPONNEUSES", panel, Vector3.new(0, 1, 0), C.Yellow, 14)
 
 	-- Centre nord et sud : bâtiments à toits, comme sur les autres cartes
-	block("Boutique", Vector3.new(20, 14, 12), 0, -44, F.Pink)
-	block("Buvette", Vector3.new(20, 14, 12), 0, 44, F.Teal)
-	truss(14, 0, 51)
+	block("Boutique", Vector3.new(20, 14 * HB, 12), 0, -44, F.Pink)
+	block("Buvette", Vector3.new(20, 14 * HB, 12), 0, 44, F.Teal)
+	truss(14 * HB, 0, 51)
 
 	-- Décor lointain : grande roue debout et tour toboggan
 	local wheelZ = 118

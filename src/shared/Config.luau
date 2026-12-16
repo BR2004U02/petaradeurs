@@ -37,7 +37,7 @@ Config.Movement = {
 	SlideMultiplier = 1.3,
 	SlideCooldown = 0.6,
 	SprintFireRecovery = 0.15, -- reprise du tir après un sprint
-	TrampolineVelocity = 95,
+	TrampolineVelocity = 110, -- ~31 studs : atteint les toits et passerelles hautes
 }
 
 ----------------------------------------------------------------------
