@@ -28,8 +28,8 @@ same(
 	'<font color="#E24834">Momo</font> 🔩 Rivet Rifle <font color="#46A0EB">Lulu</font>'
 )
 same(
-	"Mission accomplie (Gagner 2 parties) : 50 🪙 · +100 XP de passe",
-	"Mission complete (Win 2 matches): 50 🪙 · +100 pass XP"
+	"Mission accomplie (Gagner 2 parties) : 50 💰 · +100 XP de passe",
+	"Mission complete (Win 2 matches): 50 💰 · +100 pass XP"
 )
 same(
 	"🔒 🎒 Casier s'ouvre après 2 parties de plus.\nVa d'abord t'amuser un peu !",

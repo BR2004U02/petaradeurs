@@ -30,6 +30,7 @@ local Hud = require(script.Parent.Hud)
 local Settings = require(script.Parent.Settings)
 local Input = require(script.Parent.Input)
 local Controls = require(Shared.Controls)
+local ItemPreview = require(script.Parent.ItemPreview)
 
 local Menu = {}
 
@@ -42,7 +43,10 @@ local WHITE = Color3.new(1, 1, 1)
 local YELLOW = Color3.fromRGB(255, 214, 40)
 local GREEN = Color3.fromRGB(120, 220, 110)
 local GREY = Color3.fromRGB(170, 170, 170)
-local GOLD = Color3.fromRGB(255, 190, 60)
+local GOLD = Color3.fromRGB(255, 170, 30)
+local GREEN_DARK = Color3.fromRGB(40, 150, 60)
+local GREY_TEXT = Color3.fromRGB(107, 101, 112)
+local SARDINE_BLUE = Color3.fromRGB(168, 211, 255)
 
 local TABS = { "Casier", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
 local TAB_LABELS = {
@@ -53,17 +57,25 @@ local TAB_LABELS = {
 	Groupe = "👥 Groupe",
 	Reglages = "⚙️ Réglages",
 }
-local SOURCE_LABELS = { shop = "Boutique", pass = "Passe de combat", login = "Connexion 7 jours" }
+local SOURCE_LABELS = {
+	shop = "Boutique",
+	pass = "Passe de combat",
+	login = "Connexion 7 jours",
+	onboarding = "Offert au premier pas",
+}
 
 local profile: any = nil
 local gui: ScreenGui
 local panel: Frame
 local content: Frame
-local money: TextLabel
+local money: Frame
 local toast: TextLabel
 local tabButtons: { [string]: TextButton } = {}
 local currentTab = "Casier"
 local casierClass: string? = nil
+local casierKind = "Chapeau" -- Casier : sorte d'objet affichée dans la grille
+local casierPick: { [string]: string } = {} -- Casier : objet choisi par sorte ("" = d'origine)
+local shopPick: string? = nil -- Boutique : objet montré dans la fiche
 local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
 local busy = false
@@ -146,237 +158,6 @@ local function request(action: string, ...: any)
 	end)
 end
 
-local function swatch(parent: Instance, item: any, props: { [string]: any }): Frame
-	local f = ui.frame(parent, props)
-	f.BackgroundColor3 = item.Color
-	ui.corner(f, 8)
-	if item.Kind == "Chapeau" then
-		label(f, { Size = UDim2.fromScale(1, 1), Text = item.Icon, TextColor3 = WHITE }, 34)
-	elseif item.Material then
-		label(f, {
-			Size = UDim2.fromScale(1, 0.4),
-			Position = UDim2.fromScale(0, 0.6),
-			Text = item.Material,
-			TextColor3 = WHITE,
-			TextStrokeTransparency = 0.3,
-		}, 12)
-	end
-	return f
-end
-
-local function rarityBar(parent: Instance, item: any)
-	local bar = ui.frame(parent, {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 6),
-		BackgroundColor3 = Catalog.RarityColors[item.Rarity],
-	})
-	ui.corner(bar, 3)
-end
-
-local function addTimer(target: TextLabel, fn: () -> string)
-	target.Text = fn()
-	table.insert(timers, { label = target, fn = fn })
-end
-
-----------------------------------------------------------------------
--- Onglet Casier
-----------------------------------------------------------------------
-local function classOrder(): { string }
-	local list = {}
-	for id, class in Config.Classes do
-		list[class.Order] = id
-	end
-	return list
-end
-
-local function renderCasier()
-	local classes = classOrder()
-	casierClass = casierClass or (player:GetAttribute("Class") :: string?) or Config.DefaultClass
-	local left = ui.frame(content, { Size = UDim2.new(0, 170, 1, 0), BackgroundTransparency = 1 })
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = left
-	for i, id in classes do
-		local b = smallButton(left, Config.Classes[id].DisplayName, if id == casierClass then YELLOW else WHITE, {
-			LayoutOrder = i,
-			Size = UDim2.new(1, -6, 0, 44),
-		}, function()
-			casierClass = id
-			Menu.render()
-		end)
-		b.Name = id
-	end
-
-	local right = ui.frame(content, {
-		Position = UDim2.fromOffset(180, 0),
-		Size = UDim2.new(1, -180, 1, 0),
-		BackgroundTransparency = 1,
-	})
-	local loadout = profile.equipped[casierClass :: string] or {}
-	for k, kind in Catalog.Kinds do
-		local top = (k - 1) * 0.5
-		label(right, {
-			Position = UDim2.fromScale(0, top),
-			Size = UDim2.new(1, 0, 0, 26),
-			Text = if kind == "Chapeau" then "Chapeaux" else "Peintures d'arme",
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}, 22)
-		local scroll = Instance.new("ScrollingFrame")
-		scroll.Position = UDim2.new(0, 0, top, 30)
-		scroll.Size = UDim2.new(1, 0, 0.5, -36)
-		scroll.BackgroundTransparency = 1
-		scroll.BorderSizePixel = 0
-		scroll.ScrollBarThickness = 6
-		scroll.ScrollingDirection = Enum.ScrollingDirection.X
-		scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
-		scroll.CanvasSize = UDim2.new()
-		scroll.Parent = right
-		local row = Instance.new("UIListLayout")
-		row.FillDirection = Enum.FillDirection.Horizontal
-		row.Padding = UDim.new(0, 8)
-		row.SortOrder = Enum.SortOrder.LayoutOrder
-		row.Parent = scroll
-
-		-- Carte « Aucun » : couvre-chef ou couleur d'origine de la classe
-		local none = card(scroll, {
-			Size = UDim2.new(0, 110, 1, -10),
-			LayoutOrder = 0,
-			BackgroundColor3 = if loadout[kind] == nil then YELLOW else WHITE,
-		})
-		label(none, { Position = UDim2.fromOffset(6, 8), Size = UDim2.new(1, -12, 0.5, 0), Text = "D'origine" }, 18)
-		smallButton(none, if loadout[kind] == nil then "✔" else "Remettre", WHITE, {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -8),
-			Size = UDim2.new(1, -16, 0, 30),
-		}, function()
-			request("Equip", casierClass, kind, nil)
-		end)
-
-		local items = {}
-		for _, item in Catalog.Items do
-			if item.Kind == kind then
-				table.insert(items, item)
-			end
-		end
-		table.sort(items, function(a, b)
-			local ownA, ownB = profile.owned[a.Id] == true, profile.owned[b.Id] == true
-			if ownA ~= ownB then
-				return ownA
-			end
-			if a.Rarity ~= b.Rarity then
-				return Catalog.rarityRank(a) > Catalog.rarityRank(b)
-			end
-			return a.Order < b.Order
-		end)
-		for i, item in items do
-			local owned = profile.owned[item.Id] == true
-			local equipped = loadout[kind] == item.Id
-			local c = card(scroll, {
-				Size = UDim2.new(0, 110, 1, -10),
-				LayoutOrder = i,
-				BackgroundColor3 = if equipped then YELLOW elseif owned then WHITE else Color3.fromRGB(215, 215, 215),
-			})
-			swatch(c, item, { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0.38, 0) })
-			label(c, {
-				Position = UDim2.new(0, 4, 0.42, 4),
-				Size = UDim2.new(1, -8, 0.22, 0),
-				Text = item.Name,
-			}, 15)
-			if owned then
-				smallButton(c, if equipped then "✔ Équipé" else "Équiper", if equipped then GREEN else WHITE, {
-					AnchorPoint = Vector2.new(0.5, 1),
-					Position = UDim2.new(0.5, 0, 1, -12),
-					Size = UDim2.new(1, -16, 0, 30),
-				}, function()
-					request("Equip", casierClass, kind, if equipped then nil else item.Id)
-				end)
-			else
-				label(c, {
-					AnchorPoint = Vector2.new(0.5, 1),
-					Position = UDim2.new(0.5, 0, 1, -12),
-					Size = UDim2.new(1, -12, 0, 28),
-					Text = "🔒 " .. (SOURCE_LABELS[item.Source] or ""),
-					TextColor3 = Color3.fromRGB(90, 90, 90),
-				}, 13)
-			end
-			rarityBar(c, item)
-		end
-	end
-end
-
-----------------------------------------------------------------------
--- Onglet Boutique
-----------------------------------------------------------------------
-local function offerCard(parent: Instance, itemId: string, featured: boolean, props: { [string]: any })
-	local item = Catalog.get(itemId)
-	if not item then
-		return
-	end
-	local c = card(parent, props)
-	if featured then
-		c.BackgroundColor3 = Color3.fromRGB(255, 236, 170)
-	end
-	swatch(c, item, { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0.4, 0) })
-	if featured then
-		local badge = ui.frame(c, {
-			Position = UDim2.new(1, -62, 0, 4),
-			Size = UDim2.fromOffset(58, 26),
-			BackgroundColor3 = Color3.fromRGB(230, 50, 50),
-		})
-		ui.corner(badge, 8)
-		label(badge, {
-			Size = UDim2.fromScale(1, 1),
-			Text = string.format("-%d %%", Config.Economy.FeaturedDiscount * 100),
-			TextColor3 = WHITE,
-		}, 16)
-	end
-	label(c, {
-		Position = UDim2.new(0, 6, 0.42, 6),
-		Size = UDim2.new(1, -12, 0.12, 0),
-		Text = item.Name,
-	}, 18)
-	label(c, {
-		Position = UDim2.new(0, 6, 0.54, 6),
-		Size = UDim2.new(1, -12, 0.08, 0),
-		Text = Catalog.RarityNames[item.Rarity] .. " · " .. item.Kind,
-		TextColor3 = Catalog.RarityColors[item.Rarity],
-	}, 14)
-	if profile.owned[item.Id] then
-		label(c, {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -14),
-			Size = UDim2.new(1, -12, 0, 30),
-			Text = "✔ Dans ton Casier",
-			TextColor3 = Color3.fromRGB(40, 140, 40),
-		}, 16)
-	else
-		local price = Catalog.price(item, featured)
-		local options = {}
-		if price.Coins then
-			table.insert(options, { currency = "Coins", text = price.Coins .. " 🪙", color = YELLOW })
-		end
-		if price.Sardines then
-			table.insert(
-				options,
-				{ currency = "Sardines", text = price.Sardines .. " 🐟", color = Color3.fromRGB(150, 200, 255) }
-			)
-		end
-		for i, option in options do
-			local width = 1 / #options
-			smallButton(c, option.text, option.color, {
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(width * (i - 1), 6, 1, -12),
-				Size = UDim2.new(width, -12, 0, 34),
-			}, function()
-				request("Buy", item.Id, option.currency)
-			end)
-		end
-	end
-	rarityBar(c, item)
-end
-
 local function priceOf(productId: number): string
 	local price = productPrices[productId]
 	if price then
@@ -397,66 +178,757 @@ local function priceOf(productId: number): string
 	return "Acheter"
 end
 
-local function renderBoutique()
-	local shop = profile.shop
-	local header = label(content, {
-		Size = UDim2.new(1, 0, 0, 26),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, 20)
-	addTimer(header, function()
-		return "Boutique du jour · nouvelle boutique dans "
-			.. Clock.format(Clock.secondsToNextDay())
-			.. " · Vedette encore "
-			.. Clock.format(Clock.secondsToNextWeek())
-	end)
+local function fixedText(parent: Instance, props: { [string]: any }, size: number): TextLabel
+	local t = ui.text(parent, props)
+	t.TextScaled = false
+	t.TextSize = size
+	t.TextWrapped = if props.TextWrapped ~= nil then props.TextWrapped else true
+	t.TextStrokeTransparency = 1
+	if props.TextColor3 == nil then
+		t.TextColor3 = INK
+	end
+	return t
+end
 
-	local row = ui.frame(content, {
-		Position = UDim2.fromOffset(0, 32),
-		Size = UDim2.new(1, 0, 0.62, -32),
+local function tint(color: Color3, amount: number): Color3
+	return color:Lerp(WHITE, amount)
+end
+
+-- Couleur de rareté assez foncée pour être lue sur fond blanc.
+local function rarityInk(item: any): Color3
+	return Catalog.RarityColors[item.Rarity]:Lerp(INK, 0.3)
+end
+
+-- Fond légèrement teinté par la rareté (clair en haut, plus soutenu en bas).
+local function rarityBackdrop(f: GuiObject, item: any)
+	local c = Catalog.RarityColors[item.Rarity]
+	f.BackgroundColor3 = WHITE
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(tint(c, 0.88), tint(c, 0.5))
+	g.Rotation = 90
+	g.Parent = f
+end
+
+-- Pièce dessinée : l'emoji de pièce ne s'affiche pas dans Roblox.
+local function coinIcon(parent: Instance, size: number, props: { [string]: any }): Frame
+	local c = ui.frame(parent, props)
+	c.Size = UDim2.fromOffset(size, size)
+	c.BackgroundColor3 = Color3.fromRGB(255, 200, 58)
+	ui.corner(c, size)
+	ui.stroke(c, 2)
+	local inner = ui.frame(c, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.52, 0.52),
 		BackgroundTransparency = 1,
 	})
-	offerCard(row, shop.featured, true, { Size = UDim2.new(0.26, -8, 1, 0) })
-	local count = #shop.offers
-	for i, id in shop.offers do
-		local width = 0.74 / count
-		offerCard(row, id, false, {
-			Position = UDim2.new(0.26 + width * (i - 1), 0, 0, 0),
-			Size = UDim2.new(width, -8, 1, 0),
-		})
+	ui.corner(inner, size)
+	local ring = Instance.new("UIStroke")
+	ring.Thickness = math.max(1, size / 12)
+	ring.Color = Color3.fromRGB(224, 154, 18)
+	ring.Parent = inner
+	return c
+end
+
+-- Copie des propriétés sans la clé d'alignement (réservée au UIListLayout).
+local function withoutAlign(props: { [string]: any }): ({ [string]: any }, Enum.HorizontalAlignment?)
+	local copy = table.clone(props)
+	local align = copy.HorizontalAlignment
+	copy.HorizontalAlignment = nil
+	return copy, align
+end
+
+-- Un montant suivi de l'icône de sa monnaie ("Coins" ou "Sardines"), centré.
+local function amount(
+	parent: Instance,
+	value: number | string,
+	currency: string,
+	size: number,
+	props: { [string]: any }
+): Frame
+	local frameProps, align = withoutAlign(props)
+	local row = ui.frame(parent, frameProps)
+	row.BackgroundTransparency = 1
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = align or Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 5)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	fixedText(row, {
+		Text = tostring(value),
+		Size = UDim2.new(0, 0, 0, size + 4),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextWrapped = false,
+		LayoutOrder = 1,
+	}, size)
+	if currency == "Coins" then
+		coinIcon(row, size, { LayoutOrder = 2 })
+	else
+		fixedText(row, { Text = "🐟", Size = UDim2.fromOffset(size + 6, size + 4), LayoutOrder = 2 }, size)
+	end
+	return row
+end
+
+local function priceButton(
+	parent: Instance,
+	value: number,
+	currency: string,
+	props: { [string]: any },
+	onClick: () -> ()
+): TextButton
+	local b = smallButton(parent, "", if currency == "Coins" then YELLOW else SARDINE_BLUE, props, onClick)
+	amount(b, value, currency, 17, { Size = UDim2.fromScale(1, 1) })
+	return b
+end
+
+local function setRing(b: GuiObject, color: Color3, thickness: number)
+	local s = b:FindFirstChildOfClass("UIStroke")
+	if s then
+		s.Color = color
+		s.Thickness = thickness
+	end
+end
+
+local function inShopToday(id: string): boolean
+	local shop = profile.shop
+	return shop ~= nil and (shop.featured == id or table.find(shop.offers, id) ~= nil)
+end
+
+local function passTier(itemId: string): (number?, string?)
+	for tier = 1, Config.Season.Tiers do
+		for _, track in { "free", "premium" } do
+			local reward = Season.reward(tier, track)
+			if reward and reward.item == itemId then
+				return tier, track
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- D'où vient un objet, en une ligne.
+local function sourceText(item: any): string
+	if item.Source == "shop" then
+		return if inShopToday(item.Id) then "En boutique aujourd'hui" else "Revient parfois dans la boutique du jour"
+	elseif item.Source == "pass" then
+		local tier, track = passTier(item.Id)
+		if tier then
+			return string.format(
+				"Passe de combat · palier %d%s",
+				tier,
+				if track == "premium" then " (premium)" else ""
+			)
+		end
+		return "Passe de combat"
+	end
+	return SOURCE_LABELS[item.Source] or ""
+end
+
+-- « Épique · Chapeau » ou « Rare · Peinture · Bois »
+local function kindLine(item: any): string
+	local line = Catalog.RarityNames[item.Rarity] .. " · " .. item.Kind
+	if item.Material and Catalog.MaterialNames[item.Material] then
+		line ..= " · " .. Catalog.MaterialNames[item.Material]
+	end
+	return line
+end
+
+local function addTimer(target: TextLabel, fn: () -> string)
+	target.Text = fn()
+	table.insert(timers, { label = target, fn = fn })
+end
+
+-- Grande fiche d'un objet : modèle 3D qui tourne, nom, rareté, phrase.
+-- Renvoie la fiche et la hauteur déjà occupée (pour placer les boutons dessous).
+local function detailCard(
+	parent: Instance,
+	item: any?,
+	props: { [string]: any },
+	stageHeight: number,
+	weaponId: string?
+): Frame
+	local c = card(parent, props)
+	ui.corner(c, 14)
+	local stage = ui.frame(c, {
+		Size = UDim2.new(1, 0, 0, stageHeight),
+		BackgroundColor3 = PAPER,
+		Name = "Scene",
+	})
+	ui.corner(stage, 14)
+	local line = ui.frame(c, {
+		Position = UDim2.fromOffset(0, stageHeight - 1),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = INK,
+	})
+	line.ZIndex = 2
+	if item then
+		rarityBackdrop(stage, item)
+		ItemPreview.mount(stage, item, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.52),
+			Size = UDim2.new(1, -20, 1, -30),
+		}, { spin = true, drag = true, weaponId = weaponId })
+		fixedText(stage, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -10, 1, -6),
+			Size = UDim2.fromOffset(160, 14),
+			Text = "⟲ glisse pour tourner",
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = Color3.fromRGB(90, 85, 95),
+		}, 11)
+	end
+	return c
+end
+
+local function detailTexts(c: Frame, top: number, name: string, kind: string, kindColor: Color3, description: string)
+	fixedText(c, {
+		Position = UDim2.fromOffset(12, top),
+		Size = UDim2.new(1, -24, 0, 30),
+		Text = name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 22)
+	-- Une seule ligne : la taille baisse un peu si la ligne est longue.
+	local kindLabel = fixedText(c, {
+		Position = UDim2.fromOffset(12, top + 30),
+		Size = UDim2.new(1, -24, 0, 18),
+		Text = kind,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = kindColor,
+	}, 14)
+	kindLabel.TextScaled = true
+	kindLabel.TextWrapped = false
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 14
+	limit.Parent = kindLabel
+	fixedText(c, {
+		Position = UDim2.fromOffset(12, top + 52),
+		Size = UDim2.new(1, -24, 0, 40),
+		Text = description,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.fromRGB(70, 65, 75),
+	}, 14)
+end
+
+----------------------------------------------------------------------
+-- Onglet Casier : emplacements équipés, tuiles 3D, fiche de l'objet
+----------------------------------------------------------------------
+local function classOrder(): { string }
+	local list = {}
+	for id, class in Config.Classes do
+		list[class.Order] = id
+	end
+	return list
+end
+
+local function itemsOf(kind: string): { any }
+	local items = {}
+	for _, item in Catalog.Items do
+		if item.Kind == kind then
+			table.insert(items, item)
+		end
+	end
+	table.sort(items, function(a, b)
+		local ownA, ownB = profile.owned[a.Id] == true, profile.owned[b.Id] == true
+		if ownA ~= ownB then
+			return ownA
+		end
+		if a.Rarity ~= b.Rarity then
+			return Catalog.rarityRank(a) > Catalog.rarityRank(b)
+		end
+		return a.Order < b.Order
+	end)
+	return items
+end
+
+local function renderCasier()
+	local classes = classOrder()
+	casierClass = casierClass or (player:GetAttribute("Class") :: string?) or Config.DefaultClass
+	local classId = casierClass :: string
+	local kind = casierKind
+	local loadout = profile.equipped[classId] or {}
+	local weaponId = Config.Classes[classId].Weapon
+
+	-- Classes (à gauche)
+	local left = ui.frame(content, { Size = UDim2.new(0, 150, 1, 0), BackgroundTransparency = 1 })
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = left
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 3)
+	pad.PaddingLeft = UDim.new(0, 3)
+	pad.Parent = left
+	for i, id in classes do
+		local b = smallButton(left, Config.Classes[id].DisplayName, if id == classId then YELLOW else WHITE, {
+			LayoutOrder = i,
+			Size = UDim2.new(1, -6, 0, 44),
+		}, function()
+			casierClass = id
+			Menu.render()
+		end)
+		b.Name = id
 	end
 
-	local packs = ui.frame(content, {
-		Position = UDim2.new(0, 0, 0.62, 8),
-		Size = UDim2.new(1, 0, 0.38, -8),
+	-- Objet choisi dans la grille (par défaut : celui qui est porté)
+	local picked = casierPick[kind]
+	if picked == nil or (picked ~= "" and not Catalog.get(picked)) then
+		picked = loadout[kind] or ""
+	end
+	local pickedItem = Catalog.get(picked)
+
+	-- Colonne du milieu : les deux emplacements, puis la grille
+	local mid = ui.frame(content, {
+		Position = UDim2.fromOffset(158, 0),
+		Size = UDim2.new(0, 400, 1, 0),
 		BackgroundTransparency = 1,
 	})
-	label(packs, {
-		Size = UDim2.new(1, 0, 0, 24),
-		Text = "🐟 Sardines d'or · aucune caisse aléatoire : tu sais toujours ce que tu achètes",
+	for k, slotKind in Catalog.Kinds do
+		local on = slotKind == kind
+		local current = Catalog.get(loadout[slotKind])
+		local slot = smallButton(mid, "", if on then INK else WHITE, {
+			Position = UDim2.new((k - 1) * 0.5, if k == 1 then 3 else 5, 0, 3),
+			Size = UDim2.new(0.5, -8, 0, 60),
+		}, function()
+			casierKind = slotKind
+			Menu.render()
+		end)
+		slot.Name = "Emplacement" .. slotKind
+		local thumb = ui.frame(slot, {
+			Position = UDim2.fromOffset(4, 0),
+			Size = UDim2.fromOffset(48, 48),
+			BackgroundColor3 = PAPER,
+		})
+		ui.corner(thumb, 8)
+		ui.stroke(thumb, 2)
+		if current then
+			rarityBackdrop(thumb, current)
+			ItemPreview.mount(thumb, current, { Size = UDim2.fromScale(1, 1) })
+		else
+			fixedText(thumb, { Size = UDim2.fromScale(1, 1), Text = "—" }, 18)
+		end
+		local textColor = if on then WHITE else INK
+		fixedText(slot, {
+			Position = UDim2.fromOffset(60, 2),
+			Size = UDim2.new(1, -64, 0, 16),
+			Text = if slotKind == "Chapeau" then "Chapeau" else "Peinture",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = if on then Color3.fromRGB(200, 195, 205) else GREY_TEXT,
+		}, 12)
+		fixedText(slot, {
+			Position = UDim2.fromOffset(60, 18),
+			Size = UDim2.new(1, -64, 0, 30),
+			Text = if current then current.Name else "D'origine",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextColor3 = textColor,
+		}, 14)
+	end
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Objets"
+	scroll.Position = UDim2.fromOffset(0, 72)
+	scroll.Size = UDim2.new(1, 0, 1, -72)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = INK
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new()
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	scroll.Parent = mid
+	-- Marge intérieure : les contours des tuiles ne sont plus rognés par le bord.
+	local inner = Instance.new("UIPadding")
+	inner.PaddingTop = UDim.new(0, 6)
+	inner.PaddingBottom = UDim.new(0, 8)
+	inner.PaddingLeft = UDim.new(0, 6)
+	inner.PaddingRight = UDim.new(0, 4)
+	inner.Parent = scroll
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(66, 66)
+	grid.CellPadding = UDim2.fromOffset(9, 9)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = scroll
+
+	-- Tuile « D'origine » : couvre-chef de la classe ou couleur de l'équipe
+	local none = smallButton(scroll, "", PAPER, { LayoutOrder = 0 }, function()
+		casierPick[kind] = ""
+		Menu.render()
+	end)
+	fixedText(none, { Size = UDim2.fromScale(1, 1), Text = "D'origine" }, 12)
+	if loadout[kind] == nil then
+		setRing(none, GREEN_DARK, 3)
+	end
+	if picked == "" then
+		setRing(none, GOLD, 4)
+	end
+
+	for i, item in itemsOf(kind) do
+		local owned = profile.owned[item.Id] == true
+		local equipped = loadout[kind] == item.Id
+		local tile = smallButton(scroll, "", WHITE, { LayoutOrder = i }, function()
+			casierPick[kind] = item.Id
+			Menu.render()
+		end)
+		tile.Name = item.Id
+		rarityBackdrop(tile, item)
+		local view = ItemPreview.mount(tile, item, { Size = UDim2.fromScale(1, 1) })
+		if not owned then
+			view.ImageTransparency = 0.45
+			view.ImageColor3 = Color3.fromRGB(150, 150, 160)
+			fixedText(tile, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 2, 0, -4),
+				Size = UDim2.fromOffset(16, 16),
+				Text = "🔒",
+			}, 11)
+		end
+		local bar = ui.frame(tile, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 2, 1, 4),
+			Size = UDim2.new(1, -4, 0, 4),
+			BackgroundColor3 = Catalog.RarityColors[item.Rarity],
+		})
+		ui.corner(bar, 2)
+		if equipped then
+			setRing(tile, GREEN_DARK, 3)
+			local check = ui.frame(tile, {
+				Position = UDim2.fromOffset(-2, -4),
+				Size = UDim2.fromOffset(18, 18),
+				BackgroundColor3 = GREEN,
+			})
+			ui.corner(check, 9)
+			ui.stroke(check, 2)
+			fixedText(check, { Size = UDim2.fromScale(1, 1), Text = "✔" }, 11)
+		end
+		if picked == item.Id then
+			setRing(tile, GOLD, 4)
+		end
+	end
+
+	-- Fiche de l'objet choisi (à droite)
+	local detail = detailCard(content, pickedItem, {
+		Position = UDim2.fromOffset(568, 3),
+		Size = UDim2.new(1, -571, 1, -6),
+	}, 206, weaponId)
+	local cta = {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 42),
+	}
+	if not pickedItem then
+		fixedText(detail:FindFirstChild("Scene") :: Instance, {
+			Size = UDim2.fromScale(1, 1),
+			Text = if kind == "Chapeau" then "Couvre-chef de la classe" else "Couleur de ton équipe",
+			TextColor3 = GREY_TEXT,
+		}, 16)
+		detailTexts(
+			detail,
+			214,
+			"D'origine",
+			if kind == "Chapeau" then "Chapeau" else "Peinture",
+			GREY_TEXT,
+			if kind == "Chapeau"
+				then "Le couvre-chef de base de la classe, reconnaissable de loin."
+				else "L'arme prend la couleur de ton équipe."
+		)
+		local worn = loadout[kind] == nil
+		smallButton(detail, if worn then "✔ Porté" else "Remettre", if worn then GREEN else YELLOW, cta, function()
+			if not worn then
+				request("Equip", classId, kind, nil)
+			end
+		end)
+		return
+	end
+
+	local item = pickedItem :: any
+	local owned = profile.owned[item.Id] == true
+	local equipped = loadout[kind] == item.Id
+	detailTexts(detail, 214, item.Name, kindLine(item), rarityInk(item), item.Description or "")
+	local status = if equipped
+		then "✔ Porté par " .. Config.Classes[classId].DisplayName
+		elseif owned then "Dans ton Casier"
+		else "🔒 " .. sourceText(item)
+	fixedText(detail, {
+		Position = UDim2.fromOffset(12, 308),
+		Size = UDim2.new(1, -24, 0, 34),
+		Text = status,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = if equipped then GREEN_DARK else GREY_TEXT,
+	}, 13)
+	if owned then
+		smallButton(
+			detail,
+			if equipped then "Retirer" else "Équiper",
+			if equipped then WHITE else YELLOW,
+			cta,
+			function()
+				request("Equip", classId, kind, if equipped then nil else item.Id)
+			end
+		)
+	elseif inShopToday(item.Id) then
+		smallButton(detail, "Voir en boutique", YELLOW, cta, function()
+			shopPick = item.Id
+			currentTab = "Boutique"
+			Menu.render()
+		end)
+	else
+		local b = smallButton(detail, "Pas encore à toi", Color3.fromRGB(225, 220, 210), cta, function() end)
+		b.AutoButtonColor = false
+		b.TextColor3 = GREY_TEXT
+	end
+end
+
+----------------------------------------------------------------------
+-- Onglet Boutique : fiche de l'objet choisi, liste du jour, packs
+----------------------------------------------------------------------
+local function priceRow(parent: Instance, item: any, featured: boolean, props: { [string]: any }, size: Vector2)
+	local frameProps, align = withoutAlign(props)
+	local row = ui.frame(parent, frameProps)
+	row.BackgroundTransparency = 1
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = align or Enum.HorizontalAlignment.Right
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	if profile.owned[item.Id] then
+		fixedText(row, {
+			Size = UDim2.new(1, 0, 1, 0),
+			Text = "✔ Dans ton Casier",
+			TextColor3 = GREEN_DARK,
+			TextXAlignment = if align == Enum.HorizontalAlignment.Center
+				then Enum.TextXAlignment.Center
+				else Enum.TextXAlignment.Right,
+		}, 15)
+		return
+	end
+	local price = Catalog.price(item, featured)
+	local order = 0
+	for _, currency in { "Coins", "Sardines" } do
+		local value = price[currency]
+		if value then
+			order += 1
+			priceButton(row, value, currency, {
+				LayoutOrder = order,
+				Size = UDim2.fromOffset(size.X, size.Y),
+			}, function()
+				request("Buy", item.Id, currency)
+			end)
+		end
+	end
+end
+
+local function renderBoutique()
+	local shop = profile.shop
+	local list = { shop.featured }
+	for _, id in shop.offers do
+		table.insert(list, id)
+	end
+	if not shopPick or not table.find(list, shopPick) then
+		shopPick = shop.featured
+	end
+	local item = Catalog.get(shopPick) :: any
+	local isFeatured = shopPick == shop.featured
+	local myClass = Config.Classes[(player:GetAttribute("Class") :: string?) or Config.DefaultClass]
+	local weaponId = if myClass then myClass.Weapon else nil
+
+	-- Fiche (à gauche)
+	local detail = detailCard(content, item, {
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(0, 290, 1, -6),
+	}, 232, weaponId)
+	local scene = detail:FindFirstChild("Scene") :: Instance
+	if isFeatured then
+		local tag = ui.frame(scene, {
+			Position = UDim2.fromOffset(10, 10),
+			Size = UDim2.fromOffset(176, 24),
+			BackgroundColor3 = INK,
+		})
+		ui.corner(tag, 8)
+		local tagText = fixedText(tag, {
+			Size = UDim2.fromScale(1, 1),
+			TextColor3 = YELLOW,
+		}, 13)
+		addTimer(tagText, function()
+			return "★ Vedette encore " .. Clock.format(Clock.secondsToNextWeek())
+		end)
+		local badge = ui.frame(scene, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 10),
+			Size = UDim2.fromOffset(62, 28),
+			BackgroundColor3 = Color3.fromRGB(230, 50, 50),
+			Rotation = 6,
+		})
+		ui.corner(badge, 8)
+		ui.stroke(badge, 2)
+		fixedText(badge, {
+			Size = UDim2.fromScale(1, 1),
+			Text = string.format("-%d %%", Config.Economy.FeaturedDiscount * 100),
+			TextColor3 = WHITE,
+		}, 17)
+	end
+	detailTexts(detail, 240, item.Name, kindLine(item), rarityInk(item), item.Description or "")
+	priceRow(detail, item, isFeatured, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 42),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, Vector2.new(126, 42))
+
+	-- Liste du jour (à droite)
+	local right = ui.frame(content, {
+		Position = UDim2.fromOffset(306, 0),
+		Size = UDim2.new(1, -306, 1, 0),
+		BackgroundTransparency = 1,
+	})
+	fixedText(right, {
+		Size = UDim2.new(0.5, 0, 0, 24),
+		Text = "Boutique du jour",
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, 18)
+	local timer = fixedText(right, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.5, 0, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = GREY_TEXT,
+	}, 13)
+	addTimer(timer, function()
+		return "nouvelle boutique dans " .. Clock.format(Clock.secondsToNextDay())
+	end)
+
+	local rows = Instance.new("ScrollingFrame")
+	rows.Name = "Offres"
+	rows.Position = UDim2.fromOffset(0, 26)
+	rows.Size = UDim2.new(1, 0, 0, 282)
+	rows.BackgroundTransparency = 1
+	rows.BorderSizePixel = 0
+	rows.ScrollBarThickness = 6
+	rows.ScrollBarImageColor3 = INK
+	rows.ScrollingDirection = Enum.ScrollingDirection.Y
+	rows.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	rows.CanvasSize = UDim2.new()
+	rows.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	rows.Parent = right
+	local rowsPad = Instance.new("UIPadding")
+	rowsPad.PaddingTop = UDim.new(0, 4)
+	rowsPad.PaddingBottom = UDim.new(0, 4)
+	rowsPad.PaddingLeft = UDim.new(0, 4)
+	rowsPad.PaddingRight = UDim.new(0, 4)
+	rowsPad.Parent = rows
+	local rowsList = Instance.new("UIListLayout")
+	rowsList.Padding = UDim.new(0, 6)
+	rowsList.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsList.Parent = rows
+
+	for i, id in list do
+		local offer = Catalog.get(id) :: any
+		if offer then
+			local featured = i == 1
+			local row = smallButton(rows, "", if featured then Color3.fromRGB(255, 243, 196) else WHITE, {
+				LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, 50),
+			}, function()
+				shopPick = id
+				Menu.render()
+			end)
+			row.Name = id
+			if id == shopPick then
+				setRing(row, GOLD, 4)
+			end
+			local strip = ui.frame(row, {
+				Position = UDim2.fromOffset(-1, -6),
+				Size = UDim2.new(0, 6, 1, 12),
+				BackgroundColor3 = Catalog.RarityColors[offer.Rarity],
+			})
+			ui.corner(strip, 3)
+			local thumb = ui.frame(row, { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(38, 38) })
+			ui.corner(thumb, 8)
+			rarityBackdrop(thumb, offer)
+			ItemPreview.mount(thumb, offer, { Size = UDim2.fromScale(1, 1) })
+			fixedText(row, {
+				Position = UDim2.fromOffset(58, -1),
+				Size = UDim2.new(1, -280, 0, 20),
+				Text = if featured then "★ " .. offer.Name else offer.Name,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 16)
+			fixedText(row, {
+				Position = UDim2.fromOffset(58, 20),
+				Size = UDim2.new(1, -280, 0, 16),
+				Text = if featured
+					then string.format("%s · -%d %%", kindLine(offer), Config.Economy.FeaturedDiscount * 100)
+					else kindLine(offer),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = rarityInk(offer),
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 12)
+			priceRow(row, offer, featured, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				Size = UDim2.fromOffset(210, 32),
+			}, Vector2.new(98, 32))
+		end
+	end
+
+	-- Packs de Sardines d'or
+	fixedText(right, {
+		Position = UDim2.fromOffset(0, 314),
+		Size = UDim2.new(0.5, 0, 0, 20),
+		Text = "Sardines d'or",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 16)
+	fixedText(right, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 314),
+		Size = UDim2.new(0.5, 0, 0, 20),
+		Text = "aucune caisse aléatoire",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = GREY_TEXT,
+	}, 12)
+	local packs = ui.frame(right, {
+		Position = UDim2.fromOffset(3, 338),
+		Size = UDim2.new(1, -6, 1, -340),
+		BackgroundTransparency = 1,
+	})
+	local packGrid = Instance.new("UIGridLayout")
+	packGrid.CellSize = UDim2.new(0.5, -4, 0, 40)
+	packGrid.CellPadding = UDim2.fromOffset(8, 8)
+	packGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	packGrid.Parent = packs
 	for i, product in Config.Products do
-		local width = 1 / #Config.Products
-		local c = card(packs, {
-			Position = UDim2.new(width * (i - 1), 0, 0, 30),
-			Size = UDim2.new(width, -8, 1, -30),
-			BackgroundColor3 = Color3.fromRGB(225, 240, 255),
+		local c = card(packs, { LayoutOrder = i, BackgroundColor3 = Color3.fromRGB(225, 240, 255) })
+		amount(c, product.Sardines, "Sardines", 17, {
+			Position = UDim2.fromOffset(8, 0),
+			Size = UDim2.new(0, 70, 1, 0),
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 		})
-		label(c, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0.3, 0), Text = product.Name }, 16)
-		label(c, {
-			Position = UDim2.new(0, 6, 0.3, 4),
-			Size = UDim2.new(1, -12, 0.25, 0),
-			Text = product.Sardines .. " 🐟",
-		}, 22)
+		fixedText(c, {
+			Position = UDim2.fromOffset(84, 0),
+			Size = UDim2.new(1, -176, 1, 0),
+			Text = product.Name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = GREY_TEXT,
+		}, 12)
 		local configured = product.ProductId ~= 0
 		smallButton(
 			c,
 			if configured then priceOf(product.ProductId) else "Bientôt",
 			if configured then GREEN else GREY,
 			{
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -8),
-				Size = UDim2.new(1, -16, 0, 32),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -5, 0.5, 0),
+				Size = UDim2.fromOffset(82, 30),
 			},
 			function()
 				if configured then
@@ -690,7 +1162,10 @@ local function renderPasse()
 		})
 		local item = reward and reward.item and Catalog.get(reward.item)
 		if item then
-			swatch(c, item, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 44) })
+			local thumb = ui.frame(c, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 44) })
+			ui.corner(thumb, 8)
+			rarityBackdrop(thumb, item)
+			ItemPreview.mount(thumb, item, { Size = UDim2.fromScale(1, 1) })
 		end
 		label(c, {
 			Position = UDim2.new(0, 4, 0, if item then 54 else 20),
@@ -1240,7 +1715,24 @@ function Menu.render()
 		label(content, { Size = UDim2.fromScale(1, 1), Text = "Chargement de ton profil…" }, 26)
 		return
 	end
-	money.Text = string.format("🪙 %d   🐟 %d", profile.coins, profile.sardines)
+	clear(money)
+	local moneyList = Instance.new("UIListLayout")
+	moneyList.FillDirection = Enum.FillDirection.Horizontal
+	moneyList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	moneyList.VerticalAlignment = Enum.VerticalAlignment.Center
+	moneyList.Padding = UDim.new(0, 14)
+	moneyList.SortOrder = Enum.SortOrder.LayoutOrder
+	moneyList.Parent = money
+	amount(money, profile.coins, "Coins", 20, {
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 1,
+	})
+	amount(money, profile.sardines, "Sardines", 20, {
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 2,
+	})
 	if tabLocked(currentTab) then
 		renderLocked()
 	else
@@ -1345,13 +1837,13 @@ function Menu.init()
 			Menu.render()
 		end)
 	end
-	money = label(panel, {
+	money = ui.frame(panel, {
+		Name = "Solde",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -68, 0, 18),
+		Position = UDim2.new(1, -70, 0, 18),
 		Size = UDim2.fromOffset(150, 36),
-		Text = "",
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, 24)
+		BackgroundTransparency = 1,
+	})
 	smallButton(panel, "✕", Color3.fromRGB(255, 120, 100), {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 14),

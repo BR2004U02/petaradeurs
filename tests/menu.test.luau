@@ -1,0 +1,168 @@
+-- Menu (Casier, Boutique, Passe) : chaque écran se construit sans erreur avec de vraies
+-- instances Roblox (Lune vérifie le nom de chaque propriété), pour tous les cas :
+-- objet porté, d'origine, verrouillé, à toi, en boutique, Vedette, aperçus 3D compris.
+local H = require("./harness")
+local check = H.check
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local Instance = roblox.Instance
+H.globals.Instance = Instance
+H.globals.ColorSequence = roblox.ColorSequence
+H.globals.UDim = roblox.UDim
+local sig = {
+	Connect = function()
+		return { Disconnect = function() end }
+	end,
+}
+H.services.RunService = {
+	RenderStepped = sig,
+	Heartbeat = sig,
+	IsServer = function()
+		return false
+	end,
+	IsStudio = function()
+		return false
+	end,
+}
+local shared = setmetatable({}, {
+	__index = function(_, k)
+		return { __dir = "shared", __name = k }
+	end,
+})
+H.services.ReplicatedStorage = {
+	WaitForChild = function()
+		return shared
+	end,
+	FindFirstChild = function()
+		return nil
+	end,
+}
+H.services.UserInputService = { InputChanged = sig, InputEnded = sig }
+H.services.MarketplaceService = { PromptProductPurchaseFinished = sig }
+H.services.StarterGui = {}
+local attrs = { Class = "Pistonneur" }
+H.services.Players = { LocalPlayer = {
+	UserId = 1,
+	GetAttribute = function(_, k)
+		return attrs[k]
+	end,
+} }
+H.isServer = false
+-- ItemPreview réel pour buildModel, mount simplifié (pas d'événements dans Lune)
+local IP = H.load("client/Controllers", "ItemPreview")
+local built = 0
+H.overrides.ItemPreview = {
+	mount = function(parent, item, props, opts)
+		local m = IP.buildModel(item, opts and opts.weaponId)
+		built += #m:GetDescendants()
+		local f = Instance.new("ViewportFrame")
+		for k, v in props do
+			f[k] = v
+		end
+		f.Parent = parent
+		return f
+	end,
+}
+local function frame(parent, props)
+	local f = Instance.new("Frame")
+	for k, v in props do
+		f[k] = v
+	end
+	f.Parent = parent
+	return f
+end
+local function text(parent, props)
+	local t = Instance.new("TextLabel")
+	t.TextScaled = true
+	for k, v in props do
+		t[k] = v
+	end
+	t.Parent = parent
+	return t
+end
+H.overrides.Hud = {
+	ui = {
+		frame = frame,
+		corner = function(p, r)
+			local c = Instance.new("UICorner")
+			c.CornerRadius = roblox.UDim.new(0, r or 10)
+			c.Parent = p
+		end,
+		stroke = function(p, t)
+			local s = Instance.new("UIStroke")
+			s.Thickness = t or 3
+			s.Parent = p
+		end,
+		text = text,
+		button = function(parent, label, color, props, _)
+			local b = Instance.new("TextButton")
+			b.Text = label
+			b.BackgroundColor3 = color
+			for k, v in props do
+				b[k] = v
+			end
+			local s = Instance.new("UIStroke")
+			s.Thickness = 3
+			s.Parent = b
+			b.Parent = parent
+			return b
+		end,
+	},
+	setOverlay = function() end,
+	notify = function() end,
+}
+H.overrides.Settings = { apply = function() end }
+H.overrides.Input = {}
+H.overrides.Net = {
+	get = function()
+		return {}
+	end,
+}
+-- Menu avec un accès de test aux fonctions locales
+local src = fs.readFile("src/client/Controllers/Menu.luau")
+src = src:gsub(
+	"\nreturn Menu%s*$",
+	"\nMenu._t = { casier = function() renderCasier() end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
+)
+fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
+local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
+fs.removeFile("src/client/Controllers/_MenuTest.luau")
+assert(ok, Menu)
+local Catalog = H.load("shared", "Catalog")
+local profile = {
+	coins = 1250,
+	sardines = 340,
+	owned = { CornetFrites = true, Lave = true, Beret = true },
+	equipped = { Pistonneur = { Chapeau = "CornetFrites", Peinture = "Lave" } },
+	shop = { featured = "CornetFrites", offers = { "ConeChantier", "CouronneCarton", "HautDeFormeOr", "NoirMat" } },
+	pass = { tier = 3, premium = false, xp = 0 },
+}
+local function run(name, fn)
+	local content = Instance.new("Frame")
+	Menu._t.set(profile, content)
+	local ok2, err = pcall(fn)
+	check(ok2, name .. " : " .. tostring(err))
+	check(#content:GetDescendants() > 20, name .. " : écran vide")
+end
+for _, kind in { "Chapeau", "Peinture" } do
+	Menu._t.kind(kind)
+	run("Casier " .. kind .. " (porté)", Menu._t.casier)
+	Menu._t.pick(kind, "")
+	run("Casier " .. kind .. " (d'origine)", Menu._t.casier)
+	for _, id in { "HautDeFormeOr", "Abysses", "CasqueApprenti", "Lave", "BobPecheur" } do
+		if Catalog.get(id).Kind == kind then
+			Menu._t.pick(kind, id)
+			run("Casier " .. id, Menu._t.casier)
+		end
+	end
+end
+run("Boutique", Menu._t.boutique)
+Menu._t.shopPick("NoirMat")
+run("Boutique NoirMat", Menu._t.boutique)
+run("Passe", Menu._t.passe)
+check(built > 500, "aperçus 3D construits")
+print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
+if H.failures > 0 then
+	error("tests en échec")
+end

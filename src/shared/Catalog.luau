@@ -31,6 +31,7 @@ export type Item = {
 	Color: Color3,
 	Material: string?,
 	Parts: { HatPart }?,
+	Description: string?,
 	Order: number,
 }
 
@@ -453,6 +454,68 @@ paint("Algues", "Algues", "Epique", "pass", rgb(50, 140, 70), "Grass")
 paint("Nacre", "Nacre", "Epique", "pass", rgb(240, 230, 245), "Glass")
 paint("Abysses", "Abysses", "Legendaire", "pass", rgb(20, 40, 120), "ForceField")
 
+-- Une phrase d'ambiance par objet (fiche du Casier et de la boutique).
+local DESCRIPTIONS: { [string]: string } = {
+	Beret = "Le couvre-chef officiel des dockers qui se donnent un genre.",
+	BonnetPompon = "Garde les oreilles au chaud et le pompon en l'air.",
+	ChapeauPaille = "Pour se battre comme en vacances.",
+	SeauPlage = "Il sent encore un peu le sable mouillé.",
+	Antennes = "Captent très bien les radios de la foire.",
+	ToqueChef = "Cuisson parfaite, deux fois dans l'huile.",
+	CasqueViking = "Les cornes ne servent à rien, mais elles en jettent.",
+	ConeChantier = "Attention, travaux sur ta tête.",
+	CasquetteHelice = "Ne fait pas voler. On a vérifié.",
+	CouronneCarton = "Roi ou reine de la galette, pour toujours.",
+	Sombrero = "Assez d'ombre pour toute l'équipe.",
+	SardineTete = "Fraîche du matin. Enfin, presque.",
+	CornetFrites = "Croustillant, doré, et franchement trop grand.",
+	HautDeFormeOr = "Le chic absolu sur un champ de bataille.",
+	AureoleArtificier = "Des étincelles au-dessus de la tête, sans brûler les cheveux.",
+	BoueeCanard = "Coin coin. On ne sait jamais, avec la mer.",
+	CasquetteMarin = "Pour celles et ceux qui ont le pied marin.",
+	ChapeauCapitaine = "Le port obéit à qui porte ce chapeau.",
+	CasqueScaphandre = "Étanche, lourd, et très élégant.",
+	CouronneCorail = "Remontée du fond du port, perle par perle.",
+	CasqueApprenti = "Le premier casque de toute carrière qui pétarade.",
+	BobPecheur = "Porte-bonheur pour la pêche aux sardines.",
+	RougePompier = "Le rouge qui va plus vite.",
+	VertPomme = "Acidulé à souhait.",
+	BleuLagon = "Comme une journée sans nuages.",
+	RoseBonbon = "Doux à l'œil, terrible au tir.",
+	NoirMat = "Discret, sobre, efficace.",
+	BoisVerni = "Vernie à la main par un vieil ébéniste.",
+	Marbre = "Taillée dans les marches de la mairie.",
+	TolePlaque = "Antidérapante, au cas où.",
+	Lave = "Ne pas toucher sans gants.",
+	Glace = "Garde ton arme au frais.",
+	OrMassif = "Ça brille, donc c'est mieux.",
+	NeonMenthe = "Se voit de l'autre bout de la carte.",
+	ChampDeForce = "Une arme qui vibre d'énergie.",
+	Rouille = "Elle a vécu, et elle tire encore.",
+	Algues = "Remontée des profondeurs, encore humide.",
+	Nacre = "L'intérieur d'un coquillage, en plus solide.",
+	Abysses = "La couleur tout au fond de la mer.",
+}
+for _, item in items do
+	item.Description = DESCRIPTIONS[item.Id] or ""
+end
+
+-- Nom affiché de la matière d'une peinture (jamais le nom technique Roblox).
+Catalog.MaterialNames = {
+	SmoothPlastic = "Mate",
+	Wood = "Bois",
+	Marble = "Marbre",
+	DiamondPlate = "Tôle striée",
+	CrackedLava = "Lave",
+	Ice = "Glace",
+	Foil = "Métal brillant",
+	Neon = "Néon",
+	ForceField = "Champ de force",
+	CorrodedMetal = "Rouille",
+	Grass = "Mousse",
+	Glass = "Verre",
+}
+
 ----------------------------------------------------------------------
 -- API
 ----------------------------------------------------------------------
@@ -545,7 +608,7 @@ function Catalog.describe(reward: any): string
 		end
 	end
 	if reward.coins then
-		table.insert(parts, reward.coins .. " 🪙")
+		table.insert(parts, reward.coins .. " 💰")
 	end
 	if reward.sardines then
 		table.insert(parts, reward.sardines .. " 🐟")
