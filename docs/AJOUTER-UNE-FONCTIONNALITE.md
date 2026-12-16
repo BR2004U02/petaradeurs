@@ -118,12 +118,29 @@ modifiables et sauvegardées, sans rien coder de plus.
 3. L'admin posera une texture par couple (`Objet`, `Materiau`) : tous les
    renforts de toutes les caisses changent d'un coup.
 4. Les petits détails ne bloquent ni les tirs ni les joueurs (`solid` à faux).
+5. **Modèle importé (Meshy ou Blender)** : prompt « low-poly cartoon » (smart topology,
+   ~1 000 à 3 000 triangles, texture 2k sans PBR). Le téléchargement depuis assets.meshy.ai
+   passe par Blender (urllib) sur le PC, pas par le cloud. Découper par matériau avec
+   `meshy/decoupe.py` (une MeshPart par `Materiau`), importer dans Studio, ranger dans
+   `ReplicatedStorage.Assets.Structures.<Objet>` puis extraire le dossier dans
+   `src/assets/Structures.rbxmx`. Attribut `Avant` (degrés) si l'avant du modèle n'est
+   pas à 180°.
+6. Pour remplacer un bloc des cartes : une ligne dans `Dressing.Entries`
+   (`src/server/Services/Dressing.luau`) ; le bloc d'origine devient invisible mais garde
+   sa collision, et le modèle est étiré à sa taille (`Tile` pour répéter, `Fit` pour garder
+   les proportions).
 
 ### 3.6 Une carte
 
 `MapBuilder.Maps` (fonction `build` qui renvoie zones, apparitions, chemin de la
 Bétonnière), panneaux et noms dans `Lang.EN`, budget de pièces (`tests/maps.test.luau`),
 test des trois modes, perf mobile (mode économie).
+Sol habillé : une fiche `Config.Sols.<Id>` (matière, teintes, piste de la Bétonnière,
+quantités de détails et de déchets) et ses chemins dans `Paths` de `MapBuilder` ;
+`Sol.luau` pose le tout sans rien bloquer. Une nouvelle sorte de détail ou de déchet
+s'ajoute dans `Sol.Details` / `Sol.Dechets` **et** dans `Schema.GroundDetails` /
+`Schema.GroundLitter` (le test des cartes vérifie les deux listes). Les déchets sont
+retirés côté client en mode économie (`Effects.setLowQuality`).
 
 ### 3.7 Un texte, un menu ou un réglage
 

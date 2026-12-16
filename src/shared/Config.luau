@@ -37,7 +37,7 @@ Config.Movement = {
 	SlideMultiplier = 1.3,
 	SlideCooldown = 0.6,
 	SprintFireRecovery = 0.15, -- reprise du tir après un sprint
-	TrampolineVelocity = 95,
+	TrampolineVelocity = 110, -- ~31 studs : atteint les toits et passerelles hautes
 }
 
 ----------------------------------------------------------------------
@@ -615,6 +615,93 @@ Config.Social = {
 Config.Onboarding = {
 	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
 	TabUnlocks = { Casier = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+}
+
+----------------------------------------------------------------------
+-- Sol des cartes (Sol.luau) : matière, taches de teinte, chemins, piste de la
+-- Bétonnière, détails plats et déchets. Une fiche par carte (Id de MapBuilder.Maps).
+-- Les nombres de Details / Dechets sont des quantités posées sur toute la carte.
+----------------------------------------------------------------------
+Config.Sols = {
+	PortFrites = {
+		Name = "Port-Frites",
+		Seed = 7,
+		Material = "Sand",
+		Color = Color3.fromRGB(222, 196, 150),
+		Tints = 22,
+		TintColor = Color3.fromRGB(204, 176, 130), -- sable mouillé
+		TintColor2 = Color3.fromRGB(234, 214, 172), -- sable sec
+		TintSize = 30,
+		PathMaterial = "Cobblestone",
+		PathColor = Color3.fromRGB(172, 160, 142),
+		PathWidth = 9,
+		TrackMaterial = "Ground",
+		TrackColor = Color3.fromRGB(205, 175, 130),
+		TrackWidth = 8,
+		Ruts = true,
+		NearWalls = 0.55,
+		Details = { Flaque = 14, TacheHuile = 10, PlaqueEgout = 8, Fissure = 10, Paves = 10, Touffe = 29, Traces = 5 },
+		Dechets = {
+			Papier = 26,
+			Canette = 19,
+			BarquetteFrites = 22,
+			Arete = 19,
+			Corde = 8,
+			Pneu = 6,
+			Bouteille = 10,
+			Planche = 10,
+			Carton = 8,
+		},
+	},
+	Saucisserie = {
+		Name = "La Saucisserie",
+		Seed = 11,
+		Material = "Concrete",
+		Color = Color3.fromRGB(170, 168, 160),
+		Tints = 18,
+		TintColor = Color3.fromRGB(150, 148, 140), -- béton taché
+		TintColor2 = Color3.fromRGB(186, 184, 176),
+		TintSize = 26,
+		PathMaterial = "Pavement",
+		PathColor = Color3.fromRGB(120, 140, 125), -- allées piétonnes peintes en vert
+		PathWidth = 8,
+		PathBorder = Color3.fromRGB(245, 200, 30),
+		TrackMaterial = "Asphalt",
+		TrackColor = Color3.fromRGB(120, 116, 110),
+		TrackWidth = 8,
+		Ruts = true,
+		NearWalls = 0.6,
+		Details = { TacheHuile = 19, Eclaboussure = 19, PlaqueEgout = 10, Fissure = 16, Marquage = 13, Traces = 8 },
+		Dechets = { Papier = 19, Canette = 13, Carton = 16, Palette = 10, SaucisseTombee = 19, Planche = 6, Pneu = 3 },
+	},
+	Foire = {
+		Name = "La Fête Foraine",
+		Seed = 5,
+		Material = "Grass",
+		Color = Color3.fromRGB(120, 180, 90),
+		Tints = 24,
+		TintColor = Color3.fromRGB(104, 160, 76), -- herbe foncée
+		TintColor2 = Color3.fromRGB(150, 196, 104), -- herbe sèche
+		TintSize = 30,
+		PathMaterial = "Sand",
+		PathColor = Color3.fromRGB(222, 200, 150),
+		PathWidth = 0, -- les allées sont déjà dessinées par la carte
+		TrackMaterial = "Ground",
+		TrackColor = Color3.fromRGB(200, 165, 118),
+		TrackWidth = 7,
+		Ruts = true,
+		NearWalls = 0.5,
+		Details = { Terre = 22, Flaque = 10, Confettis = 35, Touffe = 32 },
+		Dechets = {
+			Papier = 19,
+			Gobelet = 19,
+			Ticket = 19,
+			PopCorn = 16,
+			BatonBarbeAPapa = 16,
+			Canette = 13,
+			Carton = 5,
+		},
+	},
 }
 
 return Config

@@ -19,6 +19,47 @@ end
 Effects.folder = fx
 Effects.lowQuality = false -- onglet Réglages : moins de confettis et de nuages
 
+-- Mode économie : les déchets posés au sol (Map.HabillageSol.Dechets, voir Sol.luau)
+-- sont retirés sur ce client seulement ; ils reviennent quand le mode est coupé.
+local clutter: Instance? = nil
+local clutterHome: Instance? = nil
+
+local function applyClutter()
+	if Effects.lowQuality then
+		local map = workspace:FindFirstChild("Map")
+		local habillage = map and map:FindFirstChild("HabillageSol")
+		local dechets = habillage and habillage:FindFirstChild("Dechets")
+		if dechets then
+			clutter, clutterHome = dechets, habillage
+			dechets.Parent = nil
+		end
+	elseif clutter and clutterHome and clutterHome.Parent then
+		clutter.Parent = clutterHome
+		clutter, clutterHome = nil, nil
+	end
+end
+
+function Effects.setLowQuality(low: boolean)
+	Effects.lowQuality = low
+	applyClutter()
+end
+
+-- Une nouvelle carte arrive à chaque partie : on réapplique le réglage.
+workspace.ChildAdded:Connect(function(child)
+	if child.Name == "Map" then
+		task.spawn(function()
+			local habillage = child:WaitForChild("HabillageSol", 20)
+			if habillage and habillage:WaitForChild("Dechets", 10) then
+				if clutter and clutterHome ~= habillage then
+					clutter:Destroy() -- déchets de l'ancienne carte, gardés hors du jeu
+				end
+				clutter, clutterHome = nil, nil
+				applyClutter()
+			end
+		end)
+	end
+end)
+
 local CONFETTI_COLORS = {
 	Color3.fromRGB(255, 90, 90),
 	Color3.fromRGB(255, 214, 40),

@@ -94,7 +94,7 @@ function Settings.apply(values: Values, fromUser: boolean?)
 	Settings.values = values
 	UserInputService.MouseDeltaSensitivity = values.sens
 	Sound.masterVolume = values.volume
-	Effects.lowQuality = values.low
+	Effects.setLowQuality(values.low)
 	Lighting.GlobalShadows = baseShadows and not values.low
 	-- Couleur de la Fanfare Rouge dans l'interface (scores, zones, traçantes)
 	Config.Teams.Rouge.Color = if values.colorblind then ORANGE else RED

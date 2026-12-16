@@ -317,6 +317,18 @@ deux fois, même quand la sauvegarde échoue.
 - **Mode économie automatique** : si l'appareil tourne sous 35 FPS après l'arrivée en jeu
   (`Config.Performance`), le mode économie s'active et le joueur est prévenu.
 
+## Sol des cartes
+
+Le sol n'est plus une couleur unie : `Services/Sol.luau` habille chaque carte d'après sa
+fiche `Config.Sols` (décrite par `Schema.Types.Ground`, donc réglable dans l'admin) :
+matière Roblox (sable, béton, herbe), grandes taches de teinte, chemins pavés ou allées
+peintes, piste usée de la Bétonnière avec ornières, détails plats (flaques, huile,
+plaques d'égout, fissures, confettis, herbes folles, traces de dérapage) et déchets à
+thème (barquettes de frites et arêtes au port, saucisses tombées et palettes à l'usine,
+pop-corn et tickets à la foire), souvent poussés contre les murs. Rien ne bloque les
+joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. En mode
+économie, les déchets sont retirés sur le client.
+
 ## Commandes et données pour l'admin (M8)
 
 - `src/shared/Controls.luau` : registre unique des actions du joueur (touches

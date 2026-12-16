@@ -11,7 +11,25 @@
 
 local Lighting = game:GetService("Lighting")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Props = require(script.Parent.Props)
+local Dressing = require(script.Parent.Dressing)
+local Sol = require(script.Parent.Sol)
+
+-- Hauteur des bâtiments (maisons, entrepôts, immeubles, cabanes…) par rapport aux
+-- blocs d'origine : à 1, une porte de maison importée était plus petite que le
+-- personnage (~5,5 studs). Les toits accessibles, échelles et passerelles suivent.
+local HB = 1.5
+
+-- Bassins du quai de Port-Frites : le quai commence à QUAI_Z (vers la mer, Z
+-- négatif). La coque des bateaux plonge de BASSIN_COQUE studs dans l'eau ; marge
+-- d'eau autour des bateaux et profondeur du fond (on en ressort en sautant).
+local QUAI_Z = -60
+local BASSIN_COQUE = 3
+local BASSIN_MARGE = 3
+local BASSIN_PROF = 4
 
 local MapBuilder = {}
 
@@ -290,7 +308,7 @@ local function buildZipline()
 	local previous = currentParent
 	currentParent = folder
 
-	local roofY = 14 -- toits des maisons de la rangée sud (X = ±70, Z = 44)
+	local roofY = 14 * HB -- toits des maisons de la rangée sud (X = ±70, Z = 44)
 	local topY = roofY + 12
 	local z = 44
 	local ends = {}
@@ -327,45 +345,47 @@ end
 local function buildHalf(s: number)
 	local seed = if s < 0 then 100 else 200
 	-- Rangée nord (sépare les quais du marché)
-	block("Entrepot", Vector3.new(20, 14, 12), 112 * s, -44, C.Brick)
-	block("Entrepot", Vector3.new(24, 14, 12), 70 * s, -44, C.Wood)
-	block("Kiosque", Vector3.new(8, 8, 8), 34 * s, -44, C.Olive)
+	block("Entrepot", Vector3.new(20, 14 * HB, 12), 112 * s, -44, C.Brick)
+	block("Entrepot", Vector3.new(24, 14 * HB, 12), 70 * s, -44, C.Wood)
+	Props.kiosk(currentParent, CFrame.new(34 * s, 0, -44) * CFrame.Angles(0, math.pi, 0))
 	-- Rangée sud (toits accessibles par échelles)
-	block("Maison", Vector3.new(20, 14, 12), 112 * s, 44, C.BlueGray)
-	block("Maison", Vector3.new(24, 14, 12), 70 * s, 44, C.Brick)
-	truss(14, 112 * s + 11 * s, 44)
-	truss(14, 70 * s, 51)
+	block("Maison", Vector3.new(20, 14 * HB, 12), 112 * s, 44, C.BlueGray)
+	block("Maison", Vector3.new(24, 14 * HB, 12), 70 * s, 44, C.Brick)
+	truss(14 * HB, 112 * s + 11 * s, 44)
+	truss(14 * HB, 70 * s, 51)
 
 	-- Marché (couloir central) : étals serrés
 	for _, z in { -16, 16 } do
-		block("Etal", Vector3.new(8, 6, 6), 62 * s, z, C.Wood)
+		block("Etal", Vector3.new(10, 6, 8), 62 * s, z, C.Wood)
 		decor("Auvent", Vector3.new(9, 0.4, 7), CFrame.new(62 * s, 7.5, z) * CFrame.Angles(math.rad(8), 0, 0), C.White)
 	end
-	block("Etal", Vector3.new(6, 6, 8), 118 * s, -16, C.Wood)
+	block("Etal", Vector3.new(8, 6, 10), 118 * s, -16, C.Wood)
 	crates(50 * s, 22, 3, seed + 1)
 	crates(50 * s, -22, 3, seed + 2)
 	-- Petits toits autour de la place centrale
-	block("Cabane", Vector3.new(12, 10, 10), 38 * s, -22, C.Olive)
-	block("Cabane", Vector3.new(12, 10, 10), 38 * s, 22, C.Wood)
-	truss(10, 38 * s + 7 * s, -22)
-	truss(10, 38 * s + 7 * s, 22)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 38 * s, -22, C.Olive)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 38 * s, 22, C.Wood)
+	truss(10 * HB, 38 * s + 7 * s, -22)
+	truss(10 * HB, 38 * s + 7 * s, 22)
 
 	-- Quais (couloir nord) : long et ouvert, des bateaux comme couvertures
-	block("Bateau", Vector3.new(26, 6, 10), 64 * s, -76, C.BlueGray)
+	-- Les bateaux flottent dans des bassins creusés dans le quai (BASSINS) : la coque
+	-- plonge de BASSIN_COQUE studs, le pont reste à la même hauteur (couverture).
+	block("Bateau", Vector3.new(26, 6 + BASSIN_COQUE, 10), 64 * s, -76, C.BlueGray, -BASSIN_COQUE)
 	block("Cabine", Vector3.new(8, 5, 7), 68 * s, -76, C.White, 6)
-	block("Bateau", Vector3.new(18, 5, 8), 108 * s, -88, C.Olive)
+	block("Bateau", Vector3.new(18, 5 + BASSIN_COQUE, 8), 108 * s, -88, C.Olive, -BASSIN_COQUE)
 	crates(92 * s, -64, 3, seed + 3)
 	block("Bitte", Vector3.new(2, 3, 2), 40 * s, -96, C.Stone)
 	block("Bitte", Vector3.new(2, 3, 2), 86 * s, -96, C.Stone)
 	block("ToilettesPortables", Vector3.new(4, 8, 4), 126 * s, -64, C.Bleu:Lerp(C.White, 0.3))
 
 	-- Toits et passerelles (couloir sud) : vertical
-	block("Immeuble", Vector3.new(24, 18, 26), 115 * s, 80, C.Brick)
-	block("Immeuble", Vector3.new(22, 18, 20), 65 * s, 75, C.BlueGray)
-	box("Passerelle", Vector3.new(27, 1, 6), Vector3.new(89.5 * s, 17.5, 78), C.DarkWood)
-	box("Passerelle", Vector3.new(41, 1, 6), Vector3.new(33.5 * s, 19.5, 82), C.DarkWood)
-	truss(18, 115 * s, 66)
-	truss(18, 65 * s, 64)
+	block("Immeuble", Vector3.new(24, 18 * HB, 26), 115 * s, 80, C.Brick)
+	block("Immeuble", Vector3.new(22, 18 * HB, 20), 65 * s, 75, C.BlueGray)
+	box("Passerelle", Vector3.new(27, 1, 6), Vector3.new(89.5 * s, 18 * HB - 0.5, 78), C.DarkWood)
+	box("Passerelle", Vector3.new(41, 1, 6), Vector3.new(33.5 * s, 20 * HB - 0.5, 82), C.DarkWood)
+	truss(18 * HB, 115 * s, 66)
+	truss(18 * HB, 65 * s, 64)
 	trampoline(90 * s, 60)
 	trampoline(40 * s, 64)
 	crates(88 * s, 96, 3, seed + 4)
@@ -433,11 +453,92 @@ local function makeZones(map: Model, defs: { { id: string, position: Vector3 } }
 	return zones
 end
 
+----------------------------------------------------------------------
+-- Quai de Port-Frites : plancher en bois percé de bassins pour les bateaux
+----------------------------------------------------------------------
+-- Rectangles (minX, maxX, minZ, maxZ) des bassins : le bateau + une marge d'eau.
+local function quayBasins(): { { number } }
+	local basins = {}
+	local function add(x: number, z: number, sx: number, sz: number)
+		local m = BASSIN_MARGE
+		table.insert(basins, { x - sx / 2 - m, x + sx / 2 + m, z - sz / 2 - m, z + sz / 2 + m })
+	end
+	for _, s in { -1, 1 } do
+		add(64 * s, -76, 26, 10)
+		add(108 * s, -88, 18, 8)
+	end
+	add(0, -80, 30, 10)
+	return basins
+end
+
+local function buildQuay()
+	local basins = quayBasins()
+	local x0, x1, z0, z1 = -170, 170, -100, QUAI_Z
+	-- Découpe en grille aux bords des bassins, puis on garde les cases hors bassin
+	-- (fusionnées le long de X pour limiter le nombre de pièces).
+	local xs, zs = { x0, x1 }, { z0, z1 }
+	for _, b in basins do
+		table.insert(xs, b[1])
+		table.insert(xs, b[2])
+		table.insert(zs, b[3])
+		table.insert(zs, b[4])
+	end
+	table.sort(xs)
+	table.sort(zs)
+	local function inBasin(x: number, z: number): boolean
+		for _, b in basins do
+			if x > b[1] and x < b[2] and z > b[3] and z < b[4] then
+				return true
+			end
+		end
+		return false
+	end
+	local planks = { Material = Enum.Material.WoodPlanks }
+	for j = 1, #zs - 1 do
+		local za, zb = zs[j], zs[j + 1]
+		if zb - za < 0.01 then
+			continue
+		end
+		local runStart: number? = nil
+		for i = 1, #xs do
+			local xa, xb = xs[i], xs[i + 1]
+			local solid = xb ~= nil and xb - xa > 0.01 and not inBasin((xa + xb) / 2, (za + zb) / 2)
+			local empty = xb ~= nil and xb - xa <= 0.01
+			if solid and not runStart then
+				runStart = xa
+			elseif not solid and not empty and runStart then
+				local w = xa - runStart
+				box(
+					"Quai",
+					Vector3.new(w, 4, zb - za),
+					Vector3.new(runStart + w / 2, -2, (za + zb) / 2),
+					C.DarkWood,
+					planks
+				)
+				runStart = nil
+			end
+		end
+	end
+	for _, b in basins do
+		local w, d = b[2] - b[1], b[4] - b[3]
+		local cx, cz = (b[1] + b[2]) / 2, (b[3] + b[4]) / 2
+		box("FondBassin", Vector3.new(w, 1, d), Vector3.new(cx, -BASSIN_PROF - 0.5, cz), C.Stone)
+		box("EauBassin", Vector3.new(w, 0.4, d), Vector3.new(cx, -1.4, cz), C.Water, {
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			Transparency = 0.2,
+		})
+	end
+end
+
 function MapBuilder.buildMap()
 	local map = prepareMap()
 
-	-- Sol, quai et mer
-	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 5), C.Sand)
+	-- Sol, quai et mer. Le quai (Z < QUAI_Z) est un plancher en bois percé de
+	-- bassins où flottent les bateaux.
+	box("Sol", Vector3.new(340, 4, 110 - QUAI_Z), Vector3.new(0, -2, (110 + QUAI_Z) / 2), C.Sand)
+	buildQuay()
 	box("MurDuQuai", Vector3.new(340, 14, 2), Vector3.new(0, -7, -101), C.Stone)
 	box("Mer", Vector3.new(420, 1, 80), Vector3.new(0, -14.5, -140), C.Water, {
 		CanCollide = false,
@@ -463,14 +564,14 @@ function MapBuilder.buildMap()
 	buildHalf(1)
 
 	-- Centre : place, grande roue, bâtiment central nord et sud
-	block("HalleCentrale", Vector3.new(20, 14, 12), 0, -44, C.Olive)
-	block("MaisonCentrale", Vector3.new(20, 14, 12), 0, 44, C.Wood)
-	truss(14, 0, 51)
+	block("HalleCentrale", Vector3.new(20, 14 * HB, 12), 0, -44, C.Olive)
+	block("MaisonCentrale", Vector3.new(20, 14 * HB, 12), 0, 44, C.Wood)
+	truss(14 * HB, 0, 51)
 	buildFerrisWheel()
 	buildZipline()
-	block("ImmeubleCentral", Vector3.new(26, 20, 22), 0, 85, C.Olive)
-	truss(20, 0, 73)
-	block("BateauCentral", Vector3.new(30, 7, 10), 0, -80, C.Wood)
+	block("ImmeubleCentral", Vector3.new(26, 20 * HB, 22), 0, 85, C.Olive)
+	truss(20 * HB, 0, 73)
+	block("BateauCentral", Vector3.new(30, 7 + BASSIN_COQUE, 10), 0, -80, C.Wood, -BASSIN_COQUE)
 	block("CabineCentrale", Vector3.new(9, 5, 7), -4, -80, C.White, 7)
 
 	-- Détails absurdes
@@ -597,10 +698,10 @@ local function saucisserieHalf(s: number)
 	block("Armoire", Vector3.new(4, 8, 10), 118 * s, -18, S.Steel)
 	crates(48 * s, 24, 3, if s < 0 then 33 else 34)
 	crates(48 * s, -24, 3, if s < 0 then 35 else 36)
-	block("Cabane", Vector3.new(12, 10, 10), 36 * s, -24, S.Tile)
-	block("Cabane", Vector3.new(12, 10, 10), 36 * s, 24, S.Tile)
-	truss(10, 36 * s + 7 * s, -24)
-	truss(10, 36 * s + 7 * s, 24)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 36 * s, -24, S.Tile)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 36 * s, 24, S.Tile)
+	truss(10 * HB, 36 * s + 7 * s, -24)
+	truss(10 * HB, 36 * s + 7 * s, 24)
 
 	-- Couloir sud : passerelles à 12 studs, échelles et trampolines
 	box("Passerelle", Vector3.new(60, 1, 8), Vector3.new(85 * s, 12, 50), S.Steel)
@@ -664,10 +765,10 @@ function MapBuilder.buildSaucisserie()
 	end
 	sausage(-5, 4, 4.5, 8, math.rad(30))
 	sausage(6, -4, 4.5, 8, math.rad(-20))
-	block("Bureau", Vector3.new(20, 14, 12), 0, -48, S.Tile)
-	block("Vestiaire", Vector3.new(20, 14, 12), 0, 48, S.Tile)
-	truss(14, 0, 55)
-	box("PasserelleCentrale", Vector3.new(50, 1, 8), Vector3.new(0, 14, 62), S.Steel)
+	block("Bureau", Vector3.new(20, 14 * HB, 12), 0, -48, S.Tile)
+	block("Vestiaire", Vector3.new(20, 14 * HB, 12), 0, 48, S.Tile)
+	truss(14 * HB, 0, 55)
+	box("PasserelleCentrale", Vector3.new(50, 1, 8), Vector3.new(0, 14 * HB, 62), S.Steel)
 
 	-- Détails absurdes
 	local mascot = block("SocleMascotte", Vector3.new(6, 4, 6), 0, 82, S.Concrete)
@@ -797,19 +898,22 @@ local function foireHalf(s: number)
 	box("RambardeVoie", Vector3.new(56, 2, 0.4), Vector3.new(86 * s, 11.5, -66), C.Yellow)
 	-- Wagonnets sous la voie et le long du couloir : couvertures
 	for _, x in { 74, 98 } do
-		local car =
-			Props.bumperCar(currentParent, CFrame.new(x * s, 0, -80) * CFrame.Angles(0, math.rad(90), 0), stripe)
+		local car = Props.bumperCar(
+			currentParent,
+			CFrame.new(x * s, 0, -80) * CFrame.Angles(0, math.rad(90), 0),
+			stripe,
+			"Wagonnet"
+		)
 		car.Name = "Wagonnet"
-		car:SetAttribute("Objet", "Wagonnet")
 	end
 	crates(116 * s, -84, 3, seed + 1)
 	Props.barrel(currentParent, CFrame.new(46 * s, 0, -84), 4, 3)
 	Props.barrel(currentParent, CFrame.new(50 * s, 0, -88), 4, 3)
 
 	-- Couloir central : guichets et petites couvertures entre bases et zones
-	local ticket = block("Guichet", Vector3.new(8, 8, 6), 116 * s, -18, F.Purple)
-	sign("TICKETS", ticket, Vector3.new(0, 6, 0), C.Yellow, 6)
-	block("Guichet", Vector3.new(8, 8, 6), 116 * s, 18, F.Purple)
+	local ticket = block("Guichet", Vector3.new(8, 8 * HB, 6), 116 * s, -18, F.Purple)
+	sign("TICKETS", ticket, Vector3.new(0, 4 * HB + 2, 0), C.Yellow, 6)
+	block("Guichet", Vector3.new(8, 8 * HB, 6), 116 * s, 18, F.Purple)
 	for _, z in { -22, 22 } do
 		Props.stand(
 			currentParent,
@@ -821,10 +925,10 @@ local function foireHalf(s: number)
 	end
 	crates(40 * s, -30, 2, seed + 2)
 	crates(40 * s, 30, 2, seed + 3)
-	block("Cabane", Vector3.new(12, 10, 10), 30 * s, -44, F.Pink)
-	block("Cabane", Vector3.new(12, 10, 10), 30 * s, 44, F.Teal)
-	truss(10, 30 * s + 7 * s, -44)
-	truss(10, 30 * s + 7 * s, 44)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 30 * s, -44, F.Pink)
+	block("Cabane", Vector3.new(12, 10 * HB, 10), 30 * s, 44, F.Teal)
+	truss(10 * HB, 30 * s + 7 * s, -44)
+	truss(10 * HB, 30 * s + 7 * s, 44)
 
 	-- Couloir sud : l'allée des stands, toits accessibles
 	for i, x in { 66, 88, 110 } do
@@ -836,8 +940,8 @@ local function foireHalf(s: number)
 			({ "StandFlechettes", "StandPecheAuxCanards", "StandChambouleTout" })[i]
 		)
 	end
-	block("Roulotte", Vector3.new(20, 12, 10), 88 * s, 92, F.Purple)
-	truss(12, 88 * s + 11 * s, 92)
+	block("Roulotte", Vector3.new(20, 12 * HB, 10), 88 * s, 92, F.Purple)
+	truss(12 * HB, 88 * s + 11 * s, 92)
 	trampoline(52 * s, 56)
 	Props.cottonCandy(currentParent, CFrame.new(76 * s, 0, 52))
 	Props.cottonCandy(currentParent, CFrame.new(100 * s, 0, 52), 8)
@@ -912,9 +1016,9 @@ function MapBuilder.buildFoire()
 	sign("AUTOS TAMPONNEUSES", panel, Vector3.new(0, 1, 0), C.Yellow, 14)
 
 	-- Centre nord et sud : bâtiments à toits, comme sur les autres cartes
-	block("Boutique", Vector3.new(20, 14, 12), 0, -44, F.Pink)
-	block("Buvette", Vector3.new(20, 14, 12), 0, 44, F.Teal)
-	truss(14, 0, 51)
+	block("Boutique", Vector3.new(20, 14 * HB, 12), 0, -44, F.Pink)
+	block("Buvette", Vector3.new(20, 14 * HB, 12), 0, 44, F.Teal)
+	truss(14 * HB, 0, 51)
 
 	-- Décor lointain : grande roue debout et tour toboggan
 	local wheelZ = 118
@@ -975,11 +1079,54 @@ function MapBuilder.buildFoire()
 	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
 end
 
+-- Chemin symétrique : la moitié ouest (X <= 0) est recopiée en miroir vers l'est.
+local function mirrored(half: { { number } }): { Vector3 }
+	local points = {}
+	for _, p in half do
+		table.insert(points, Vector3.new(p[1], 0, p[2]))
+	end
+	for i = #half, 1, -1 do
+		local p = half[i]
+		if p[1] < 0 then
+			table.insert(points, Vector3.new(-p[1], 0, p[2]))
+		end
+	end
+	return points
+end
+
+-- Chemins dessinés au sol (Sol.luau) : des portes des bases vers le centre.
+local Paths = {
+	PortFrites = {
+		-- (le quai, au nord de Z = -60, est déjà en planches : pas de chemin dessus)
+		mirrored({ { -144, -31 }, { -142, -54 }, { -100, -55 }, { -50, -54 }, { -20, -55 }, { 0, -55 } }),
+		mirrored({ { -144, 31 }, { -142, 56 }, { -100, 58 }, { -50, 60 }, { -20, 58 }, { 0, 64 } }),
+	},
+	Saucisserie = {
+		mirrored({ { -144, -31 }, { -140, -40 }, { -60, -40 }, { -30, -36 }, { 0, -36 } }),
+		mirrored({ { -144, 31 }, { -140, 38 }, { -60, 36 }, { 0, 34 } }),
+	},
+	Foire = {},
+}
+
 -- Cartes en rotation (une partie sur chaque, à tour de rôle).
+-- Chaque carte est construite en blocs, habillée des modèles 3D importés (Dressing),
+-- puis son sol est habillé (Sol : matière, chemins, flaques, déchets).
+local function dressed(id: string, build: () -> any): () -> any
+	return function()
+		local result = build()
+		local map = workspace:FindFirstChild("Map")
+		if map then
+			Dressing.apply(map, Vector3.zero)
+			Sol.apply(map, Config.Sols[id], Paths[id], result.PayloadPath)
+		end
+		return result
+	end
+end
+
 MapBuilder.Maps = {
-	{ Id = "PortFrites", Name = "Port-Frites", build = MapBuilder.buildMap },
-	{ Id = "Saucisserie", Name = "La Saucisserie", build = MapBuilder.buildSaucisserie },
-	{ Id = "Foire", Name = "La Fête Foraine", build = MapBuilder.buildFoire },
+	{ Id = "PortFrites", Name = "Port-Frites", build = dressed("PortFrites", MapBuilder.buildMap) },
+	{ Id = "Saucisserie", Name = "La Saucisserie", build = dressed("Saucisserie", MapBuilder.buildSaucisserie) },
+	{ Id = "Foire", Name = "La Fête Foraine", build = dressed("Foire", MapBuilder.buildFoire) },
 }
 
 ----------------------------------------------------------------------
@@ -1107,6 +1254,7 @@ function MapBuilder.buildLobby()
 	lobby:SetAttribute("TutoPlay", playPos)
 
 	currentParent = workspace
+	Dressing.apply(lobby, o)
 
 	local spawns = {}
 	for _, x in { -8, 0, 8 } do
