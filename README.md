@@ -242,8 +242,11 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 ## Outils de playtest
 
 - **Profil de test dans Studio** (`Config.Debug.StudioMaxLevel = true`) : en lançant
-  le jeu dans Roblox Studio, on démarre au niveau max, toutes les classes débloquées,
-  tutoriel passé et onglets ouverts. Ce profil reste en mémoire : la sauvegarde en
+  le jeu dans Roblox Studio, on démarre au niveau max avec tout débloqué : les classes
+  (au niveau de classe max), tous les cosmétiques, le passe premium complet, 100 000
+  Pièces et 100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), tutoriel passé et
+  onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
+  partie finie fait passer un prestige de plus, pour tester l'annonce. Ce profil reste en mémoire : la sauvegarde en
   ligne n'est ni lue ni modifiée. Sans effet sur les vrais serveurs. Mettre `false`
   pour tester avec son vrai profil ou le parcours d'un nouveau joueur.
 

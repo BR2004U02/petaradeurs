@@ -43,6 +43,15 @@ function Progression.classXpToNext(level: number): number
 	return P.ClassLevelBaseXp + P.ClassLevelStepXp * (level - 1)
 end
 
+-- XP de classe totale qu'il faut pour atteindre ce niveau de classe (profil de test Studio).
+function Progression.totalClassXpForLevel(level: number): number
+	local total = 0
+	for l = 1, math.min(level, P.MaxClassLevel) - 1 do
+		total += Progression.classXpToNext(l)
+	end
+	return total
+end
+
 function Progression.classLevelFromXp(totalXp: number): (number, number, number)
 	local level = 1
 	local remaining = totalXp

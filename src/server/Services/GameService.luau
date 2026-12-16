@@ -770,7 +770,10 @@ local function onPlayerAdded(player: Player)
 	task.spawn(function()
 		DataService.load(player)
 		if player:GetAttribute("StudioTestProfile") then
-			notify(player, "Studio : profil de test au niveau max, toutes les classes. Rien n'est sauvegardé.")
+			notify(
+				player,
+				"Studio : profil de test, tout est débloqué (classes, cosmétiques, passe, monnaies). Rien n'est sauvegardé."
+			)
 		elseif player:GetAttribute("DataInMemory") then
 			notify(player, "Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)")
 		end

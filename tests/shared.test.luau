@@ -188,6 +188,11 @@ do
 		check(Progression.isClassUnlocked(id, maxLevel, 0), "classe débloquée au niveau max " .. id)
 	end
 	check(Config.Debug.StudioMaxLevel ~= nil, "réglage StudioMaxLevel présent")
+	local maxClass = Config.Progression.MaxClassLevel
+	local classLvl = Progression.classLevelFromXp(Progression.totalClassXpForLevel(maxClass))
+	check(classLvl == maxClass, "XP du niveau de classe max " .. tostring(classLvl))
+	check(Progression.classLevelFromXp(Progression.totalClassXpForLevel(5)) == 5, "XP du niveau de classe 5")
+	check((Config.Debug.StudioCoins or 0) > 0 and (Config.Debug.StudioSardines or 0) > 0, "monnaies du profil Studio")
 end
 
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
