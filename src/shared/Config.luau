@@ -64,6 +64,22 @@ Config.Movement = {
 }
 
 ----------------------------------------------------------------------
+-- Bras à la première personne (Weapon.luau). Distances en studs, dans le
+-- repère de l'arme vue à l'écran (x à droite, y en haut, z vers l'arrière).
+----------------------------------------------------------------------
+Config.Viewmodel = {
+	RightElbow = Vector3.new(0.45, -1.0, 1.15), -- direction main droite → coude (bas à droite, vers soi)
+	LeftElbow = Vector3.new(-0.75, -1.0, 1.1), -- main gauche → coude (bas à gauche)
+	ForearmLength = 2.2,
+	SleeveWidth = 0.46,
+	SleeveDarken = 0.25, -- manche : couleur de l'équipe assombrie
+	CuffLength = 0.16,
+	CuffColor = Color3.fromRGB(45, 42, 50),
+	GloveSize = Vector3.new(0.5, 0.52, 0.5),
+	GloveColor = Color3.fromRGB(245, 240, 228),
+}
+
+----------------------------------------------------------------------
 -- Armes
 ----------------------------------------------------------------------
 Config.Weapons = {

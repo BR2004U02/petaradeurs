@@ -127,6 +127,8 @@ type ViewSpec = {
 	RightHand: Vector3,
 	LeftHand: Vector3,
 	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme, échelle comprise), pour épauler
+	RightElbow: Vector3?, -- direction main → coude (sinon Config.Viewmodel)
+	LeftElbow: Vector3?,
 }
 local VIEW: { [string]: ViewSpec } = {
 	Piston = {
@@ -180,6 +182,55 @@ local IMPORTED_VIEW: { [string]: ViewSpec } = {
 local viewSpec: ViewSpec? = nil
 local vmParts: { BasePart } = {}
 
+----------------------------------------------------------------------
+-- Bras à la première personne : deux avant-bras qui montent du bas de
+-- l'écran jusqu'aux mains posées sur l'arme. Tout est fixé à l'arme, donc les
+-- bras suivent chaque geste (recul, balancement, glissade, rechargement).
+-- Style : manche à la couleur de l'équipe, poignet foncé, gros gant blanc.
+----------------------------------------------------------------------
+local A = Config.Viewmodel
+
+-- Un bloc tendu entre deux points (repère de l'arme).
+local function between(from: Vector3, to: Vector3): (CFrame, number)
+	local dir = to - from
+	local up = if math.abs(dir.Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+	return CFrame.lookAt((from + to) / 2, to, up), dir.Magnitude
+end
+
+local function buildArm(model: Model, side: string, hand: Vector3, elbowDir: Vector3, sleeve: Color3)
+	local elbow = hand + elbowDir.Unit * A.ForearmLength
+	local cuffAt = hand + elbowDir.Unit * (A.GloveSize.Z * 0.5 + A.CuffLength * 0.5)
+	local sleeveStart = hand + elbowDir.Unit * (A.GloveSize.Z * 0.5 + A.CuffLength)
+	local cf, length = between(sleeveStart, elbow)
+	vmPart(model, "Manche" .. side, Vector3.new(A.SleeveWidth, A.SleeveWidth, length), cf, sleeve)
+	local cuff, cuffLength =
+		between(cuffAt - elbowDir.Unit * A.CuffLength * 0.5, cuffAt + elbowDir.Unit * A.CuffLength * 0.5)
+	vmPart(
+		model,
+		"Poignet" .. side,
+		Vector3.new(A.SleeveWidth * 1.08, A.SleeveWidth * 1.08, cuffLength),
+		cuff,
+		A.CuffColor
+	)
+	-- Le gant suit l'axe de l'avant-bras ; les doigts referment la prise.
+	local glove = CFrame.lookAt(hand, hand - elbowDir, Vector3.yAxis)
+	vmPart(model, "Main" .. side, A.GloveSize, glove, A.GloveColor)
+	vmPart(
+		model,
+		"Doigts" .. side,
+		Vector3.new(A.GloveSize.X * 0.9, A.GloveSize.Y * 0.45, A.GloveSize.Z * 0.55),
+		glove * CFrame.new(0, A.GloveSize.Y * 0.35, -A.GloveSize.Z * 0.55),
+		A.GloveColor
+	)
+end
+
+local function buildArms(model: Model, view: ViewSpec, teamColor: Color3)
+	local s = view.Scale
+	local sleeve = teamColor:Lerp(Color3.new(0, 0, 0), A.SleeveDarken)
+	buildArm(model, "Droite", view.RightHand * s, view.RightElbow or A.RightElbow, sleeve)
+	buildArm(model, "Gauche", view.LeftHand * s, view.LeftElbow or A.LeftElbow, sleeve)
+end
+
 local function buildViewmodel()
 	if viewmodel then
 		viewmodel:Destroy()
@@ -193,7 +244,6 @@ local function buildViewmodel()
 	local def = Config.Weapons[id]
 	local team = LocalCharacter.team()
 	local teamColor = if team and Config.Teams[team] then Config.Teams[team].Color else Color3.fromRGB(200, 200, 200)
-	local skin = Color3.fromRGB(255, 205, 160)
 
 	-- Peinture du Casier (attributs posés par le serveur à l'apparition)
 	local localPlayer = Players.LocalPlayer
@@ -226,16 +276,7 @@ local function buildViewmodel()
 	local view = table.clone(spec :: ViewSpec)
 	local sight = model:GetAttribute("Sight")
 	view.Sight = if typeof(sight) == "Vector3" then sight else nil
-	local s = view.Scale
-	vmPart(model, "MainDroite", Vector3.new(0.5, 0.6, 0.5), CFrame.new(view.RightHand * s), skin)
-	vmPart(model, "MainGauche", Vector3.new(0.5, 0.5, 0.5), CFrame.new(view.LeftHand * s), skin)
-	vmPart(
-		model,
-		"Manche",
-		Vector3.new(0.6, 0.6, 1.6),
-		CFrame.new(view.RightHand * s + Vector3.new(0.1, -0.1, 0.9)),
-		teamColor
-	)
+	buildArms(model, view, teamColor)
 
 	local m = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Muzzle")
 	muzzle = if m and m:IsA("Attachment") then m else nil
