@@ -101,6 +101,31 @@ end
 -- déjà tourné dans Blender porte l'attribut « Avant » (degrés) qui remplace ce réglage.
 Props.TemplateYaw = 180
 
+-- Boîte englobante d'un modèle importé. Hors Roblox (outils Lune), GetBoundingBox
+-- n'existe pas : on la calcule à partir des pièces (axes du monde).
+local function templateBox(template: Model): (CFrame, Vector3)
+	local ok, cf, size = pcall(function()
+		return template:GetBoundingBox()
+	end)
+	if ok then
+		return cf, size
+	end
+	local mn, mx
+	for _, p in template:GetDescendants() do
+		if p:IsA("BasePart") then
+			local c, h = p.CFrame, p.Size / 2
+			local half = Vector3.new(
+				math.abs(c.RightVector.X) * h.X + math.abs(c.UpVector.X) * h.Y + math.abs(c.LookVector.X) * h.Z,
+				math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z,
+				math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z
+			)
+			mn = if mn then mn:Min(c.Position - half) else c.Position - half
+			mx = if mx then mx:Max(c.Position + half) else c.Position + half
+		end
+	end
+	return CFrame.new((mn + mx) / 2), mx - mn
+end
+
 export type PlaceOptions = {
 	tile: boolean?, -- répéter le modèle sur la longueur (X) au lieu de l'étirer
 	fit: string?, -- "height" : seule la hauteur fixe l'échelle
@@ -126,12 +151,13 @@ function Props.placeTemplate(
 	local opts = options or {}
 	local avant = template:GetAttribute("Avant")
 	local yaw = math.rad(if typeof(avant) == "number" then avant else Props.TemplateYaw)
-	local _, ext = template:GetBoundingBox()
+	local box, ext = templateBox(template)
 	-- Échelle par axe : le modèle remplit la boîte voulue (les murs invisibles du
-	-- gameplay restent couverts), sans déformer plus que ×1,8 par rapport à la hauteur.
+	-- gameplay restent couverts), sans déformer plus que ×3 par rapport à la hauteur
+	-- (au-delà, un immeuble fin laissait des murs invisibles autour de lui).
 	local sy = size.Y / ext.Y
 	local function clampAxis(v: number): number
-		return math.clamp(v, sy * 0.4, sy * 1.8)
+		return math.clamp(v, sy * 0.4, sy * 3)
 	end
 	local sx, sz
 	local count = 1
@@ -148,7 +174,6 @@ function Props.placeTemplate(
 	local holder = Instance.new("Model")
 	holder.Name = objet
 	holder:SetAttribute("Objet", objet)
-	local box = template:GetBoundingBox()
 	for i = 1, count do
 		local x = if count > 1 then -size.X / 2 + size.X * (i - 0.5) / count else 0
 		-- Posé au sol, centré : on part de la boîte englobante, pas du pivot importé.
@@ -273,11 +298,12 @@ function Props.barrel(parent: Instance, base: CFrame, height: number, diameter: 
 end
 
 -- Stand de fête foraine : comptoir en bois, fond, auvent rayé en toile.
--- `base` : centre au sol, le comptoir regarde vers -Z local.
+-- `base` : centre au sol, le comptoir regarde vers -Z local. Modèle importé haut de
+-- 14 studs (~2,5 personnages) : l'auvent passe au-dessus des têtes.
 function Props.stand(parent: Instance, base: CFrame, width: number, stripe: Color3, name: string?): Model
-	local imported = Props.fromTemplate(name or "Stand", parent, base, Vector3.new(width, 11, 8), {
+	local imported = Props.fromTemplate(name or "Stand", parent, base, Vector3.new(width, 14, 8), {
 		{ Vector3.new(width, 4, 3), Vector3.new(0, 2, -2.5) },
-		{ Vector3.new(width, 10, 1), Vector3.new(0, 5, 3) },
+		{ Vector3.new(width, 13, 1), Vector3.new(0, 6.5, 3) },
 	}, "StandJeu")
 	if imported then
 		return imported

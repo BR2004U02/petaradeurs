@@ -23,6 +23,14 @@ local Sol = require(script.Parent.Sol)
 -- personnage (~5,5 studs). Les toits accessibles, échelles et passerelles suivent.
 local HB = 1.5
 
+-- Bassins du quai de Port-Frites : le quai commence à QUAI_Z (vers la mer, Z
+-- négatif). La coque des bateaux plonge de BASSIN_COQUE studs dans l'eau ; marge
+-- d'eau autour des bateaux et profondeur du fond (on en ressort en sautant).
+local QUAI_Z = -60
+local BASSIN_COQUE = 3
+local BASSIN_MARGE = 3
+local BASSIN_PROF = 4
+
 local MapBuilder = {}
 
 local C = {
@@ -348,10 +356,10 @@ local function buildHalf(s: number)
 
 	-- Marché (couloir central) : étals serrés
 	for _, z in { -16, 16 } do
-		block("Etal", Vector3.new(8, 6, 6), 62 * s, z, C.Wood)
+		block("Etal", Vector3.new(10, 6, 8), 62 * s, z, C.Wood)
 		decor("Auvent", Vector3.new(9, 0.4, 7), CFrame.new(62 * s, 7.5, z) * CFrame.Angles(math.rad(8), 0, 0), C.White)
 	end
-	block("Etal", Vector3.new(6, 6, 8), 118 * s, -16, C.Wood)
+	block("Etal", Vector3.new(8, 6, 10), 118 * s, -16, C.Wood)
 	crates(50 * s, 22, 3, seed + 1)
 	crates(50 * s, -22, 3, seed + 2)
 	-- Petits toits autour de la place centrale
@@ -361,9 +369,11 @@ local function buildHalf(s: number)
 	truss(10 * HB, 38 * s + 7 * s, 22)
 
 	-- Quais (couloir nord) : long et ouvert, des bateaux comme couvertures
-	block("Bateau", Vector3.new(26, 6, 10), 64 * s, -76, C.BlueGray)
+	-- Les bateaux flottent dans des bassins creusés dans le quai (BASSINS) : la coque
+	-- plonge de BASSIN_COQUE studs, le pont reste à la même hauteur (couverture).
+	block("Bateau", Vector3.new(26, 6 + BASSIN_COQUE, 10), 64 * s, -76, C.BlueGray, -BASSIN_COQUE)
 	block("Cabine", Vector3.new(8, 5, 7), 68 * s, -76, C.White, 6)
-	block("Bateau", Vector3.new(18, 5, 8), 108 * s, -88, C.Olive)
+	block("Bateau", Vector3.new(18, 5 + BASSIN_COQUE, 8), 108 * s, -88, C.Olive, -BASSIN_COQUE)
 	crates(92 * s, -64, 3, seed + 3)
 	block("Bitte", Vector3.new(2, 3, 2), 40 * s, -96, C.Stone)
 	block("Bitte", Vector3.new(2, 3, 2), 86 * s, -96, C.Stone)
@@ -443,11 +453,92 @@ local function makeZones(map: Model, defs: { { id: string, position: Vector3 } }
 	return zones
 end
 
+----------------------------------------------------------------------
+-- Quai de Port-Frites : plancher en bois percé de bassins pour les bateaux
+----------------------------------------------------------------------
+-- Rectangles (minX, maxX, minZ, maxZ) des bassins : le bateau + une marge d'eau.
+local function quayBasins(): { { number } }
+	local basins = {}
+	local function add(x: number, z: number, sx: number, sz: number)
+		local m = BASSIN_MARGE
+		table.insert(basins, { x - sx / 2 - m, x + sx / 2 + m, z - sz / 2 - m, z + sz / 2 + m })
+	end
+	for _, s in { -1, 1 } do
+		add(64 * s, -76, 26, 10)
+		add(108 * s, -88, 18, 8)
+	end
+	add(0, -80, 30, 10)
+	return basins
+end
+
+local function buildQuay()
+	local basins = quayBasins()
+	local x0, x1, z0, z1 = -170, 170, -100, QUAI_Z
+	-- Découpe en grille aux bords des bassins, puis on garde les cases hors bassin
+	-- (fusionnées le long de X pour limiter le nombre de pièces).
+	local xs, zs = { x0, x1 }, { z0, z1 }
+	for _, b in basins do
+		table.insert(xs, b[1])
+		table.insert(xs, b[2])
+		table.insert(zs, b[3])
+		table.insert(zs, b[4])
+	end
+	table.sort(xs)
+	table.sort(zs)
+	local function inBasin(x: number, z: number): boolean
+		for _, b in basins do
+			if x > b[1] and x < b[2] and z > b[3] and z < b[4] then
+				return true
+			end
+		end
+		return false
+	end
+	local planks = { Material = Enum.Material.WoodPlanks }
+	for j = 1, #zs - 1 do
+		local za, zb = zs[j], zs[j + 1]
+		if zb - za < 0.01 then
+			continue
+		end
+		local runStart: number? = nil
+		for i = 1, #xs do
+			local xa, xb = xs[i], xs[i + 1]
+			local solid = xb ~= nil and xb - xa > 0.01 and not inBasin((xa + xb) / 2, (za + zb) / 2)
+			local empty = xb ~= nil and xb - xa <= 0.01
+			if solid and not runStart then
+				runStart = xa
+			elseif not solid and not empty and runStart then
+				local w = xa - runStart
+				box(
+					"Quai",
+					Vector3.new(w, 4, zb - za),
+					Vector3.new(runStart + w / 2, -2, (za + zb) / 2),
+					C.DarkWood,
+					planks
+				)
+				runStart = nil
+			end
+		end
+	end
+	for _, b in basins do
+		local w, d = b[2] - b[1], b[4] - b[3]
+		local cx, cz = (b[1] + b[2]) / 2, (b[3] + b[4]) / 2
+		box("FondBassin", Vector3.new(w, 1, d), Vector3.new(cx, -BASSIN_PROF - 0.5, cz), C.Stone)
+		box("EauBassin", Vector3.new(w, 0.4, d), Vector3.new(cx, -1.4, cz), C.Water, {
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			Transparency = 0.2,
+		})
+	end
+end
+
 function MapBuilder.buildMap()
 	local map = prepareMap()
 
-	-- Sol, quai et mer
-	box("Sol", Vector3.new(340, 4, 210), Vector3.new(0, -2, 5), C.Sand)
+	-- Sol, quai et mer. Le quai (Z < QUAI_Z) est un plancher en bois percé de
+	-- bassins où flottent les bateaux.
+	box("Sol", Vector3.new(340, 4, 110 - QUAI_Z), Vector3.new(0, -2, (110 + QUAI_Z) / 2), C.Sand)
+	buildQuay()
 	box("MurDuQuai", Vector3.new(340, 14, 2), Vector3.new(0, -7, -101), C.Stone)
 	box("Mer", Vector3.new(420, 1, 80), Vector3.new(0, -14.5, -140), C.Water, {
 		CanCollide = false,
@@ -480,7 +571,7 @@ function MapBuilder.buildMap()
 	buildZipline()
 	block("ImmeubleCentral", Vector3.new(26, 20 * HB, 22), 0, 85, C.Olive)
 	truss(20 * HB, 0, 73)
-	block("BateauCentral", Vector3.new(30, 7, 10), 0, -80, C.Wood)
+	block("BateauCentral", Vector3.new(30, 7 + BASSIN_COQUE, 10), 0, -80, C.Wood, -BASSIN_COQUE)
 	block("CabineCentrale", Vector3.new(9, 5, 7), -4, -80, C.White, 7)
 
 	-- Détails absurdes

@@ -24,19 +24,23 @@ export type Entry = {
 	Tile: boolean?, -- longue structure : le modèle est répété sur la longueur
 	Fit: string?, -- "height" : seule la hauteur compte (le modèle déborde un peu)
 	Reach: number?, -- distance (studs) jusqu'où chercher les blocs voisins `Hide`
+	Hauteur: number?, -- hauteur visible minimale (studs), à l'échelle du personnage (~5,5)
+	Mer: boolean?, -- la façade regarde la mer (Z négatif) au lieu du centre de la carte
 }
 
 -- Nom du bloc principal dans MapBuilder → structure.
 Dressing.Entries = {
 	-- Port-Frites
-	Entrepot = { Objet = "Entrepot" },
-	HalleCentrale = { Objet = "Entrepot" },
+	-- Les entrepôts du quai ouvrent leurs portes de dock vers la mer.
+	Entrepot = { Objet = "Entrepot", Mer = true },
+	HalleCentrale = { Objet = "Entrepot", Mer = true },
 	Maison = { Objet = "Maison" },
 	MaisonCentrale = { Objet = "Maison" },
 	Immeuble = { Objet = "Immeuble" },
 	ImmeubleCentral = { Objet = "Immeuble" },
 	Cabane = { Objet = "Cabane" },
-	Etal = { Objet = "Etal", Hide = { "Auvent" } },
+	-- Échoppe : le comptoir (bloc) sert de couverture, l'auvent passe au-dessus des têtes.
+	Etal = { Objet = "Etal", Hide = { "Auvent" }, Hauteur = 12 },
 	Bateau = { Objet = "Bateau", Hide = { "Cabine" } },
 	BateauCentral = { Objet = "Bateau", Hide = { "CabineCentrale" } },
 	CoqueBateau = { Objet = "Bateau", Hide = { "Echafaudage" } },
@@ -56,7 +60,7 @@ Dressing.Entries = {
 	TapisRoulant = { Objet = "TapisRoulant", Hide = { "BandeTapis" } },
 	Bac = { Objet = "Bac" },
 	Machine = { Objet = "MachineSaucisses", Hide = { "Cheminee" } },
-	Armoire = { Objet = "Armoire" },
+	Armoire = { Objet = "Armoire", Tile = true }, -- rangée de casiers
 	Stock = { Objet = "Stock" },
 	Hachoir = { Objet = "Hachoir", Hide = { "Entonnoir", "Manivelle" } },
 	ToitFumoir = { Objet = "Fumoir", Hide = { "MurFumoir" } },
@@ -154,7 +158,7 @@ function Dressing.apply(root: Instance, center: Vector3): number
 			local mid = (mn + mx) / 2
 			for _, hideName in entry.Hide or {} do
 				for _, p in byName[hideName] or {} do
-					local pos = p.Position
+					local pos = p.CFrame.Position
 					if not used[p] and math.abs(pos.X - mid.X) <= reach and math.abs(pos.Z - mid.Z) <= reach then
 						table.insert(group, p)
 					end
@@ -172,12 +176,17 @@ function Dressing.apply(root: Instance, center: Vector3): number
 			local alongX = size.X >= size.Z
 			local toCenter = center - bottom
 			local yaw: number
-			if alongX then
+			if entry.Mer then
+				yaw = if alongX then math.pi else -math.pi / 2
+			elseif alongX then
 				yaw = if toCenter.Z >= 0 then 0 else math.pi
 			else
 				yaw = if toCenter.X >= 0 then math.pi / 2 else -math.pi / 2
 			end
-			local local_size = if alongX then size else Vector3.new(size.Z, size.Y, size.X)
+			local height = math.max(size.Y, entry.Hauteur or 0)
+			local local_size = if alongX
+				then Vector3.new(size.X, height, size.Z)
+				else Vector3.new(size.Z, height, size.X)
 			local placed = Props.placeTemplate(
 				templateName,
 				entry.Objet,
