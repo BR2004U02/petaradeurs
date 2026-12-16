@@ -80,6 +80,10 @@ Schema.Materials = {
 	"Piston",
 	"Bobines",
 	"Bouchon",
+	-- skin AR15 (Armurerie)
+	"Acier",
+	"Polymere",
+	"Culasse",
 }
 
 -- Matières Roblox proposées pour le sol des cartes.

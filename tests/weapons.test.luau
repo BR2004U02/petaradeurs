@@ -134,10 +134,20 @@ for file, m in imports do
 	if m:FindFirstChildWhichIsA("BasePart") then
 		checkVersion(m, file) -- ancien format : un seul modèle
 	else
-		-- Une version par rareté (Armes.<Id>.<Rareté>), la Commune au moins.
+		-- Une version par rareté (Armes.<Id>.<Rareté>), la Commune au moins,
+		-- plus les modèles des skins « Modele » de l'Armurerie (Armes.<Id>.<Model>).
+		local skinModels = {}
+		for _, skin in Config.WeaponSkins do
+			if skin.Source == "Modele" and (skin.Weapon == nil or skin.Weapon == m.Name) then
+				skinModels[skin.Model] = true
+			end
+		end
 		check(m:FindFirstChild(Config.DefaultWeaponRarity) ~= nil, file .. " : version Commune")
 		for _, version in m:GetChildren() do
-			check(Config.WeaponRarities[version.Name] ~= nil, file .. " : rareté inconnue " .. version.Name)
+			check(
+				Config.WeaponRarities[version.Name] ~= nil or skinModels[version.Name] == true,
+				file .. " : rareté ou skin inconnu " .. version.Name
+			)
 			checkVersion(version, file .. "/" .. version.Name)
 		end
 	end
