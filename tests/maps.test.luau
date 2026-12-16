@@ -55,6 +55,11 @@ for _, def in MapBuilder.Maps do
 		local parts = countParts(map)
 		print(def.Name, parts, "pièces", checkProps(def.Name, map), "objets découpés")
 		check(parts < 2500, def.Name .. " : budget de pièces (" .. parts .. ")")
+		local habillage = map:FindFirstChild("HabillageSol")
+		check(
+			habillage ~= nil and #habillage.Dechets:GetChildren() > 20,
+			def.Name .. " : sol habillé (déchets posés)"
+		)
 		-- Symétrie du chemin
 		local path = result.PayloadPath
 		local first, last = path[1], path[#path]
@@ -64,6 +69,22 @@ for _, def in MapBuilder.Maps do
 		)
 	end
 end
+-- Habillage du sol : une fiche par carte, et chaque sorte de détail ou de déchet
+-- construite par Sol.luau est déclarée dans le schéma (et inversement).
+local Config = H.load("shared", "Config")
+local Sol = H.load("server/Services", "Sol")
+for _, def in MapBuilder.Maps do
+	check(Config.Sols[def.Id] ~= nil, def.Name .. " : fiche Config.Sols")
+end
+for kinds, names in { [Sol.Details] = Schema.GroundDetails, [Sol.Dechets] = Schema.GroundLitter } do
+	for name in kinds do
+		check(table.find(names, name) ~= nil, "sorte " .. name .. " déclarée dans Schema")
+	end
+	for _, name in names do
+		check(kinds[name] ~= nil, "sorte " .. name .. " construite par Sol")
+	end
+end
+
 local okLobby, lobby = pcall(MapBuilder.buildLobby)
 check(okLobby, "le lobby se construit : " .. tostring(lobby))
 check(#workspace:GetChildren() >= 2, "carte et lobby coexistent")

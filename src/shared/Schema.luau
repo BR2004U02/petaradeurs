@@ -62,7 +62,77 @@ Schema.Materials = {
 	"Plastique",
 	"Laiton",
 	"Peinture", -- pièce aux couleurs de l'équipe ou de la peinture du Casier
+	-- habillage du sol (Sol.luau)
+	"Sol",
+	"Terre",
+	"Herbe",
+	"Eau",
+	"Huile",
+	"Papier",
+	"Nourriture",
 }
+
+-- Matières Roblox proposées pour le sol des cartes.
+Schema.GroundMaterials = {
+	"SmoothPlastic",
+	"Sand",
+	"Concrete",
+	"Grass",
+	"LeafyGrass",
+	"Ground",
+	"Mud",
+	"Cobblestone",
+	"Pavement",
+	"Asphalt",
+	"Slate",
+	"Brick",
+	"WoodPlanks",
+	"Limestone",
+	"Sandstone",
+}
+
+-- Détails plats et déchets posés par Sol.luau (quantité de chaque sorte par carte).
+Schema.GroundDetails = {
+	"Flaque",
+	"TacheHuile",
+	"Eclaboussure",
+	"PlaqueEgout",
+	"Fissure",
+	"Paves",
+	"Terre",
+	"Marquage",
+	"Confettis",
+	"Touffe",
+	"Traces",
+}
+Schema.GroundLitter = {
+	"Papier",
+	"Canette",
+	"BarquetteFrites",
+	"Arete",
+	"Corde",
+	"Pneu",
+	"Bouteille",
+	"Planche",
+	"Carton",
+	"Palette",
+	"SaucisseTombee",
+	"Gobelet",
+	"Ticket",
+	"PopCorn",
+	"BatonBarbeAPapa",
+}
+
+local function counts(names: { string }, group: string): { Field }
+	local fields = {}
+	for _, name in names do
+		table.insert(
+			fields,
+			{ Key = name, Type = "integer", Label = name, Group = group, Min = 0, Max = 80, Unit = "objets" }
+		)
+	end
+	return fields
+end
 
 Schema.Types = {
 	Weapon = {
@@ -187,6 +257,63 @@ Schema.Types = {
 					num("Depth", "Épaisseur", "Apparence", 0.5, 1.5, "×"),
 					num("Head", "Tête", "Apparence", 0.5, 1.5, "×"),
 				},
+			},
+		},
+	},
+	Ground = {
+		Label = "Sol de carte",
+		Source = "Sols",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Carte", Group = "Général", MaxLength = 40, Required = true },
+			int("Seed", "Graine du hasard (change la disposition)", "Général", 1, 100000),
+			{
+				Key = "Material",
+				Type = "enum",
+				Label = "Matière du sol",
+				Group = "Sol",
+				Options = Schema.GroundMaterials,
+				Required = true,
+			},
+			{ Key = "Color", Type = "color", Label = "Couleur du sol", Group = "Sol" },
+			int("Tints", "Taches de teinte", "Sol", 0, 60, "taches"),
+			{ Key = "TintColor", Type = "color", Label = "Teinte 1", Group = "Sol" },
+			{ Key = "TintColor2", Type = "color", Label = "Teinte 2", Group = "Sol" },
+			num("TintSize", "Taille des taches", "Sol", 4, 60, "studs"),
+			num("Margin", "Marge au bord de la carte", "Sol", 0, 30, "studs"),
+			{
+				Key = "PathMaterial",
+				Type = "enum",
+				Label = "Matière des chemins",
+				Group = "Chemins",
+				Options = Schema.GroundMaterials,
+			},
+			{ Key = "PathColor", Type = "color", Label = "Couleur des chemins", Group = "Chemins" },
+			num("PathWidth", "Largeur des chemins (0 : aucun)", "Chemins", 0, 30, "studs"),
+			{ Key = "PathBorder", Type = "color", Label = "Bordure peinte des chemins", Group = "Chemins" },
+			{
+				Key = "TrackMaterial",
+				Type = "enum",
+				Label = "Matière de la piste de la Bétonnière",
+				Group = "Chemins",
+				Options = Schema.GroundMaterials,
+			},
+			{ Key = "TrackColor", Type = "color", Label = "Couleur de la piste", Group = "Chemins" },
+			num("TrackWidth", "Largeur de la piste (0 : aucune)", "Chemins", 0, 30, "studs"),
+			{ Key = "Ruts", Type = "bool", Label = "Ornières sur la piste", Group = "Chemins" },
+			num("NearWalls", "Part des déchets poussés contre les murs", "Déchets", 0, 1),
+			{
+				Key = "Details",
+				Type = "struct",
+				Label = "Détails au sol",
+				Group = "Détails",
+				Fields = counts(Schema.GroundDetails, "Détails"),
+			},
+			{
+				Key = "Dechets",
+				Type = "struct",
+				Label = "Déchets",
+				Group = "Déchets",
+				Fields = counts(Schema.GroundLitter, "Déchets"),
 			},
 		},
 	},

@@ -11,8 +11,12 @@
 
 local Lighting = game:GetService("Lighting")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Props = require(script.Parent.Props)
 local Dressing = require(script.Parent.Dressing)
+local Sol = require(script.Parent.Sol)
 
 local MapBuilder = {}
 
@@ -979,23 +983,54 @@ function MapBuilder.buildFoire()
 	return { Spawns = spawns, Zones = zones, PayloadPath = payloadPath }
 end
 
+-- Chemin symétrique : la moitié ouest (X <= 0) est recopiée en miroir vers l'est.
+local function mirrored(half: { { number } }): { Vector3 }
+	local points = {}
+	for _, p in half do
+		table.insert(points, Vector3.new(p[1], 0, p[2]))
+	end
+	for i = #half, 1, -1 do
+		local p = half[i]
+		if p[1] < 0 then
+			table.insert(points, Vector3.new(-p[1], 0, p[2]))
+		end
+	end
+	return points
+end
+
+-- Chemins dessinés au sol (Sol.luau) : des portes des bases vers le centre.
+local Paths = {
+	PortFrites = {
+		mirrored({ { -160, -93 }, { 0, -93 } }), -- promenade du quai
+		mirrored({ { -144, -31 }, { -142, -58 }, { -100, -60 }, { -50, -58 }, { -20, -62 }, { 0, -62 } }),
+		mirrored({ { -144, 31 }, { -142, 56 }, { -100, 58 }, { -50, 60 }, { -20, 58 }, { 0, 64 } }),
+	},
+	Saucisserie = {
+		mirrored({ { -144, -31 }, { -140, -40 }, { -60, -40 }, { -30, -36 }, { 0, -36 } }),
+		mirrored({ { -144, 31 }, { -140, 38 }, { -60, 36 }, { 0, 34 } }),
+	},
+	Foire = {},
+}
+
 -- Cartes en rotation (une partie sur chaque, à tour de rôle).
--- Chaque carte est construite en blocs, puis habillée des modèles 3D importés (Dressing).
-local function dressed(build: () -> any): () -> any
+-- Chaque carte est construite en blocs, habillée des modèles 3D importés (Dressing),
+-- puis son sol est habillé (Sol : matière, chemins, flaques, déchets).
+local function dressed(id: string, build: () -> any): () -> any
 	return function()
 		local result = build()
 		local map = workspace:FindFirstChild("Map")
 		if map then
 			Dressing.apply(map, Vector3.zero)
+			Sol.apply(map, Config.Sols[id], Paths[id], result.PayloadPath)
 		end
 		return result
 	end
 end
 
 MapBuilder.Maps = {
-	{ Id = "PortFrites", Name = "Port-Frites", build = dressed(MapBuilder.buildMap) },
-	{ Id = "Saucisserie", Name = "La Saucisserie", build = dressed(MapBuilder.buildSaucisserie) },
-	{ Id = "Foire", Name = "La Fête Foraine", build = dressed(MapBuilder.buildFoire) },
+	{ Id = "PortFrites", Name = "Port-Frites", build = dressed("PortFrites", MapBuilder.buildMap) },
+	{ Id = "Saucisserie", Name = "La Saucisserie", build = dressed("Saucisserie", MapBuilder.buildSaucisserie) },
+	{ Id = "Foire", Name = "La Fête Foraine", build = dressed("Foire", MapBuilder.buildFoire) },
 }
 
 ----------------------------------------------------------------------

@@ -135,6 +135,12 @@ modifiables et sauvegardées, sans rien coder de plus.
 `MapBuilder.Maps` (fonction `build` qui renvoie zones, apparitions, chemin de la
 Bétonnière), panneaux et noms dans `Lang.EN`, budget de pièces (`tests/maps.test.luau`),
 test des trois modes, perf mobile (mode économie).
+Sol habillé : une fiche `Config.Sols.<Id>` (matière, teintes, piste de la Bétonnière,
+quantités de détails et de déchets) et ses chemins dans `Paths` de `MapBuilder` ;
+`Sol.luau` pose le tout sans rien bloquer. Une nouvelle sorte de détail ou de déchet
+s'ajoute dans `Sol.Details` / `Sol.Dechets` **et** dans `Schema.GroundDetails` /
+`Schema.GroundLitter` (le test des cartes vérifie les deux listes). Les déchets sont
+retirés côté client en mode économie (`Effects.setLowQuality`).
 
 ### 3.7 Un texte, un menu ou un réglage
 
