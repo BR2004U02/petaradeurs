@@ -83,10 +83,6 @@ Schema.Materials = {
 	"Piston",
 	"Bobines",
 	"Bouchon",
-	-- skin AR15 (Armurerie)
-	"Acier",
-	"Polymere",
-	"Culasse",
 }
 
 -- Matières Roblox proposées pour le sol des cartes.
@@ -499,6 +495,33 @@ Schema.Types = {
 			},
 		},
 	},
+	Structure = {
+		Label = "Structure",
+		Source = "Structures",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 40, Required = true },
+			{
+				Key = "Map",
+				Type = "enum",
+				Label = "Carte",
+				Group = "Général",
+				Options = { "Commun", "PortFrites", "Saucisserie", "Foire", "Lobby" },
+			},
+			{ Key = "Destructible", Type = "bool", Label = "Destructible", Group = "Solidité", Required = true },
+			num("Health", "Points de vie", "Solidité", 1, 5000, "PV"),
+			num("RespawnTime", "Retour après destruction (0 = manche suivante)", "Solidité", 0, 600, "s"),
+			{
+				Key = "Size",
+				Type = "vector3",
+				Label = "Taille du modèle 3D",
+				Group = "Modèle 3D",
+				Min = 0.1,
+				Max = 400,
+			},
+			-- Le butin n'existe pas encore : ce champ deviendra une référence vers les fiches Butin.
+			{ Key = "LootTable", Type = "text", Label = "Table de butin (bientôt)", Group = "Butin", MaxLength = 40 },
+		},
+	},
 } :: { [string]: ContentType }
 
 local function fieldMap(fields: { Field }): { [string]: Field }
@@ -603,6 +626,31 @@ function Schema.validate(typeName: string, id: string, def: any, content: any?):
 			table.insert(errors, typeName .. "." .. id .. "." .. f.Key .. " : champ obligatoire manquant")
 		end
 	end
+	return errors
+end
+
+-- Description d'un champ (nil s'il n'est pas déclaré).
+function Schema.field(typeName: string, key: string): Field?
+	local ct = Schema.Types[typeName]
+	if not ct then
+		return nil
+	end
+	for _, f in ct.Fields do
+		if f.Key == key then
+			return f
+		end
+	end
+	return nil
+end
+
+-- Vérifie une seule valeur de champ (ce que l'Atelier envoie champ par champ).
+function Schema.checkField(typeName: string, id: string, key: string, value: any, content: any?): { string }
+	local f = Schema.field(typeName, key)
+	if not f then
+		return { typeName .. "." .. id .. "." .. key .. " : champ non déclaré dans Schema" }
+	end
+	local errors = {}
+	checkValue(f, value, typeName .. "." .. id .. "." .. key, errors, content)
 	return errors
 end
 

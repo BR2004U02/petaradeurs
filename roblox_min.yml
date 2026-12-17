@@ -20,6 +20,7 @@ globals:
   task: { any: true }
   Random: { any: true }
   RaycastParams: { any: true }
+  OverlapParams: { any: true }
   BrickColor: { any: true }
   TweenInfo: { any: true }
   warn: { any: true }

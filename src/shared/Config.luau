@@ -803,6 +803,494 @@ Config.Products = {
 }
 
 ----------------------------------------------------------------------
+-- Structures (objets du décor) : une fiche par valeur de l'attribut « Objet »
+-- (Props). Réglables dans l'Atelier : destructible, PV, retour, taille voulue
+-- du modèle 3D (studs), table de butin (à venir).
+----------------------------------------------------------------------
+Config.Structures = {
+	Caisse = {
+		Name = "Caisse",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 8),
+	},
+	Tonneau = {
+		Name = "Tonneau",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(3, 4, 3),
+	},
+	Echelle = {
+		Name = "Échelle",
+		Map = "Commun",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 16, 1),
+	},
+	Trampoline = {
+		Name = "Trampoline",
+		Map = "Commun",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 1.5, 6),
+	},
+	Barriere = {
+		Name = "Barrière",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(40, 3.2, 0.5),
+	},
+	Reverbere = {
+		Name = "Réverbère",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(0.6, 10, 0.6),
+	},
+	ToilettesPortables = {
+		Name = "Toilettes portables",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 8, 4),
+	},
+	Maison = {
+		Name = "Maison",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 14, 12),
+	},
+	Entrepot = {
+		Name = "Entrepôt",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 14, 12),
+	},
+	Immeuble = {
+		Name = "Immeuble",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 18, 26),
+	},
+	Cabane = {
+		Name = "Cabane",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 10),
+	},
+	Kiosque = {
+		Name = "Kiosque",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 8),
+	},
+	Etal = {
+		Name = "Étal du marché",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 6, 6),
+	},
+	Bateau = {
+		Name = "Bateau",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(26, 6, 10),
+	},
+	CuveSardines = {
+		Name = "Cuve à sardines",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 10, 6),
+	},
+	Grue = {
+		Name = "Grue de port",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(30, 30, 3),
+	},
+	Manege = {
+		Name = "Manège",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(22, 15, 22),
+	},
+	ChambouleTout = {
+		Name = "Chamboule-tout",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 10, 16),
+	},
+	GrandeRoueTombee = {
+		Name = "Grande roue tombée",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 40, 10),
+	},
+	Nacelle = {
+		Name = "Nacelle",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4.5, 4.5, 4.5),
+	},
+	Bitte = {
+		Name = "Bitte d'amarrage",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 3, 2),
+	},
+	Hachoir = {
+		Name = "Hachoir géant",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 13, 16),
+	},
+	Fumoir = {
+		Name = "Fumoir",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(14, 11, 16),
+	},
+	GrandePoele = {
+		Name = "Grande poêle",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(54, 3, 28),
+	},
+	SaucisseGeante = {
+		Name = "Saucisse géante",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(3, 3, 16),
+	},
+	TapisRoulant = {
+		Name = "Tapis roulant",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(30, 2, 6),
+	},
+	MachineSaucisses = {
+		Name = "Machine à saucisses",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 17, 8),
+	},
+	Bac = {
+		Name = "Bac à viande",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 5, 10),
+	},
+	Armoire = {
+		Name = "Armoire électrique",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 8, 10),
+	},
+	Stock = {
+		Name = "Stock",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(20, 8, 12),
+	},
+	Ketchup = {
+		Name = "Bouteille de ketchup",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5, 12, 5),
+	},
+	Moutarde = {
+		Name = "Bouteille de moutarde",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5, 12, 5),
+	},
+	PasserelleUsine = {
+		Name = "Passerelle d'usine",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 4, 8),
+	},
+	Chapiteau = {
+		Name = "Chapiteau",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(36, 22, 36),
+	},
+	TrainFantome = {
+		Name = "Train fantôme",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(36, 22, 36),
+	},
+	PisteAutos = {
+		Name = "Piste d'autos tamponneuses",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(40, 14, 34),
+	},
+	AutoTamponneuse = {
+		Name = "Auto tamponneuse",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5.6, 8, 7.6),
+	},
+	StandChambouleTout = {
+		Name = "Stand de chamboule-tout",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandConfiserie = {
+		Name = "Stand de confiserie",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandFlechettes = {
+		Name = "Stand de fléchettes",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandPecheAuxCanards = {
+		Name = "Pêche aux canards",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	Guichet = {
+		Name = "Guichet",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 6),
+	},
+	MontagnesRusses = {
+		Name = "Montagnes russes",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(56, 12, 8),
+	},
+	Wagonnet = {
+		Name = "Wagonnet",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 4, 8),
+	},
+	BarbeAPapa = {
+		Name = "Barbe à papa",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 8, 2),
+	},
+	Roulotte = {
+		Name = "Roulotte",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(20, 12, 10),
+	},
+	TourToboggan = {
+		Name = "Tour toboggan",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 40, 10),
+	},
+	GrandeRoue = {
+		Name = "Grande roue debout",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 70, 10),
+	},
+	Palissade = {
+		Name = "Palissade",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 8, 1),
+	},
+	GrandPanneau = {
+		Name = "Grand Panneau JOUER",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(18, 19, 1),
+	},
+	StandTir = {
+		Name = "Stand de tir",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 12, 46),
+	},
+	Mannequin = {
+		Name = "Mannequin d'entraînement",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2.5, 6, 1.5),
+	},
+	Plongeoir = {
+		Name = "Plongeoir",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 1, 14),
+	},
+	Contremaitre = {
+		Name = "Contremaître",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2.6, 6, 1.4),
+	},
+	SocleMascotte = {
+		Name = "Socle de mascotte",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 4, 6),
+	},
+}
+
+-- Détails du sol posés par Sol.luau (Config.Sols) : décor plat, jamais destructible,
+-- listé dans l'Atelier pour recevoir ses textures par matériau.
+for objet, name in
+	{
+		Teinte = "Tache de teinte du sol",
+		Chemin = "Chemin",
+		PisteBetonniere = "Piste de la Bétonnière",
+		Flaque = "Flaque",
+		TacheHuile = "Tache d'huile",
+		Eclaboussure = "Éclaboussure",
+		PlaqueEgout = "Plaque d'égout",
+		Fissure = "Fissure",
+		Paves = "Pavés",
+		Terre = "Terre",
+		Marquage = "Marquage au sol",
+		Confettis = "Confettis",
+		Touffe = "Touffe d'herbe",
+		Traces = "Traces de pneus",
+		Papier = "Papier froissé",
+		Canette = "Canette",
+		BarquetteFrites = "Barquette de frites",
+		Arete = "Arête de poisson",
+		Corde = "Corde",
+		Pneu = "Pneu",
+		Bouteille = "Bouteille",
+		Planche = "Planche",
+		Carton = "Carton",
+		Palette = "Palette",
+		SaucisseTombee = "Saucisse tombée",
+		Gobelet = "Gobelet",
+		Ticket = "Ticket",
+		PopCorn = "Pop-corn",
+		BatonBarbeAPapa = "Bâton de barbe à papa",
+	}
+do
+	if not Config.Structures[objet] then
+		Config.Structures[objet] = { Name = name, Map = "Commun", Destructible = false }
+	end
+end
+
+----------------------------------------------------------------------
 -- Places et matchmaking (jalon M5)
 -- Tant que les PlaceId valent 0 (ou dans Studio), tout se passe sur un seul
 -- serveur : lobby et partie au même endroit, comme dans le prototype.
@@ -810,6 +1298,25 @@ Config.Products = {
 Config.Places = {
 	Lobby = 83963343925437, -- PlaceId de la place de départ (la Place du Port)
 	Match = 90392099647365, -- PlaceId de la place « Partie » (serveurs réservés)
+	-- PlaceId du lieu privé « Atelier » (admin). 0 tant qu'il n'est pas créé : le lieu
+	-- est aussi reconnu à l'attribut Atelier du Workspace (build atelier.project.json).
+	Atelier = 125464726913928,
+}
+
+----------------------------------------------------------------------
+-- L'Atelier (plateforme admin) et la banque de contenu
+----------------------------------------------------------------------
+Config.Atelier = {
+	-- UserId Roblox des Propriétaires écrits en dur (en plus du créateur de l'expérience).
+	Owners = {},
+	StoreName = "Contenu_v1", -- DataStore de la banque de contenu
+	Topic = "ContenuPublie", -- MessagingService : « nouvelle version publiée »
+	MaxVersions = 200, -- versions gardées pour le retour arrière
+	WritesPerMinute = 30, -- écritures par minute et par admin
+	CheckInterval = 600, -- relecture de secours de la version publiée (s)
+	ChangeWarn = 0.5, -- alerte si un chiffre change de plus de 50 %
+	MinTtk = 0.4, -- alerte si le temps pour abattre passe sous 0,4 s…
+	TtkHealth = 150, -- … sur une cible de 150 PV
 }
 
 Config.Matchmaking = {
