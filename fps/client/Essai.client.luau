@@ -80,7 +80,7 @@ local munitions = texte("Munitions", UDim2.new(1, -20, 1, -20), Vector2.new(1, 1
 munitions.TextXAlignment = Enum.TextXAlignment.Right
 local nomArme = texte("Arme", UDim2.new(1, -20, 1, -62), Vector2.new(1, 1), 20)
 nomArme.TextXAlignment = Enum.TextXAlignment.Right
-local aide = texte("Aide", UDim2.new(0, 20, 0, 20), Vector2.zero, 18)
+local aide = texte("Aide", UDim2.new(0, 20, 0, 70), Vector2.zero, 18)
 aide.TextXAlignment = Enum.TextXAlignment.Left
 aide.Text = "Système FPS · 1 : fusil · 2 : pistolet · clic gauche : tirer · clic droit : viser · R : recharger"
 gui.Parent = player:WaitForChild("PlayerGui")
@@ -108,6 +108,7 @@ local rig: Vue.Rig? = nil
 local muzzle: Attachment? = nil
 local ancrage = CFrame.new()
 local detente, viser = false, false
+local appuiEnAttente = false -- clic très court (appui et relâche entre deux images)
 local visee = 0 -- 0 à 1
 local reculPitch, reculYaw, appliquePitch, appliqueYaw = 0, 0, 0, 0
 local pas = 0
@@ -227,6 +228,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		detente = true
+		appuiEnAttente = true
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 		viser = true
 	elseif input.KeyCode == Enum.KeyCode.R then
@@ -254,7 +256,11 @@ RunService:BindToRenderStep("EssaiFPS", Enum.RenderPriority.Camera.Value + 1, fu
 	local t = os.clock()
 
 	-- Tir
-	local coup = Tir.detente(etat, t, detente)
+	local coup = Tir.detente(etat, t, detente or appuiEnAttente)
+	if appuiEnAttente and not detente then
+		Tir.detente(etat, t, false) -- le clic est fini : la détente est relâchée
+	end
+	appuiEnAttente = false
 	if coup then
 		tirer(coup)
 	end
