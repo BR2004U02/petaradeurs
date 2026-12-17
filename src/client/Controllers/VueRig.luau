@@ -50,12 +50,66 @@ function VueRig.exists(name: string): boolean
 	return template(name) ~= nil
 end
 
-local function armColor(character: Model?, side: string): Color3
-	local part = character and character:FindFirstChild(side .. "LowerArm")
-	if part and part:IsA("BasePart") then
-		return part.Color
+-- Épaisseur de l'avant-bras à l'écran (celle des bras du gabarit : 0,6) et
+-- longueur : il file loin derrière la caméra, on ne voit jamais son bout coupé.
+local FOREARM_THICKNESS = 0.55
+local FOREARM_LENGTH = 3.6
+-- Axe du membre (Y d'une pièce R15) → axe du bras du gabarit (+Z, vers l'arrière).
+local LIMB_TO_ARM = CFrame.Angles(math.pi / 2, 0, 0)
+
+local function bodyPart(character: Model?, name: string): BasePart?
+	local part = character and character:FindFirstChild(name)
+	return if part and part:IsA("BasePart") then part else nil
+end
+
+local function copy(source: BasePart, size: Vector3): BasePart
+	local p = source:Clone()
+	for _, child in p:GetChildren() do
+		if not child:IsA("SpecialMesh") and not child:IsA("Decal") then
+			child:Destroy()
+		end
 	end
-	return Color3.fromRGB(230, 200, 160)
+	p.Size = size
+	p.Anchored = false
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 0
+	p.LocalTransparencyModifier = 0
+	return p
+end
+
+--[[
+	Bras du personnage sur un bras du gabarit (barre de 4 studs, avant à z = -2) :
+	la main de l'avatar au bout, son avant-bras derrière, allongé pour sortir de
+	l'écran. Le haut du bras n'est jamais affiché. Rend les pièces créées, ou nil
+	(avatar sans bras R15 : on garde le bras du gabarit).
+]]
+local function avatarForearm(character: Model?, side: string, arm: BasePart): { BasePart }?
+	local lower = bodyPart(character, side .. "LowerArm")
+	local hand = bodyPart(character, side .. "Hand")
+	if not (lower and hand) then
+		return nil
+	end
+	local k = FOREARM_THICKNESS / math.max(lower.Size.X, 0.05)
+	local handSize = hand.Size * k
+	local front = arm.Size.Z / 2
+	local handPart = copy(hand, handSize)
+	handPart.CFrame = arm.CFrame * CFrame.new(0, 0, -front + handSize.Y / 2) * LIMB_TO_ARM
+	local forearm = copy(lower, Vector3.new(FOREARM_THICKNESS, FOREARM_LENGTH, lower.Size.Z * k))
+	forearm.CFrame = arm.CFrame * CFrame.new(0, 0, -front + handSize.Y + FOREARM_LENGTH / 2) * LIMB_TO_ARM
+	local parts = { handPart, forearm }
+	for _, part in parts do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = arm
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = arm.Parent
+	end
+	arm.Transparency = 1
+	return parts
 end
 
 --[[
@@ -78,13 +132,17 @@ function VueRig.build(name: string, gun: Model, offset: CFrame, character: Model
 	local joint = body:FindFirstChild("BodyJoint") or root:FindFirstChild("BodyJoint")
 	local rootToBody = if joint and joint:IsA("Motor6D") then joint.C0 * joint.C1:Inverse() else CFrame.new()
 
+	-- Bras : l'avant-bras et la main de l'avatar remplacent les barres du gabarit.
 	local visibles: { BasePart } = {}
 	for _, side in { "Right", "Left" } do
 		local arm = model:FindFirstChild(side .. "Arm")
 		if arm and arm:IsA("BasePart") then
-			arm.Color = armColor(character, side)
-			arm.Material = Enum.Material.SmoothPlastic
-			table.insert(visibles, arm)
+			local parts = avatarForearm(character, side, arm)
+			if parts then
+				table.move(parts, 1, #parts, #visibles + 1, visibles)
+			else
+				table.insert(visibles, arm)
+			end
 		end
 	end
 
