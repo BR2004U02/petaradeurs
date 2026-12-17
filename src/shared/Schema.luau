@@ -394,6 +394,14 @@ Schema.Types = {
 				Min = -5,
 				Max = 5,
 			},
+			{
+				Key = "LeftElbow",
+				Type = "vector3",
+				Label = "Bras gauche : point sous l'écran où file l'avant-bras",
+				Group = "Bras",
+				Min = -5,
+				Max = 5,
+			},
 		},
 	},
 	Ground = {

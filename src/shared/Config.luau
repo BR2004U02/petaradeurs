@@ -71,7 +71,11 @@ Config.Viewmodel = {
 	ArmScale = 0.75, -- bras de l'avatar à l'écran (1 = taille du personnage)
 	ArmBend = 0.85, -- distance main → épaule au repos, en part de la longueur du bras (coude plié)
 	RightShoulder = Vector3.new(0.9, -1.4, 0.3), -- épaule droite « anatomique », sous la caméra
-	LeftShoulder = Vector3.new(-0.3, -3.2, -0.8), -- sous l'écran : l'avant-bras gauche remonte vers l'arme
+	LeftShoulder = Vector3.new(-0.9, -1.4, 0.3), -- (bras gauche posé par l'épaule : plus utilisé, voir LeftElbow)
+	-- Bras gauche (main d'appui) : avant-bras seul, qui file de la main vers ce
+	-- point sous le bord de l'écran ; le haut du bras n'est jamais affiché.
+	LeftElbow = Vector3.new(-0.5, -2.6, -1.4),
+	ArmThickness = 0.65, -- épaisseur des bras à l'écran (1 = celle de l'avatar) : plus fins, moins de « blocs »
 	ElbowOut = 0.6, -- le coude part vers l'extérieur (0) ou vers le bas seulement
 }
 
@@ -121,14 +125,11 @@ Config.WeaponHolds = {
 	Fusil = {
 		Scale = 1.3, -- +30 % (BRU : chaque nouvelle arme +30 % par défaut)
 		-- Plus près du centre que les autres : le canon file vers la mire.
-		Anchor = Vector3.new(0.62, -1.1, -2.1),
-		Rotation = Vector3.new(3, 8, 0), -- degrés : canon un peu relevé et tourné vers la mire
+		Anchor = Vector3.new(0.55, -0.95, -1.9),
+		Rotation = Vector3.new(4, 10, 0), -- degrés : canon un peu relevé et tourné vers la mire
 		RightHand = Vector3.new(0, -0.25, 0.1), -- poignée pistolet
-		LeftHand = Vector3.new(0, -0.12, -1.3), -- sous le garde-main, saisi par en dessous
+		LeftHand = Vector3.new(0, -0.2, -1.6), -- sous le garde-main, saisi par en dessous
 		ReloadHand = Vector3.new(0, -0.7, -0.45), -- bas du chargeur
-		-- Bras gauche : l'épaule est sous l'écran, l'avant-bras remonte vers le
-		-- garde-main (on ne voit pas le haut du bras au milieu de l'écran).
-		LeftShoulder = Vector3.new(-0.2, -3.4, -0.9),
 		Sight = Vector3.new(0, 0.43, 0.15), -- ligne de mire : œilleton arrière → guidon
 		AimDistance = 0.55,
 	},
@@ -202,7 +203,7 @@ Config.Weapons = {
 			ReloadTilt = 22,
 			BoltKick = 0.3, -- recul de la culasse à chaque tir (studs)
 			BoltPull = 0.45, -- course de la culasse tirée à la fin du rechargement
-			EjectPort = Vector3.new(0.17, 0.26, -0.05), -- fenêtre d'éjection (repère de l'arme)
+			EjectPort = Vector3.new(-0.17, 0.26, -0.05), -- fenêtre d'éjection, côté gauche (repère de l'arme)
 		},
 		Color = Color3.fromRGB(60, 62, 68),
 	},

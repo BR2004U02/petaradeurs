@@ -13,6 +13,9 @@
 		local bras = BrasVue.construire(personnage, "Right", dossier, 0.85)
 		-- à chaque image, après la caméra :
 		BrasVue.poser(bras, epauleMonde, cibleMonde, poleMonde)
+		-- ou, pour un bras qui ne doit pas boucher l'écran (main d'appui) :
+		BrasVue.poserAvantBras(bras, coudeSousLEcran, cibleMonde, poleMonde)
+	construire accepte une épaisseur (X et Z) en plus de l'échelle : bras plus fins.
 ]]
 
 local IK = require(script.Parent.IK)
@@ -32,6 +35,8 @@ export type Bras = {
 	l1: number, -- épaule → coude
 	l2: number, -- coude → prise de la main
 	portee: number,
+	mainLongueur: number, -- poignet → prise
+	avantBrasSeul: boolean?,
 }
 
 local NOMS = {
@@ -45,7 +50,7 @@ local function attachment(part: BasePart, nom: string, defaut: Vector3): Vector3
 end
 
 -- Copie une pièce du corps : apparence gardée, articulations et physique retirées.
-local function copier(source: BasePart, echelle: number, parent: Instance): BasePart
+local function copier(source: BasePart, echelle: number, parent: Instance, epaisseur: number): BasePart
 	local p = source:Clone()
 	for _, enfant in p:GetChildren() do
 		if not enfant:IsA("Attachment") and not enfant:IsA("SpecialMesh") and not enfant:IsA("Decal") then
@@ -60,11 +65,13 @@ local function copier(source: BasePart, echelle: number, parent: Instance): Base
 	p.Massless = true
 	p.LocalTransparencyModifier = 0
 	p.Transparency = 0
-	if echelle ~= 1 then
-		p.Size *= echelle
+	-- Échelle (longueur, axe Y) et épaisseur (X et Z) : un bras plus fin à l'écran.
+	local facteur = Vector3.new(echelle * epaisseur, echelle, echelle * epaisseur)
+	if facteur ~= Vector3.one then
+		p.Size *= facteur
 		for _, a in p:GetChildren() do
 			if a:IsA("Attachment") then
-				a.Position *= echelle
+				a.Position *= facteur
 			end
 		end
 	end
@@ -73,7 +80,14 @@ local function copier(source: BasePart, echelle: number, parent: Instance): Base
 end
 
 -- Rend nil si le personnage n'a pas ce bras (mort, avatar R6…).
-function BrasVue.construire(personnage: Model, cote: string, parent: Instance, echelle: number): Bras?
+function BrasVue.construire(
+	personnage: Model,
+	cote: string,
+	parent: Instance,
+	echelle: number,
+	epaisseur: number?
+): Bras?
+	local ep = epaisseur or 1
 	local noms = NOMS[cote]
 	local sources = {}
 	for i, nom in noms do
@@ -83,9 +97,9 @@ function BrasVue.construire(personnage: Model, cote: string, parent: Instance, e
 		end
 		sources[i] = part
 	end
-	local haut = copier(sources[1], echelle, parent)
-	local bas = copier(sources[2], echelle, parent)
-	local main = copier(sources[3], echelle, parent)
+	local haut = copier(sources[1], echelle, parent, ep)
+	local bas = copier(sources[2], echelle, parent, ep)
+	local main = copier(sources[3], echelle, parent, ep)
 	local hy, by, my = haut.Size.Y / 2, bas.Size.Y / 2, main.Size.Y / 2
 	local hautEpaule = attachment(haut, cote .. "ShoulderRigAttachment", Vector3.new(0, hy * 0.7, 0))
 	local hautCoude = attachment(haut, cote .. "ElbowRigAttachment", Vector3.new(0, -hy * 0.6, 0))
@@ -107,6 +121,7 @@ function BrasVue.construire(personnage: Model, cote: string, parent: Instance, e
 		l1 = l1,
 		l2 = l2,
 		portee = l1 + l2,
+		mainLongueur = (mainPrise - mainPoignet).Magnitude,
 	}
 end
 
@@ -121,9 +136,28 @@ function BrasVue.poser(b: Bras, epaule: Vector3, cible: Vector3, pole: Vector3)
 	b.main.CFrame = b.bas.CFrame * CFrame.new(b.basPoignet) * CFrame.new(-b.mainPoignet)
 end
 
+-- Avant-bras seul (vue à la première personne) : la main tient la cible et
+-- l'avant-bras file jusqu'à un point donné, choisi sous le bord de l'écran
+-- (il s'allonge pour l'atteindre) ; le haut du bras est caché. Aucun bout de
+-- bras ne flotte ni ne bouche le milieu de l'écran.
+function BrasVue.poserAvantBras(b: Bras, versCoude: Vector3, cible: Vector3, pole: Vector3)
+	local dir = versCoude - cible
+	dir = if dir.Magnitude > 1e-4 then dir.Unit else Vector3.new(0, -1, 0)
+	local poignet = cible + dir * b.mainLongueur
+	local longueur = math.max((versCoude - poignet).Magnitude, 0.2)
+	local taille = b.bas.Size
+	if math.abs(taille.Y - longueur) > 0.01 then
+		b.bas.Size = Vector3.new(taille.X, longueur, taille.Z)
+	end
+	local r = IK.repereOs(versCoude, poignet, pole)
+	b.bas.CFrame = CFrame.new((versCoude + poignet) / 2) * r
+	b.main.CFrame = CFrame.new(poignet) * r * CFrame.new(-b.mainPoignet)
+	b.avantBrasSeul = true
+end
+
 function BrasVue.visible(b: Bras, visible: boolean)
 	local t = if visible then 0 else 1
-	b.haut.LocalTransparencyModifier = t
+	b.haut.LocalTransparencyModifier = if b.avantBrasSeul then 1 else t
 	b.bas.LocalTransparencyModifier = t
 	b.main.LocalTransparencyModifier = t
 end

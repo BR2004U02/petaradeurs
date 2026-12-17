@@ -133,6 +133,7 @@ type ViewSpec = {
 	AimDistance: number?, -- recul de l'œil derrière ce point en visant
 	RightShoulder: Vector3?, -- épaule, repère de la caméra (sinon Config.Viewmodel)
 	LeftShoulder: Vector3?,
+	LeftElbow: Vector3?, -- point sous l'écran vers lequel file l'avant-bras gauche
 }
 local VIEW: { [string]: ViewSpec } = {
 	Piston = {
@@ -162,6 +163,7 @@ local function importedView(id: string): ViewSpec?
 		ReloadHand = h.ReloadHand,
 		RightShoulder = h.RightShoulder,
 		LeftShoulder = h.LeftShoulder,
+		LeftElbow = h.LeftElbow,
 		Sight = if h.Sight then h.Sight * h.Scale else nil,
 		AimDistance = h.AimDistance,
 	}
@@ -211,7 +213,7 @@ local function buildArms(model: Model, view: ViewSpec)
 	local hands = { Right = view.RightHand, Left = view.LeftHand }
 	for side, hand in hands do
 		if hand then
-			local b = BrasVue.construire(character, side, model, A.ArmScale)
+			local b = BrasVue.construire(character, side, model, A.ArmScale, A.ArmThickness)
 			if b then
 				arms[side] = b
 				local rest = (view.Anchor * CFrame.new(hand * s)).Position
@@ -241,10 +243,16 @@ local function poseArms(base: CFrame, view: ViewSpec, reload: number?, def, hidd
 				target += Vector3.new(0, -(anim.MagazineDrop or 1) * s * easeInOut(out), 0)
 			end
 			local world = base * target
-			local shoulder = camera.CFrame * shoulders[side]
 			local outward = if side == "Right" then camera.CFrame.RightVector else -camera.CFrame.RightVector
 			local pole = outward * A.ElbowOut - camera.CFrame.UpVector
-			BrasVue.poser(b, shoulder, world, pole)
+			if side == "Left" then
+				-- Main d'appui : avant-bras seul, qui monte du bas de l'écran vers le
+				-- garde-main (comme dans les jeux de tir à la première personne).
+				local elbow = camera.CFrame * (view.LeftElbow or A.LeftElbow)
+				BrasVue.poserAvantBras(b, elbow, world, pole)
+			else
+				BrasVue.poser(b, camera.CFrame * shoulders[side], world, pole)
+			end
 		end
 		BrasVue.visible(b, not hidden)
 	end
@@ -434,7 +442,8 @@ local function ejectShell(big: boolean?)
 		local base = lastBase
 		shell.Size = Vector3.new(0.07, 0.07, 0.2)
 		shell.CFrame = base * CFrame.new(port * viewSpec.Scale) * CFrame.Angles(0, math.rad(90), 0)
-		shell.AssemblyLinearVelocity = base.RightVector * (9 + math.random() * 3)
+		local side = if port.X < 0 then -1 else 1 -- la douille part du côté de la fenêtre
+		shell.AssemblyLinearVelocity = base.RightVector * side * (9 + math.random() * 3)
 			+ base.UpVector * (6 + math.random() * 2)
 			+ base.LookVector * -2
 	else
