@@ -23,12 +23,25 @@ local CombatService = require(Services.CombatService)
 local GameService = require(Services.GameService)
 local SocialService = require(Services.SocialService)
 
-ContentService.init() -- avant tout le reste : les fiches de Config reçoivent les réglages publiés
-DataService.init()
-ProgressionService.init()
-MetaService.init()
-SocialService.init()
-CombatService.init()
-GameService.init()
+-- Démarre un service ; s'il reste bloqué plus de 5 s, la Sortie de Studio le nomme
+-- (sinon le serveur se tait et le joueur n'apparaît jamais).
+local function start(name: string, init: () -> ())
+	local done = false
+	task.delay(5, function()
+		if not done then
+			warn("[Pétaradeurs] démarrage bloqué dans " .. name .. ".init")
+		end
+	end)
+	init()
+	done = true
+end
+
+start("ContentService", ContentService.init) -- avant tout le reste : les fiches de Config reçoivent les réglages publiés
+start("DataService", DataService.init)
+start("ProgressionService", ProgressionService.init)
+start("MetaService", MetaService.init)
+start("SocialService", SocialService.init)
+start("CombatService", CombatService.init)
+start("GameService", GameService.init)
 
 print("[Pétaradeurs] Serveur prêt : Place du Port ouverte, Port-Frites construit.")
