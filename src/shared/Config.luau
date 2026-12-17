@@ -158,7 +158,7 @@ Config.Weapons = {
 		ViewmodelKick = 0.15,
 		Magazine = 8,
 		ReloadTime = 1.5,
-		Animation = { SpinPerShot = 45, ReloadTilt = 20 },
+		Animation = { ReloadTilt = 20 },
 		Color = Color3.fromRGB(240, 240, 240),
 		ProjectileColor = Color3.fromRGB(255, 225, 200),
 	},
