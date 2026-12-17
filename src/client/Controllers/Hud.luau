@@ -869,7 +869,7 @@ function Hud.setClass(className: string)
 	local class = Config.Classes[className]
 	if refs.aimButton then
 		local weapon = class and Config.Weapons[class.Weapon]
-		refs.aimButton.Visible = weapon ~= nil and weapon.ScopeFov ~= nil
+		refs.aimButton.Visible = weapon ~= nil and (weapon.ScopeFov ~= nil or weapon.Aim == true)
 	end
 	refs.classLabel.Text = if class then class.DisplayName .. " · " .. Config.Weapons[class.Weapon].Name else className
 	Hud.refreshClasses()

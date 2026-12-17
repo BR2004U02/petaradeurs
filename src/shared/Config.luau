@@ -71,7 +71,7 @@ Config.Viewmodel = {
 	ArmScale = 0.75, -- bras de l'avatar à l'écran (1 = taille du personnage)
 	ArmBend = 0.85, -- distance main → épaule au repos, en part de la longueur du bras (coude plié)
 	RightShoulder = Vector3.new(0.9, -1.4, 0.3), -- épaule droite « anatomique », sous la caméra
-	LeftShoulder = Vector3.new(-0.9, -1.4, 0.3),
+	LeftShoulder = Vector3.new(-0.3, -3.2, -0.8), -- sous l'écran : l'avant-bras gauche remonte vers l'arme
 	ElbowOut = 0.6, -- le coude part vers l'extérieur (0) ou vers le bas seulement
 }
 
@@ -119,12 +119,18 @@ Config.WeaponHolds = {
 		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
 	},
 	Fusil = {
-		Scale = 1.0, -- modèle déjà à la bonne taille (≈ 2,9 studs)
-		Anchor = Vector3.new(1.05, -1.0, -2.3),
-		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		Scale = 1.3, -- +30 % (BRU : chaque nouvelle arme +30 % par défaut)
+		-- Plus près du centre que les autres : le canon file vers la mire.
+		Anchor = Vector3.new(0.62, -1.1, -2.1),
+		Rotation = Vector3.new(3, 8, 0), -- degrés : canon un peu relevé et tourné vers la mire
 		RightHand = Vector3.new(0, -0.25, 0.1), -- poignée pistolet
-		LeftHand = Vector3.new(0, -0.1, -1.3), -- sous le garde-main
+		LeftHand = Vector3.new(0, -0.12, -1.3), -- sous le garde-main, saisi par en dessous
 		ReloadHand = Vector3.new(0, -0.7, -0.45), -- bas du chargeur
+		-- Bras gauche : l'épaule est sous l'écran, l'avant-bras remonte vers le
+		-- garde-main (on ne voit pas le haut du bras au milieu de l'écran).
+		LeftShoulder = Vector3.new(-0.2, -3.4, -0.9),
+		Sight = Vector3.new(0, 0.43, 0.15), -- ligne de mire : œilleton arrière → guidon
+		AimDistance = 0.55,
 	},
 	Bouchons = {
 		Scale = 0.936,
@@ -184,6 +190,13 @@ Config.Weapons = {
 		ViewmodelKick = 0.18,
 		Magazine = 30,
 		ReloadTime = 2.0, -- un peu plus long : on manœuvre la culasse à la fin
+		-- Visée par la mire (clic droit) : l'œil vient derrière l'œilleton.
+		Aim = true,
+		AimFov = 55,
+		AimTime = 0.16,
+		AimSensitivity = 0.7,
+		AimSpread = 0.35, -- dispersion × 0,35 en visant
+		AimRecoil = 0.7,
 		Animation = {
 			MagazineDrop = 1.1,
 			ReloadTilt = 22,

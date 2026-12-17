@@ -97,6 +97,13 @@ modifiables et sauvegardées, sans rien coder de plus.
    `Assets.Armes` dans `src/assets/Armes.rbxm`. Une nouvelle pièce mobile = un nom
    dans `ROLES` du script, dans `Schema.Materials`, et son mouvement dans
    `animatedOffset` (`Weapon.luau`) réglé par le champ `Animation` de l'arme.
+   **Taille (règle BRU, déc. 2026)** : toute nouvelle arme importée part avec
+   `Scale` +30 % dans `Config.WeaponHolds` (elles arrivent toujours trop petites),
+   puis on règle `Anchor` pour que le canon file vers la mire et que la main
+   gauche saisisse l'arme par en dessous (épaule gauche sous l'écran).
+   **Visée par la mire** : option de l'arme (`Aim = true`, `AimFov`, `AimSpread`…),
+   seulement si ses organes de visée le permettent ; point de visée dans
+   `WeaponHolds.<Id>.Sight` (œilleton arrière, repère du modèle) et `AimDistance`.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

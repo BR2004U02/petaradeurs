@@ -130,6 +130,7 @@ type ViewSpec = {
 	LeftHand: Vector3?, -- nil : arme tenue à une main
 	ReloadHand: Vector3?, -- où va la main gauche pendant le rechargement (chargeur)
 	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme, échelle comprise), pour épauler
+	AimDistance: number?, -- recul de l'œil derrière ce point en visant
 	RightShoulder: Vector3?, -- épaule, repère de la caméra (sinon Config.Viewmodel)
 	LeftShoulder: Vector3?,
 }
@@ -161,6 +162,8 @@ local function importedView(id: string): ViewSpec?
 		ReloadHand = h.ReloadHand,
 		RightShoulder = h.RightShoulder,
 		LeftShoulder = h.LeftShoulder,
+		Sight = if h.Sight then h.Sight * h.Scale else nil,
+		AimDistance = h.AimDistance,
 	}
 end
 
@@ -291,7 +294,7 @@ local function buildViewmodel()
 	end
 	local view = table.clone(spec :: ViewSpec)
 	local sight = model:GetAttribute("Sight")
-	view.Sight = if typeof(sight) == "Vector3" then sight else nil
+	view.Sight = if typeof(sight) == "Vector3" then sight else view.Sight
 	buildArms(model, view)
 
 	local m = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Muzzle")
@@ -537,7 +540,7 @@ local function updateViewmodel(dt: number)
 	-- Épauler : l'oculaire vient devant l'œil.
 	local anchor = view.Anchor
 	if view.Sight and aim > 0 then
-		local eye = CFrame.new(-view.Sight + Vector3.new(0, 0, -0.35))
+		local eye = CFrame.new(-view.Sight + Vector3.new(0, 0, -(view.AimDistance or 0.35)))
 		anchor = anchor:Lerp(eye, aim)
 	end
 	-- Réarmement : l'arme bascule sur le côté pendant qu'on tire la culasse.
@@ -591,7 +594,7 @@ local function updateViewmodel(dt: number)
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
 	lastBase = base
 	-- Dans la lunette, l'arme disparaît : on regarde par l'overlay.
-	local hidden = not alive or aim > 0.9
+	local hidden = not alive or (def.Kind == "Charge" and aim > 0.9)
 	for _, part in vmParts do
 		local offset = part:GetAttribute("Offset")
 		if typeof(offset) == "CFrame" then
@@ -704,8 +707,12 @@ local function shoot(charge: number?, extraSpread: number?)
 	local def = weaponDef()
 	local id = weaponId()
 	local origin = camera.CFrame.Position
-	local direction =
-		spreadDirection(camera.CFrame.LookVector, WeaponMath.spread(def, consecutive) + (extraSpread or 0))
+	local base = WeaponMath.spread(def, consecutive)
+	if def.Aim then
+		-- En visant par la mire, la dispersion fond.
+		base *= 1 + ((def.AimSpread or 1) - 1) * easeInOut(scopeAlpha)
+	end
+	local direction = spreadDirection(camera.CFrame.LookVector, base + (extraSpread or 0))
 	local params = shotParams()
 	local result
 	if Hud.isTouch() then
@@ -759,6 +766,9 @@ local function shoot(charge: number?, extraSpread: number?)
 		Sound.play("PistonBoum", nil, 0.05)
 	end
 	local strength = if def.Kind == "Charge" then 0.75 + 0.25 * math.clamp((charge or 0) / def.ChargeTime, 0, 1) else 1
+	if def.Aim then
+		strength *= 1 + ((def.AimRecoil or 1) - 1) * easeInOut(scopeAlpha)
+	end
 	recoilPitch += def.RecoilPitch * strength
 	recoilYaw += (math.random() * 2 - 1) * def.RecoilYaw
 	viewKick += def.ViewmodelKick * strength
@@ -910,11 +920,23 @@ local function updateFiring(dt: number)
 		updateScope(def, dt)
 	else
 		Hud.setCharge(nil)
-		resetScope()
-		-- Champ de vision : un peu plus large quand on va vite (glissade, saut glissé).
-		local targetFov = BASE_FOV + Movement.fovBonus()
+		local aim = 0
+		if def.Aim then
+			-- Visée par la mire : clic droit maintenu, pas en sprint ni en rechargement.
+			local canAim = aimHeld and canShoot() and not Movement.isSprinting() and swingStart < 0
+			local step = dt / math.max(def.AimTime or 0.15, 0.01)
+			scopeAlpha = math.clamp(scopeAlpha + (if canAim then step else -step * 1.3), 0, 1)
+			aim = easeInOut(scopeAlpha)
+			UserInputService.MouseDeltaSensitivity = 1 + ((def.AimSensitivity or 1) - 1) * aim
+		else
+			resetScope()
+		end
+		-- Champ de vision : un peu plus large quand on va vite (glissade, saut glissé),
+		-- resserré en visant.
+		local hipFov = BASE_FOV + Movement.fovBonus()
+		local targetFov = hipFov + ((def.AimFov or hipFov) - hipFov) * aim
 		if math.abs(camera.FieldOfView - targetFov) > 0.01 then
-			camera.FieldOfView += (targetFov - camera.FieldOfView) * 0.25
+			camera.FieldOfView += (targetFov - camera.FieldOfView) * 0.35
 		end
 		-- Chargeur (si l'arme en a un) : vide, elle se recharge pendant ReloadTime.
 		local loaded = currentAmmo(def)
