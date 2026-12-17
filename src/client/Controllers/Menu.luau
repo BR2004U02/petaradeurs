@@ -1,6 +1,7 @@
 --[[
 	Menu : le grand menu à onglets (touche B ou bouton « Menu » du bandeau).
 	- Casier : chapeaux et peintures, équipés classe par classe.
+	- Armurerie : l'arme de chaque classe et son skin (Config.WeaponSkins).
 	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
@@ -31,6 +32,7 @@ local Settings = require(script.Parent.Settings)
 local Input = require(script.Parent.Input)
 local Controls = require(Shared.Controls)
 local ItemPreview = require(script.Parent.ItemPreview)
+local WeaponModels = require(Shared.WeaponModels)
 
 local Menu = {}
 
@@ -48,9 +50,10 @@ local GREEN_DARK = Color3.fromRGB(40, 150, 60)
 local GREY_TEXT = Color3.fromRGB(107, 101, 112)
 local SARDINE_BLUE = Color3.fromRGB(168, 211, 255)
 
-local TABS = { "Casier", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
+local TABS = { "Casier", "Armurerie", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
 local TAB_LABELS = {
 	Casier = "🎒 Casier",
+	Armurerie = "🔧 Armurerie",
 	Boutique = "🛒 Boutique",
 	Missions = "📋 Missions",
 	Passe = "🎟️ Passe",
@@ -75,6 +78,8 @@ local currentTab = "Casier"
 local casierClass: string? = nil
 local casierKind = "Chapeau" -- Casier : sorte d'objet affichée dans la grille
 local casierPick: { [string]: string } = {} -- Casier : objet choisi par sorte ("" = d'origine)
+local armurerieClass: string? = nil
+local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par arme
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
 local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
@@ -680,6 +685,237 @@ local function renderCasier()
 		end)
 	else
 		local b = smallButton(detail, "Pas encore à toi", Color3.fromRGB(225, 220, 210), cta, function() end)
+		b.AutoButtonColor = false
+		b.TextColor3 = GREY_TEXT
+	end
+end
+
+----------------------------------------------------------------------
+-- Onglet Armurerie : l'arme de la classe, puis son skin (gratuits pour l'instant)
+----------------------------------------------------------------------
+local function skinsOf(weaponId: string): { string }
+	local list = {}
+	for id, skin in Config.WeaponSkins do
+		if skin.Weapon == nil or skin.Weapon == weaponId then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list, function(a, b)
+		return Config.WeaponSkins[a].Order < Config.WeaponSkins[b].Order
+	end)
+	return list
+end
+
+-- Skin porté : celui choisi s'il est encore disponible, sinon celui par défaut.
+local function wornSkin(weaponId: string): string
+	local chosen = profile.weaponSkins and profile.weaponSkins[weaponId]
+	if typeof(chosen) == "string" and WeaponModels.skinAvailable(weaponId, chosen) then
+		return chosen
+	end
+	return Config.DefaultWeaponSkin
+end
+
+local function renderArmurerie()
+	local classes = classOrder()
+	armurerieClass = armurerieClass or (player:GetAttribute("Class") :: string?) or Config.DefaultClass
+	local classId = armurerieClass :: string
+	local weaponId = Config.Classes[classId].Weapon
+	local weapon = Config.Weapons[weaponId]
+	local worn = wornSkin(weaponId)
+	local picked = armureriePick[weaponId]
+	if not picked or not Config.WeaponSkins[picked] then
+		picked = worn
+	end
+	-- Rareté connue seulement pour la classe jouée ; Commune pour les autres.
+	local rarity = if player:GetAttribute("Class") == classId then player:GetAttribute("WeaponRarity") else nil
+	local function preview(skinId: string)
+		return { Kind = "Arme", Weapon = weaponId, Skin = skinId, WeaponRarity = rarity }
+	end
+
+	-- Classes (à gauche)
+	local left = ui.frame(content, { Size = UDim2.new(0, 150, 1, 0), BackgroundTransparency = 1 })
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = left
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 3)
+	pad.PaddingLeft = UDim.new(0, 3)
+	pad.Parent = left
+	for i, id in classes do
+		local b = smallButton(left, Config.Classes[id].DisplayName, if id == classId then YELLOW else WHITE, {
+			LayoutOrder = i,
+			Size = UDim2.new(1, -6, 0, 44),
+		}, function()
+			armurerieClass = id
+			Menu.render()
+		end)
+		b.Name = id
+	end
+
+	-- Colonne du milieu : l'arme, puis les skins
+	local mid = ui.frame(content, {
+		Position = UDim2.fromOffset(158, 0),
+		Size = UDim2.new(0, 400, 1, 0),
+		BackgroundTransparency = 1,
+	})
+	fixedText(mid, {
+		Position = UDim2.fromOffset(4, 0),
+		Size = UDim2.new(1, -8, 0, 18),
+		Text = "Arme",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 13)
+	local weaponCard = smallButton(mid, "", INK, {
+		Name = "Arme",
+		Position = UDim2.fromOffset(3, 20),
+		Size = UDim2.new(1, -8, 0, 66),
+	}, function() end)
+	weaponCard.AutoButtonColor = false
+	local thumb = ui.frame(weaponCard, {
+		Position = UDim2.fromOffset(6, 5),
+		Size = UDim2.fromOffset(84, 56),
+		BackgroundColor3 = PAPER,
+	})
+	ui.corner(thumb, 8)
+	ui.stroke(thumb, 2)
+	ItemPreview.mount(thumb, preview(worn), { Size = UDim2.fromScale(1, 1) })
+	fixedText(weaponCard, {
+		Position = UDim2.fromOffset(100, 8),
+		Size = UDim2.new(1, -108, 0, 24),
+		Text = weapon.Name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = WHITE,
+	}, 18)
+	fixedText(weaponCard, {
+		Position = UDim2.fromOffset(100, 34),
+		Size = UDim2.new(1, -108, 0, 26),
+		Text = "D'autres armes arriveront bientôt.",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.fromRGB(200, 195, 205),
+	}, 12)
+
+	fixedText(mid, {
+		Position = UDim2.fromOffset(4, 94),
+		Size = UDim2.new(1, -8, 0, 18),
+		Text = "Skin",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 13)
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Skins"
+	scroll.Position = UDim2.fromOffset(0, 112)
+	scroll.Size = UDim2.new(1, 0, 1, -112)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = INK
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new()
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	scroll.Parent = mid
+	local inner = Instance.new("UIPadding")
+	inner.PaddingTop = UDim.new(0, 6)
+	inner.PaddingBottom = UDim.new(0, 8)
+	inner.PaddingLeft = UDim.new(0, 6)
+	inner.PaddingRight = UDim.new(0, 4)
+	inner.Parent = scroll
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(118, 104)
+	grid.CellPadding = UDim2.fromOffset(9, 9)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = scroll
+
+	for i, skinId in skinsOf(weaponId) do
+		local skin = Config.WeaponSkins[skinId]
+		local available = WeaponModels.skinAvailable(weaponId, skinId, skin)
+		local tile = smallButton(scroll, "", WHITE, { LayoutOrder = i }, function()
+			armureriePick[weaponId] = skinId
+			Menu.render()
+		end)
+		tile.Name = skinId
+		local stage = ui.frame(tile, {
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.new(1, -8, 1, -30),
+			BackgroundColor3 = PAPER,
+		})
+		ui.corner(stage, 8)
+		local view = ItemPreview.mount(stage, preview(skinId), { Size = UDim2.fromScale(1, 1) })
+		if not available then
+			view.ImageTransparency = 0.45
+			view.ImageColor3 = Color3.fromRGB(150, 150, 160)
+			fixedText(tile, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -2, 0, 2),
+				Size = UDim2.fromOffset(18, 18),
+				Text = "🔒",
+			}, 12)
+		end
+		fixedText(tile, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 6, 1, -4),
+			Size = UDim2.new(1, -12, 0, 20),
+			Text = skin.Name,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 14)
+		if skinId == worn then
+			setRing(tile, GREEN_DARK, 3)
+			local check = ui.frame(tile, {
+				Position = UDim2.fromOffset(-2, -4),
+				Size = UDim2.fromOffset(18, 18),
+				BackgroundColor3 = GREEN,
+			})
+			ui.corner(check, 9)
+			ui.stroke(check, 2)
+			fixedText(check, { Size = UDim2.fromScale(1, 1), Text = "✔" }, 11)
+		end
+		if skinId == picked then
+			setRing(tile, GOLD, 4)
+		end
+	end
+
+	-- Fiche du skin choisi (à droite)
+	local skin = Config.WeaponSkins[picked]
+	local available = WeaponModels.skinAvailable(weaponId, picked, skin)
+	local detail = detailCard(content, nil, {
+		Position = UDim2.fromOffset(568, 3),
+		Size = UDim2.new(1, -571, 1, -6),
+	}, 206)
+	ItemPreview.mount(detail:FindFirstChild("Scene") :: Instance, preview(picked), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.new(1, -20, 1, -30),
+	}, { spin = true, drag = true })
+	detailTexts(detail, 214, skin.Name, "Skin · " .. weapon.Name, GREY_TEXT, skin.Description or "")
+	local equipped = picked == worn
+	fixedText(detail, {
+		Position = UDim2.fromOffset(12, 308),
+		Size = UDim2.new(1, -24, 0, 34),
+		Text = if equipped
+			then "✔ Porté par " .. Config.Classes[classId].DisplayName
+			elseif available then "Gratuit pour l'instant"
+			else "🔒 Modèle 3D bientôt disponible",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = if equipped then GREEN_DARK else GREY_TEXT,
+	}, 13)
+	local cta = {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 42),
+	}
+	if equipped then
+		local b = smallButton(detail, "✔ Équipé", GREEN, cta, function() end)
+		b.AutoButtonColor = false
+	elseif available then
+		smallButton(detail, "Équiper", YELLOW, cta, function()
+			request("EquipSkin", weaponId, picked)
+		end)
+	else
+		local b = smallButton(detail, "Bientôt", Color3.fromRGB(225, 220, 210), cta, function() end)
 		b.AutoButtonColor = false
 		b.TextColor3 = GREY_TEXT
 	end
@@ -1692,6 +1928,7 @@ end
 local RENDERERS = {
 	Reglages = renderReglages,
 	Casier = renderCasier,
+	Armurerie = renderArmurerie,
 	Boutique = renderBoutique,
 	Missions = renderMissions,
 	Passe = renderPasse,
@@ -1830,8 +2067,8 @@ function Menu.init()
 
 	for i, name in TABS do
 		tabButtons[name] = smallButton(panel, TAB_LABELS[name], WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 104, 14),
-			Size = UDim2.fromOffset(100, 44),
+			Position = UDim2.fromOffset(16 + (i - 1) * 88, 14),
+			Size = UDim2.fromOffset(85, 44),
 		}, function()
 			currentTab = name
 			Menu.render()

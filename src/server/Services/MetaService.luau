@@ -41,6 +41,7 @@ local function buildProfile(player: Player)
 		sardines = data.sardines,
 		owned = data.owned,
 		equipped = data.equipped,
+		weaponSkins = data.weaponSkins,
 		missions = data.missions,
 		login = data.login,
 		pass = {
@@ -96,6 +97,14 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 		local ok, message = ShopService.equip(player, className, kind, itemId)
 		-- Dans le lobby, on voit tout de suite sa nouvelle tenue.
 		if ok and not player:GetAttribute("InMatch") and player:GetAttribute("Class") == className then
+			CharacterService.refreshLook(player)
+		end
+		return ok, message
+	end,
+	EquipSkin = function(player: Player, weaponId: any, skinId: any)
+		local ok, message = ShopService.equipSkin(player, weaponId, skinId)
+		local class = Config.Classes[player:GetAttribute("Class")]
+		if ok and not player:GetAttribute("InMatch") and class and class.Weapon == weaponId then
 			CharacterService.refreshLook(player)
 		end
 		return ok, message

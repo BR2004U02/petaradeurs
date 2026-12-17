@@ -376,11 +376,12 @@ function Props.bumperCar(parent: Instance, base: CFrame, paint: Color3, name: st
 end
 
 -- Kiosque à frites : cabane en bois, comptoir devant (-Z local), auvent rayé,
--- cornet de frites géant sur le toit. Collision : la cabane (8 × 6 × 8) ; le modèle
--- importé est plus grand (12 × 13 × 12) pour bien se voir de loin.
+-- cornet de frites géant sur le toit. Le modèle importé fait 18 × 20 × 18 : à
+-- l'échelle des maisons voisines (21 de haut) et du personnage (5,5). Collision :
+-- la cabane (14 × 10 × 14), le cornet du toit reste décoratif.
 function Props.kiosk(parent: Instance, base: CFrame, stripe: Color3?): Model
-	local imported = Props.fromTemplate("Kiosque", parent, base, Vector3.new(12, 13, 12), {
-		{ Vector3.new(10, 7, 10), Vector3.new(0, 3.5, 0) },
+	local imported = Props.fromTemplate("Kiosque", parent, base, Vector3.new(18, 20, 18), {
+		{ Vector3.new(14, 10, 14), Vector3.new(0, 5, 0) },
 	})
 	if imported then
 		return imported

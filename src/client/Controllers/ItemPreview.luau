@@ -1,7 +1,8 @@
 --[[
 	ItemPreview : le vrai modèle 3D d'un objet du Casier, affiché dans l'interface
 	(ViewportFrame). Chapeaux : les pièces décrites dans Shared.Catalog ; peintures :
-	l'arme peinte (celle de la classe si on la connaît, sinon un petit blaster).
+	l'arme peinte (celle de la classe si on la connaît, sinon un petit blaster) ;
+	skins de l'Armurerie : { Kind = "Arme", Weapon, Skin, WeaponRarity }.
 
 	ItemPreview.mount(parent, item, props, options) renvoie le ViewportFrame.
 	options.spin : le modèle tourne doucement ; options.drag : on le fait tourner
@@ -75,13 +76,8 @@ local function hatModel(item: any): Model
 	return model
 end
 
-local function paintModel(item: any, weaponId: string?): Model
-	local id = if weaponId and Config.Weapons[weaponId] then weaponId else "Apercu"
-	local material = if item.Material then (Enum.Material :: any)[item.Material] else nil
-	local model = WeaponModels.build(id, Config.Weapons[id] or {}, {
-		paint = item.Color,
-		paintMaterial = material,
-	})
+-- Arme posée dans son propre repère (pièces ancrées à leur « Offset »).
+local function posed(model: Model): Model
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			local offset = part:GetAttribute("Offset")
@@ -94,9 +90,31 @@ local function paintModel(item: any, weaponId: string?): Model
 	return model
 end
 
+local function paintModel(item: any, weaponId: string?): Model
+	local id = if weaponId and Config.Weapons[weaponId] then weaponId else "Apercu"
+	local material = if item.Material then (Enum.Material :: any)[item.Material] else nil
+	local model = WeaponModels.build(id, Config.Weapons[id] or {}, {
+		paint = item.Color,
+		paintMaterial = material,
+	})
+	return posed(model)
+end
+
+-- Armurerie : l'arme d'une classe dans un skin, à la rareté du joueur.
+-- item = { Kind = "Arme", Weapon = id, Skin = skinId, WeaponRarity = rareté? }
+local function skinModel(item: any): Model
+	local model = WeaponModels.build(item.Weapon, Config.Weapons[item.Weapon] or {}, {
+		skin = item.Skin,
+		rarity = item.WeaponRarity,
+	})
+	return posed(model)
+end
+
 function ItemPreview.buildModel(item: any, weaponId: string?): Model
 	if item.Kind == "Chapeau" then
 		return hatModel(item)
+	elseif item.Kind == "Arme" then
+		return skinModel(item)
 	end
 	return paintModel(item, weaponId)
 end

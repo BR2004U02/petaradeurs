@@ -1,7 +1,11 @@
 --[[
-	Movement : sprint, double saut, glissade, trampolines.
-	Le client possède la physique de son personnage (Humanoid Roblox) :
-	les mouvements sont donc appliqués ici, sans attendre le serveur.
+	Movement : déplacements du joueur local (sprint, sauts, glissade, tyrolienne,
+	trampolines). La physique elle-même (accélération, friction, élan, sauts
+	tolérants, glissade et saut glissé) vient de la bibliothèque réutilisable
+	ReplicatedStorage.Bibliotheques.Mouvement ; ce fichier la branche sur le jeu :
+	réglages lus dans Config.Movement et la classe, sons, effets, caméra.
+	Le client possède la physique de son personnage : tout s'applique ici, sans
+	attendre le serveur (qui garde son contrôle anti-vitesse).
 ]]
 
 local RunService = game:GetService("RunService")
@@ -10,9 +14,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Bibliotheques = ReplicatedStorage:WaitForChild("Bibliotheques")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
+local MouvementNoyau = require(Bibliotheques.Mouvement.Noyau)
+local MouvementHumanoide = require(Bibliotheques.Mouvement.Humanoide)
 local LocalCharacter = require(script.Parent.LocalCharacter)
 local Effects = require(script.Parent.Effects)
 
@@ -24,26 +31,66 @@ local Movement = {}
 
 local jumpedEvent = Instance.new("BindableEvent")
 Movement.Jumped = jumpedEvent.Event -- chaque saut du personnage (tutoriel)
+local landedEvent = Instance.new("BindableEvent")
+Movement.Landed = landedEvent.Event -- atterrissage, avec la vitesse de chute (studs/s)
 
 local sprintHeld = false
 local firingHeld = false
 local sprinting = false
 local lastSprintEnd = 0
 local forwardSince: number? = nil
-local doubleJumped = false
-local jumpStartedAt = 0
 local lastJumpRequest = 0
-local sliding = false
-local slideEnd = 0
-local slideReadyAt = 0
-local slideDir = Vector3.zero
-local slideSpeed = 0
+local pendingJump = false
+local pendingSlide = false
 local externalControlUntil = 0 -- capacités qui pilotent la vitesse (Ruade, Perchoir)
+local camera = workspace.CurrentCamera
 
--- Tyrolienne
-type Ride = { from: Vector3, to: Vector3, length: number, distance: number }
-local ride: Ride? = nil
-local zipReadyAt = 0
+-- Effets de caméra rendus par la physique (lissés)
+local cameraTilt = 0
+local fovBonus = 0
+local cameraDrop = 0
+local appliedTilt = 0
+
+-- Réglages de la bibliothèque pour la classe du joueur
+local function settingsFor(class): MouvementNoyau.Reglages
+	local k = class.SpeedMultiplier or 1
+	return {
+		VitesseMarche = M.WalkSpeed * k,
+		VitesseSprint = M.SprintSpeed * k,
+		AccelSol = M.GroundAccel,
+		FrictionSol = M.GroundFriction,
+		VitesseArret = M.StopSpeed,
+		FrictionSurVitesse = M.OverspeedFriction,
+		AccelAir = M.AirAccel,
+		ControleAir = M.AirControl,
+		GainAir = false,
+		Gravite = workspace.Gravity,
+		HauteurSaut = M.JumpHeight,
+		HauteurDoubleSaut = M.DoubleJumpHeight,
+		TamponSaut = M.JumpBuffer,
+		DelaiRebord = M.CoyoteTime,
+		GraceAtterrissage = M.LandingGrace,
+		VitesseMax = M.MaxSpeed,
+		Glissade = {
+			Active = class.Slide == true,
+			VitesseEntree = M.SlideEntrySpeed * k,
+			VitesseMinPourGlisser = M.SlideMinSpeed * k,
+			Deceleration = M.SlideDeceleration,
+			VitesseFin = M.SlideEndSpeed * k,
+			DureeMax = M.SlideDuration,
+			Recharge = M.SlideCooldown,
+			MultiplicateurSaut = M.SlideJumpMultiplier,
+			Virage = M.SlideSteer,
+			TamponAppui = 0.15,
+		},
+		InclinaisonGlissade = M.CameraTiltSlide,
+		InclinaisonPasChasse = M.CameraTiltStrafe,
+		FovBonusMax = M.FovBonusMax,
+		LissageCamera = M.CameraSmoothing,
+	}
+end
+
+local pilote = MouvementHumanoide.nouveau(settingsFor(LocalCharacter.class()))
 
 function Movement.setSprintHeld(held: boolean)
 	sprintHeld = held
@@ -53,18 +100,32 @@ function Movement.setFiringHeld(held: boolean)
 	firingHeld = held
 end
 
+function Movement.isSliding(): boolean
+	return pilote:glisse()
+end
+
 function Movement.isSprinting(): boolean
-	return sprinting or sliding
+	return sprinting or pilote:glisse()
+end
+
+-- La classe du joueur a-t-elle la glissade ? (bouton mobile, tutoriel)
+function Movement.canSlide(): boolean
+	return LocalCharacter.class().Slide == true
+end
+
+-- Degrés à ajouter au champ de vision (vitesse), lus par Weapon.
+function Movement.fovBonus(): number
+	return fovBonus
 end
 
 -- On ne tire pas en sprint, et on reprend le tir 0,15 s après.
 function Movement.canFire(): boolean
-	return not sprinting and not sliding and (os.clock() - lastSprintEnd) >= M.SprintFireRecovery
+	return not Movement.isSprinting() and (os.clock() - lastSprintEnd) >= M.SprintFireRecovery
 end
 
 function Movement.takeControl(duration: number)
 	externalControlUntil = os.clock() + duration
-	sliding = false
+	pilote.etat.glisse = false
 end
 
 local function frozen(): boolean
@@ -72,30 +133,21 @@ local function frozen(): boolean
 end
 
 local function flatLook(): Vector3
-	local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
 end
 
+-- Glissade : la demande est gardée un court instant (la bibliothèque décide).
 function Movement.slide()
-	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
-	if not humanoid or not root or not LocalCharacter.alive() or frozen() then
-		return
+	if Movement.canSlide() then
+		pendingSlide = true
 	end
-	if sliding or os.clock() < slideReadyAt or humanoid.FloorMaterial == Enum.Material.Air then
-		return
-	end
-	if not sprinting then
-		return -- la glissade se déclenche après un sprint
-	end
-	local move = humanoid.MoveDirection
-	slideDir = if move.Magnitude > 0.1 then move.Unit else flatLook()
-	slideSpeed = M.SprintSpeed * LocalCharacter.class().SpeedMultiplier * M.SlideMultiplier
-	sliding = true
-	slideEnd = os.clock() + M.SlideDuration
-	slideReadyAt = slideEnd + M.SlideCooldown
-	humanoid.CameraOffset = Vector3.new(0, -1.6, 0)
-	Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 1.2)
 end
+
+-- Tyrolienne
+type Ride = { from: Vector3, to: Vector3, length: number, distance: number }
+local ride: Ride? = nil
+local zipReadyAt = 0
 
 ----------------------------------------------------------------------
 -- Tyrolienne : on l'attrape en passant près d'une poignée, on lâche avec Saut.
@@ -149,7 +201,7 @@ local function tryGrabZipline(root: BasePart)
 						local to = rope:GetAttribute(if side == "A" then "EndB" else "EndA")
 						if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
 							ride = { from = from, to = to, length = (to - from).Magnitude, distance = 0 }
-							sliding = false
+							pilote:reinitialiser()
 							if LocalCharacter.humanoid then
 								LocalCharacter.humanoid.PlatformStand = true
 								LocalCharacter.humanoid.CameraOffset = Vector3.zero
@@ -184,112 +236,66 @@ local function updateRide(dt: number, root: BasePart)
 end
 
 local function onJumpRequest()
-	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
 	local t = os.clock()
 	local newPress = t - lastJumpRequest > 0.12
 	lastJumpRequest = t
-	if not humanoid or not root or not LocalCharacter.alive() or frozen() or not newPress then
+	if not LocalCharacter.alive() or frozen() or not newPress then
 		return
 	end
 	if ride then
 		endRide(false) -- Saut : on lâche la tyrolienne
 		return
 	end
-	local state = humanoid:GetState()
-	local airborne = state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
-	if airborne and not doubleJumped and t - jumpStartedAt > 0.12 then
-		-- Double saut : le « boing » loufoque avec un petit nuage sous les pieds
-		doubleJumped = true
-		local velocity = root.AssemblyLinearVelocity
-		local up = math.sqrt(2 * workspace.Gravity * M.DoubleJumpHeight)
-		root.AssemblyLinearVelocity = Vector3.new(velocity.X, up, velocity.Z)
-		Effects.puff(root.Position - Vector3.new(0, 3, 0), 1.5)
-		Sound.play("Boing", nil, 0.1)
-	end
+	pendingJump = true
 end
 
--- Saut sur une touche choisie par le joueur (Input). Espace et A restent gérés
--- par Roblox (JumpRequest). Roblox réécrit Humanoid.Jump à chaque image : on
--- passe donc directement le personnage en état de saut.
+-- Saut sur une touche choisie par le joueur (Input). Espace et A passent par
+-- UserInputService.JumpRequest ; les deux arrivent dans la bibliothèque.
 function Movement.jump()
-	local humanoid = LocalCharacter.humanoid
-	local riding = ride ~= nil
-	onJumpRequest() -- double saut en l'air, lâcher la tyrolienne
-	if not humanoid or riding or not LocalCharacter.alive() or frozen() then
-		return
-	end
-	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-		and humanoid:GetState() ~= Enum.HumanoidStateType.Seated
-	if grounded and humanoid.JumpHeight > 0 then
-		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-	end
+	onJumpRequest()
 end
 
 local function hookHumanoid()
-	local humanoid = LocalCharacter.humanoid
-	if not humanoid then
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	pilote:changerReglages(settingsFor(LocalCharacter.class()))
+	if not humanoid or not root then
+		pilote:detacher()
 		return
 	end
-	doubleJumped = false
-	sliding = false
 	ride = nil
 	humanoid.CameraOffset = Vector3.zero
-	humanoid.StateChanged:Connect(function(_, new)
-		if new == Enum.HumanoidStateType.Jumping then
-			jumpStartedAt = os.clock()
+	if pilote.humanoid ~= humanoid then
+		pilote:attacher(humanoid, root)
+	end
+end
+
+local function onEvents(sortie, root: BasePart)
+	for _, event in sortie.evenements do
+		if event == "Saut" then
 			Sound.play("Jump", nil, 0.1)
 			jumpedEvent:Fire()
-		elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running then
-			doubleJumped = false
+		elseif event == "SautGlisse" then
+			Sound.play("Jump", nil, 0.1)
+			Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 1)
+			jumpedEvent:Fire()
+		elseif event == "DoubleSaut" then
+			-- Le « boing » loufoque avec un petit nuage sous les pieds
+			Effects.puff(root.Position - Vector3.new(0, 3, 0), 1.5)
+			Sound.play("Boing", nil, 0.1)
+		elseif event == "Glissade" then
+			Effects.puff(root.Position - Vector3.new(0, 2.5, 0), 1.2)
+		elseif event == "FinGlissade" then
+			lastSprintEnd = os.clock()
+		elseif event == "Atterrissage" then
+			landedEvent:Fire(sortie.chute)
 		end
-	end)
+	end
 end
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function step(dt: number)
-	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
-	if not humanoid or not root or not LocalCharacter.alive() then
-		sprinting = false
-		if ride then
-			ride = nil
-		end
-		return
-	end
-	if ride then
-		if frozen() then
-			endRide(false)
-		else
-			updateRide(dt, root)
-		end
-		sprinting = false
-		return
-	end
-	tryGrabZipline(root)
-	if frozen() then
-		humanoid.WalkSpeed = 0
-		humanoid.JumpHeight = 0
-		sprinting = false
-		return
-	end
-	humanoid.JumpHeight = M.JumpHeight
-	local t = os.clock()
-	local multiplier = LocalCharacter.class().SpeedMultiplier
-
-	-- Glissade
-	if sliding then
-		if t >= slideEnd then
-			sliding = false
-			humanoid.CameraOffset = Vector3.zero
-			lastSprintEnd = t
-		else
-			local v = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(slideDir.X * slideSpeed, v.Y, slideDir.Z * slideSpeed)
-			return
-		end
-	end
-
+local function updateSprint(humanoid: Humanoid, t: number)
 	-- Sprint : Maj sur PC, automatique après 0,5 s de course vers l'avant sur mobile
 	local move = humanoid.MoveDirection
 	local forwardDot = if move.Magnitude > 0.1 then move.Unit:Dot(flatLook()) else 0
@@ -308,29 +314,97 @@ local function step(dt: number)
 		lastSprintEnd = t
 	end
 	sprinting = wantSprint
-	if t >= externalControlUntil then
-		humanoid.WalkSpeed = (if sprinting then M.SprintSpeed else M.WalkSpeed) * multiplier
+end
+
+local function step(dt: number)
+	local humanoid, root = LocalCharacter.humanoid, LocalCharacter.root
+	if not humanoid or not root or not LocalCharacter.alive() then
+		sprinting = false
+		pendingJump, pendingSlide = false, false
+		if ride then
+			ride = nil
+		end
+		return
+	end
+	if pilote.humanoid ~= humanoid then
+		hookHumanoid()
+	end
+	if ride then
+		if frozen() then
+			endRide(false)
+		else
+			updateRide(dt, root)
+		end
+		sprinting = false
+		return
+	end
+	tryGrabZipline(root)
+	local t = os.clock()
+	if frozen() then
+		humanoid.WalkSpeed = 0
+		humanoid:Move(Vector3.zero, false)
+		sprinting = false
+		pendingJump, pendingSlide = false, false
+		return
+	end
+	updateSprint(humanoid, t)
+
+	-- Capacité ou poussée qui pilote la vitesse : la bibliothèque attend, puis
+	-- repart de la vitesse réelle (l'élan reçu est donc gardé).
+	if t < externalControlUntil then
+		pendingJump, pendingSlide = false, false
+	else
+		local sortie = pilote:pas(dt, {
+			sprint = sprinting,
+			sautAppuye = pendingJump,
+			glissadeAppuyee = pendingSlide,
+		}, camera)
+		pendingJump, pendingSlide = false, false
+		if sortie then
+			onEvents(sortie, root)
+			cameraTilt, fovBonus, cameraDrop = sortie.inclinaison, sortie.fovBonus, sortie.baisse
+			if sortie.glisse then
+				sprinting = false
+			end
+		end
 	end
 
 	-- Trampolines
 	local character = LocalCharacter.character
 	if character then
-		rayParams.FilterDescendantsInstances = { character, workspace.CurrentCamera, Effects.folder }
+		rayParams.FilterDescendantsInstances = { character, camera, Effects.folder }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -4.5, 0), rayParams)
 		if hit and hit.Instance:GetAttribute("Trampoline") and root.AssemblyLinearVelocity.Y <= 2 then
 			local v = root.AssemblyLinearVelocity
+			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 			root.AssemblyLinearVelocity = Vector3.new(v.X, M.TrampolineVelocity, v.Z)
-			doubleJumped = false
 			Sound.play("Boing", nil, 0.15)
 			Effects.puff(hit.Position, 1.5)
 		end
 	end
 end
 
+-- Caméra : roulis (glissade, pas chassé) et hauteur (glissade). Appliqué après
+-- la caméra Roblox et après l'arme, par différence pour ne pas s'accumuler.
+local function updateCamera()
+	local humanoid = LocalCharacter.humanoid
+	if humanoid then
+		humanoid.CameraOffset = Vector3.new(0, -1.6 * cameraDrop, 0)
+	end
+	local roll = if LocalCharacter.alive() and not ride then cameraTilt else 0
+	-- La caméra Roblox repart de la direction du regard à chaque image : le
+	-- roulis s'applique donc en entier à chaque image.
+	appliedTilt = roll
+	if math.abs(appliedTilt) > 0.01 then
+		camera.CFrame = camera.CFrame * CFrame.Angles(0, 0, math.rad(-appliedTilt))
+	end
+end
+
 function Movement.init()
 	UserInputService.JumpRequest:Connect(onJumpRequest)
 	LocalCharacter.Changed:Connect(hookHumanoid)
-	RunService.Heartbeat:Connect(step)
+	RunService.PreSimulation:Connect(step)
+	RunService:BindToRenderStep("PetaradeursMovement", Enum.RenderPriority.Camera.Value + 2, updateCamera)
 end
 
 return Movement

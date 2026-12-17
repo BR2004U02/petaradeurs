@@ -16,6 +16,7 @@ local WeaponMath = require(Shared.WeaponMath)
 local Combatants = require(script.Parent.Combatants)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
+local StructureService = require(script.Parent.StructureService)
 
 local CombatService = {}
 
@@ -173,6 +174,12 @@ local function onFire(
 			endPos = origin + direction * along
 			hitModel = victim.model
 		end
+	end
+
+	-- Tir dans le décor : un objet destructible encaisse les dégâts.
+	if not hitModel and worldHit then
+		local distance = (worldHit.Position - origin).Magnitude
+		StructureService.hit(worldHit.Instance, WeaponMath.damage(weaponId, distance, false, cappedCharge), shooter)
 	end
 
 	broadcastShot(shooter, origin, endPos, weaponId, hitModel)

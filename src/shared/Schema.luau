@@ -61,6 +61,9 @@ Schema.Materials = {
 	"Pierre",
 	"Plastique",
 	"Laiton",
+	"Acier", -- fusil AR15 : canon, organes de visée
+	"Polymere", -- fusil AR15 : crosse, poignée, garde-main
+	"Culasse",
 	"Peinture", -- pièce aux couleurs de l'équipe ou de la peinture du Casier
 	-- habillage du sol (Sol.luau)
 	"Sol",
@@ -194,6 +197,14 @@ Schema.Types = {
 			num("ScopeSensitivity", "Sensibilité dans la lunette", "Lunette", 0.1, 1, "×"),
 			num("ScopeSway", "Balancement de la lunette", "Lunette", 0, 3, "°"),
 			num("ScopeSwayRate", "Vitesse du balancement", "Lunette", 0, 3, "Hz"),
+			-- Visée par la mire (organes de visée, sans lunette) : option propre à chaque
+			-- arme, car elle dépend de sa conception (point de visée : WeaponHolds.Sight).
+			{ Key = "Aim", Type = "bool", Label = "Visée par la mire (clic droit)", Group = "Visée" },
+			num("AimFov", "Zoom en visant", "Visée", 30, 70, "°"),
+			num("AimTime", "Temps pour viser", "Visée", 0, 1, "s"),
+			num("AimSensitivity", "Sensibilité en visant", "Visée", 0.1, 1, "×"),
+			num("AimSpread", "Dispersion gardée en visant", "Visée", 0, 1, "×"),
+			num("AimRecoil", "Recul gardé en visant", "Visée", 0, 1, "×"),
 			num("RecoilPitch", "Recul vertical", "Recul", 0, 20, "°"),
 			num("RecoilYaw", "Recul horizontal", "Recul", 0, 10, "°"),
 			num("RecoilReturnTime", "Retour du recul", "Recul", 0, 1, "s"),
@@ -217,6 +228,14 @@ Schema.Types = {
 					num("CrankSpeed", "Rotation de la manivelle", "Animation", 0, 3600, "°/s"),
 					num("MagazineDrop", "Descente du chargeur au rechargement", "Animation", 0, 5, "studs"),
 					num("ReloadTilt", "Inclinaison de l'arme au rechargement", "Animation", 0, 90, "°"),
+					num("BoltKick", "Recul de la culasse à chaque tir", "Animation", 0, 2, "studs"),
+					num("BoltPull", "Culasse tirée en fin de rechargement", "Animation", 0, 2, "studs"),
+					{
+						Key = "EjectPort",
+						Type = "vector3",
+						Label = "Fenêtre d'éjection des douilles",
+						Group = "Animation",
+					},
 				},
 			},
 		},
@@ -231,6 +250,25 @@ Schema.Types = {
 			{ Key = "FlashColor", Type = "color", Label = "Couleur du flash au tir", Group = "Effets" },
 			num("FlashSize", "Taille du flash", "Effets", 0.5, 3, "×"),
 			{ Key = "TracerColor", Type = "color", Label = "Couleur de la traçante", Group = "Effets" },
+		},
+	},
+	WeaponSkin = {
+		Label = "Skin d'arme",
+		Source = "WeaponSkins",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 30, Required = true },
+			int("Order", "Ordre dans l'Armurerie", "Général", 1, 99),
+			{
+				Key = "Source",
+				Type = "enum",
+				Label = "Source du modèle 3D",
+				Group = "Modèle",
+				Options = { "Pieces", "Meshy", "Modele" },
+				Required = true,
+			},
+			{ Key = "Model", Type = "text", Label = "Nom du modèle importé", Group = "Modèle", MaxLength = 40 },
+			{ Key = "Weapon", Type = "ref", Label = "Réservé à l'arme", Group = "Modèle", Ref = "Weapon" },
+			{ Key = "Description", Type = "text", Label = "Phrase", Group = "Général", MaxLength = 120 },
 		},
 	},
 	Ability = {
@@ -265,6 +303,7 @@ Schema.Types = {
 			int("UnlockLevel", "Niveau de déblocage", "Général", 1, 100),
 			num("Health", "Points de vie", "Combat", 1, 1000, "PV"),
 			num("SpeedMultiplier", "Vitesse", "Combat", 0.3, 2, "×"),
+			{ Key = "Slide", Type = "bool", Label = "Glissade et saut glissé", Group = "Déplacement" },
 			{ Key = "Weapon", Type = "ref", Label = "Arme", Group = "Équipement", Ref = "Weapon", Required = true },
 			{
 				Key = "Melee",
@@ -293,6 +332,109 @@ Schema.Types = {
 					num("Depth", "Épaisseur", "Apparence", 0.5, 1.5, "×"),
 					num("Head", "Tête", "Apparence", 0.5, 1.5, "×"),
 				},
+			},
+		},
+	},
+	WeaponHold = {
+		Label = "Prise en main d'arme",
+		Source = "WeaponHolds",
+		Fields = {
+			num("Scale", "Taille à l'écran", "Taille", 0.2, 3, "×"),
+			{
+				Key = "Anchor",
+				Type = "vector3",
+				Label = "Position de la poignée à l'écran",
+				Group = "Taille",
+				Min = -6,
+				Max = 6,
+			},
+			{
+				Key = "Rotation",
+				Type = "vector3",
+				Label = "Rotation à l'écran (degrés)",
+				Group = "Taille",
+				Min = -45,
+				Max = 45,
+			},
+			{
+				Key = "RightHand",
+				Type = "vector3",
+				Label = "Main droite",
+				Group = "Mains",
+				Min = -6,
+				Max = 6,
+				Required = true,
+			},
+			{
+				Key = "LeftHand",
+				Type = "vector3",
+				Label = "Main gauche (vide : une main)",
+				Group = "Mains",
+				Min = -6,
+				Max = 6,
+			},
+			{
+				Key = "ReloadHand",
+				Type = "vector3",
+				Label = "Main gauche au rechargement",
+				Group = "Mains",
+				Min = -6,
+				Max = 6,
+			},
+			{
+				Key = "Rig",
+				Type = "text",
+				Label = "Gabarit animé (Assets.Rigs : Fusil, Pistolet ; vide : bras posés à la main)",
+				Group = "Gabarit",
+				MaxLength = 40,
+			},
+			{
+				Key = "RigOffset",
+				Type = "vector3",
+				Label = "Poignée de l'arme dans le repère du gabarit",
+				Group = "Gabarit",
+				Min = -5,
+				Max = 5,
+			},
+			{
+				Key = "Sight",
+				Type = "vector3",
+				Label = "Point de visée (œil derrière la mire)",
+				Group = "Visée",
+				Min = -6,
+				Max = 6,
+			},
+			{
+				Key = "AimDistance",
+				Type = "number",
+				Label = "Distance de l'œil à la mire en visant",
+				Group = "Visée",
+				Min = 0,
+				Max = 2,
+			},
+			{
+				Key = "RightShoulder",
+				Type = "vector3",
+				Label = "Épaule droite (repère de la caméra)",
+				Group = "Bras",
+				Min = -5,
+				Max = 5,
+			},
+			{
+				Key = "LeftShoulder",
+				Type = "vector3",
+				Label = "Épaule gauche (repère de la caméra)",
+				Group = "Bras",
+				Min = -5,
+				Max = 5,
+			},
+			{
+				Key = "LeftElbow",
+				Type = "vector3",
+				Label = "Bras gauche : point sous l'écran où file l'avant-bras",
+				Group = "Bras",
+				Min = -5,
+				Max = 5,
 			},
 		},
 	},
@@ -351,6 +493,33 @@ Schema.Types = {
 				Group = "Déchets",
 				Fields = counts(Schema.GroundLitter, "Déchets"),
 			},
+		},
+	},
+	Structure = {
+		Label = "Structure",
+		Source = "Structures",
+		Fields = {
+			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 40, Required = true },
+			{
+				Key = "Map",
+				Type = "enum",
+				Label = "Carte",
+				Group = "Général",
+				Options = { "Commun", "PortFrites", "Saucisserie", "Foire", "Lobby" },
+			},
+			{ Key = "Destructible", Type = "bool", Label = "Destructible", Group = "Solidité", Required = true },
+			num("Health", "Points de vie", "Solidité", 1, 5000, "PV"),
+			num("RespawnTime", "Retour après destruction (0 = manche suivante)", "Solidité", 0, 600, "s"),
+			{
+				Key = "Size",
+				Type = "vector3",
+				Label = "Taille du modèle 3D",
+				Group = "Modèle 3D",
+				Min = 0.1,
+				Max = 400,
+			},
+			-- Le butin n'existe pas encore : ce champ deviendra une référence vers les fiches Butin.
+			{ Key = "LootTable", Type = "text", Label = "Table de butin (bientôt)", Group = "Butin", MaxLength = 40 },
 		},
 	},
 } :: { [string]: ContentType }
@@ -457,6 +626,31 @@ function Schema.validate(typeName: string, id: string, def: any, content: any?):
 			table.insert(errors, typeName .. "." .. id .. "." .. f.Key .. " : champ obligatoire manquant")
 		end
 	end
+	return errors
+end
+
+-- Description d'un champ (nil s'il n'est pas déclaré).
+function Schema.field(typeName: string, key: string): Field?
+	local ct = Schema.Types[typeName]
+	if not ct then
+		return nil
+	end
+	for _, f in ct.Fields do
+		if f.Key == key then
+			return f
+		end
+	end
+	return nil
+end
+
+-- Vérifie une seule valeur de champ (ce que l'Atelier envoie champ par champ).
+function Schema.checkField(typeName: string, id: string, key: string, value: any, content: any?): { string }
+	local f = Schema.field(typeName, key)
+	if not f then
+		return { typeName .. "." .. id .. "." .. key .. " : champ non déclaré dans Schema" }
+	end
+	local errors = {}
+	checkValue(f, value, typeName .. "." .. id .. "." .. key, errors, content)
 	return errors
 end
 

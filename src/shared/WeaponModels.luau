@@ -18,11 +18,15 @@
 	   Fan, Piston, Cork, Coils) et « Pivot » (Vector3, axe de rotation) ;
 	   tools/import_armes.luau prépare ces modèles dans Studio ;
 	2. sinon, le modèle en pièces Roblox décrit ici (Parts), toujours disponible.
+	Le skin choisi à l'Armurerie (Config.WeaponSkins, option « skin ») choisit la
+	source : « Pieces » force les blocs, « Modele » prend Assets.Armes.<Id>.<Model>.
 
 	Repère : origine à la poignée (main droite), l'arme pointe vers -Z, Y vers le haut.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(script.Parent.Config)
 
 local WeaponModels = {}
 
@@ -33,6 +37,9 @@ WeaponModels.Colors = {
 	Metal = Color3.fromRGB(92, 98, 112),
 	Laiton = Color3.fromRGB(226, 178, 64),
 	Caoutchouc = Color3.fromRGB(40, 40, 45),
+	Acier = Color3.fromRGB(48, 50, 56),
+	Polymere = Color3.fromRGB(34, 35, 38),
+	Culasse = Color3.fromRGB(70, 72, 78),
 	Verre = Color3.fromRGB(120, 210, 255),
 	Peinture = Color3.fromRGB(226, 72, 52), -- remplacée par la couleur d'équipe ou du Casier
 }
@@ -178,7 +185,7 @@ WeaponModels.Sight = {
 ----------------------------------------------------------------------
 -- Modèle simple pour les armes pas encore détaillées
 ----------------------------------------------------------------------
-local LENGTHS = { Manivelle = 3, Bouchons = 1.5, Petards = 3 }
+local LENGTHS = { Manivelle = 3, Bouchons = 1.5, Petards = 3, Fusil = 2.6 }
 
 local function generic(id: string, def: { [string]: any }): ({ PartSpec }, Vector3)
 	local length = LENGTHS[id] or 2.4
@@ -199,14 +206,31 @@ function WeaponModels.objectName(id: string): string
 	return "Arme_" .. id
 end
 
+-- Fiche du skin demandé (Config.WeaponSkins), ou nil pour le skin par défaut.
+local function skinDef(skin: string?): { [string]: any }?
+	return if skin then Config.WeaponSkins[skin] else nil
+end
+
 -- Le modèle importé (Meshy, Studio) s'il existe : la version de la rareté
 -- demandée, sinon la Commune, sinon un modèle unique sans rareté.
-local function imported(id: string, rarity: string?): Model?
+-- skin « Pieces » : aucun import (modèle en blocs) ; skin « Modele » :
+-- Assets.Armes.<Id>.<Model>, ou à défaut le modèle Meshy.
+local function imported(id: string, rarity: string?, skin: string?): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Armes")
 	local entry = folder and folder:FindFirstChild(id)
 	if not entry then
 		return nil
+	end
+	local def = skinDef(skin)
+	if def and def.Source == "Pieces" then
+		return nil
+	end
+	if def and def.Source == "Modele" and def.Model then
+		local model = entry:FindFirstChild(def.Model)
+		if model and model:IsA("Model") then
+			return model
+		end
 	end
 	for _, name in { rarity or "Commun", "Commun" } do
 		local version = entry:FindFirstChild(name)
@@ -221,12 +245,40 @@ local function imported(id: string, rarity: string?): Model?
 end
 
 -- Vrai si l'arme a un modèle importé (réglages d'affichage propres).
-function WeaponModels.hasImport(id: string): boolean
-	return imported(id) ~= nil
+function WeaponModels.hasImport(id: string, skin: string?): boolean
+	return imported(id, nil, skin) ~= nil
+end
+
+-- Vrai si le skin peut habiller cette arme maintenant : réservé à une autre arme
+-- ou modèle pas encore importé = indisponible. Partagé par le serveur (vérifie
+-- l'équipement) et l'Armurerie (tuile « bientôt »).
+function WeaponModels.skinAvailable(id: string, skin: string, def: { [string]: any }?): boolean
+	local d = def or skinDef(skin)
+	if not d then
+		return false
+	end
+	if d.Weapon and d.Weapon ~= id then
+		return false
+	end
+	if d.Source == "Pieces" then
+		return true
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Armes")
+	local entry = folder and folder:FindFirstChild(id)
+	if not entry then
+		return false
+	end
+	if d.Source == "Modele" then
+		local model = d.Model and entry:FindFirstChild(d.Model)
+		return model ~= nil and model:IsA("Model")
+	end
+	return imported(id, nil, nil) ~= nil
 end
 
 export type BuildOptions = {
 	rarity: string?, -- version du modèle importé (Config.WeaponRarities)
+	skin: string?, -- skin choisi à l'Armurerie (Config.WeaponSkins)
 	paint: Color3?, -- couleur des pièces « Peinture » (Casier ou équipe)
 	paintMaterial: Enum.Material?,
 	scale: number?,
@@ -245,7 +297,7 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	local muzzlePos: Vector3
 
 	local sight: Vector3? = nil
-	local template = imported(id, opts.rarity)
+	local template = imported(id, opts.rarity, opts.skin)
 	if template then
 		model = template:Clone()
 		model:SetAttribute("Importe", true)
@@ -314,6 +366,7 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	model:SetAttribute("Objet", WeaponModels.objectName(id))
 	model:SetAttribute("Arme", id)
 	model:SetAttribute("Rarete", opts.rarity or "Commun")
+	model:SetAttribute("Skin", opts.skin)
 	local primary: BasePart? = nil
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

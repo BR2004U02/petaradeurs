@@ -33,11 +33,117 @@ Config.Movement = {
 	SprintAutoDelay = 0.5, -- mobile : sprint auto après 0,5 s de course vers l'avant
 	JumpHeight = 9,
 	DoubleJumpHeight = 6,
-	SlideDuration = 0.6,
-	SlideMultiplier = 1.3,
-	SlideCooldown = 0.6,
 	SprintFireRecovery = 0.15, -- reprise du tir après un sprint
 	TrampolineVelocity = 110, -- ~31 studs : atteint les toits et passerelles hautes
+	-- Physique de déplacement (bibliothèque bibliotheques/Mouvement). Les vitesses
+	-- sont multipliées par le SpeedMultiplier de la classe.
+	GroundAccel = 12, -- on atteint sa vitesse en ~0,1 s
+	GroundFriction = 8, -- on s'arrête en ~0,15 s
+	StopSpeed = 6, -- studs/s
+	OverspeedFriction = 2.5, -- l'élan d'une glissade fond en ~1 s au lieu de tomber d'un coup
+	AirAccel = 8,
+	AirControl = 8, -- studs/s qu'on peut ajouter dans une direction en l'air
+	JumpBuffer = 0.12, -- appui mémorisé juste avant de toucher le sol (s)
+	CoyoteTime = 0.1, -- saut encore permis après avoir quitté un rebord (s)
+	LandingGrace = 0.12, -- pas de friction juste après l'atterrissage : sauts enchaînés (s)
+	MaxSpeed = 45, -- plafond horizontal (studs/s), sous Combat.MaxHorizontalSpeed
+	-- Glissade (seulement pour les classes qui ont Slide = true)
+	SlideEntrySpeed = 34, -- studs/s au départ (~130 % du sprint)
+	SlideMinSpeed = 14, -- il faut au moins courir
+	SlideDeceleration = 14, -- studs/s perdus chaque seconde
+	SlideEndSpeed = 18,
+	SlideDuration = 1.0, -- s au plus
+	SlideCooldown = 0.5,
+	SlideJumpMultiplier = 1.15, -- saut pendant la glissade : vitesse gardée × 1,15 dans les airs
+	SlideSteer = 60, -- degrés par seconde
+	-- Caméra
+	CameraTiltSlide = 6, -- degrés de roulis en glissade
+	CameraTiltStrafe = 2, -- degrés de roulis en pas chassé
+	FovBonusMax = 8, -- degrés de champ de vision en plus à la vitesse max
+	CameraSmoothing = 10,
+}
+
+----------------------------------------------------------------------
+-- Bras à la première personne (Weapon.luau). Distances en studs, dans le
+-- repère de l'arme vue à l'écran (x à droite, y en haut, z vers l'arrière).
+----------------------------------------------------------------------
+Config.Viewmodel = {
+	ArmScale = 0.75, -- bras de l'avatar à l'écran (1 = taille du personnage)
+	ArmBend = 0.85, -- distance main → épaule au repos, en part de la longueur du bras (coude plié)
+	RightShoulder = Vector3.new(0.9, -1.4, 0.3), -- épaule droite « anatomique », sous la caméra
+	LeftShoulder = Vector3.new(-0.9, -1.4, 0.3), -- (bras gauche posé par l'épaule : plus utilisé, voir LeftElbow)
+	-- Bras gauche (main d'appui) : avant-bras seul, qui file de la main vers ce
+	-- point sous le bord de l'écran ; le haut du bras n'est jamais affiché.
+	LeftElbow = Vector3.new(-0.5, -2.6, -1.4),
+	ArmThickness = 0.65, -- épaisseur des bras à l'écran (1 = celle de l'avatar) : plus fins, moins de « blocs »
+	ElbowOut = 0.6, -- le coude part vers l'extérieur (0) ou vers le bas seulement
+}
+
+-- Prise en main des armes importées, arme par arme (référence : document
+-- « Armes : taille, prise en main et animations », lien dans le README).
+-- Repère de l'arme : origine en haut de la poignée, canon vers -Z, Y vers le
+-- haut, X vers la droite ; mains en studs du modèle d'origine (avant Scale).
+-- Anchor : position de la poignée à l'écran (repère de la caméra).
+-- LeftHand absent : arme tenue à une main.
+Config.WeaponHolds = {
+	Rivets = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.05, -1.05, -2.3),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.12), -- poignée
+		LeftHand = Vector3.new(0, 0.2, -1.75), -- sous le garde-main, devant le chargeur
+		ReloadHand = Vector3.new(0, -0.85, -1.2), -- bas du chargeur
+	},
+	Piston = {
+		Scale = 0.84,
+		Anchor = Vector3.new(0.95, -0.95, -2.3),
+		Rotation = Vector3.new(0, 5, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.3, 0.25), -- poignée pistolet
+		LeftHand = Vector3.new(0, 0.05, -1.5), -- sous le fût, derrière le piston
+	},
+	Manivelle = {
+		Scale = 1.25, -- +60 % (voir le document)
+		Anchor = Vector3.new(1.2, -1.55, -3.3),
+		Rotation = Vector3.new(0, 8, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, 0.15, 0.7), -- arrière du corps, près de la manivelle
+		LeftHand = Vector3.new(-0.8, -0.05, -0.9), -- flanc gauche, sous les canons
+	},
+	Pansements = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.0, -1.0, -2.2),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.22),
+		LeftHand = Vector3.new(0, -0.15, -1.35), -- sous l'avant du canon
+	},
+	Petards = {
+		Scale = 1.47, -- +70 %
+		Anchor = Vector3.new(1.4, -1.8, -3.1),
+		Rotation = Vector3.new(0, 4, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
+		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
+	},
+	-- Fusil et pistolet : gabarits animés repris du modèle « FPS System » de
+	-- Roblox (Assets.Rigs) : position de l'arme et des mains, animations de tir
+	-- et de rechargement. Anchor = place du gabarit devant la caméra (celle du
+	-- modèle) ; RigOffset = poignée de notre arme dans le repère de son corps.
+	Fusil = {
+		Rig = "Fusil",
+		Scale = 1.0,
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
+		RigOffset = Vector3.new(0, 0.06, 0.36), -- canon à la hauteur de celui du modèle, chargeur au-dessus du sien
+		RightHand = Vector3.new(0, -0.25, 0.1), -- (prise posée par les animations du gabarit)
+		LeftHand = Vector3.new(0, -0.2, -1.6),
+		Sight = Vector3.new(0, 0.43, 0.15), -- ligne de mire : œilleton arrière → guidon
+		AimDistance = 0.55,
+	},
+	Bouchons = {
+		Rig = "Pistolet",
+		RigOffset = Vector3.new(0, 0, 0.58), -- poignée sur le chargeur du pistolet du modèle
+		Scale = 0.936,
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
+		Rotation = Vector3.new(0, 6, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.2), -- pistolet : une seule main
+	},
 }
 
 ----------------------------------------------------------------------
@@ -67,6 +173,44 @@ Config.Weapons = {
 		ReloadTime = 1.6, -- chargeur vide, ou rien tiré pendant ce temps
 		Animation = { MagazineDrop = 1.2, ReloadTilt = 25 },
 		Color = Color3.fromRGB(120, 100, 80),
+	},
+	-- Fusil d'assaut d'essai (modèle AR15 de BRU, sans lunette) : culasse qui
+	-- recule à chaque tir, douille éjectée par la fenêtre, rechargement complet.
+	Fusil = {
+		Name = "Fusil d'assaut",
+		Kind = "Auto",
+		Damage = 20,
+		HeadMultiplier = 1.5,
+		FireRate = 10,
+		FalloffStart = 25 * 3,
+		FalloffEnd = 50 * 3,
+		FalloffMinMultiplier = 0.6,
+		MaxRange = 400,
+		SpreadFreeShots = 4,
+		SpreadPerShot = 0.35,
+		SpreadMax = 2.5,
+		SpreadResetTime = 0.25,
+		RecoilPitch = 0.55,
+		RecoilYaw = 0.12,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.18,
+		Magazine = 30,
+		ReloadTime = 2.0, -- un peu plus long : on manœuvre la culasse à la fin
+		-- Visée par la mire (clic droit) : l'œil vient derrière l'œilleton.
+		Aim = true,
+		AimFov = 55,
+		AimTime = 0.16,
+		AimSensitivity = 0.7,
+		AimSpread = 0.35, -- dispersion × 0,35 en visant
+		AimRecoil = 0.7,
+		Animation = {
+			MagazineDrop = 1.1,
+			ReloadTilt = 22,
+			BoltKick = 0.3, -- recul de la culasse à chaque tir (studs)
+			BoltPull = 0.45, -- course de la culasse tirée à la fin du rechargement
+			EjectPort = Vector3.new(-0.17, 0.26, -0.05), -- fenêtre d'éjection, côté gauche (repère de l'arme)
+		},
+		Color = Color3.fromRGB(60, 62, 68),
 	},
 	Piston = {
 		Name = "Canon à piston",
@@ -158,7 +302,7 @@ Config.Weapons = {
 		ViewmodelKick = 0.15,
 		Magazine = 8,
 		ReloadTime = 1.5,
-		Animation = { SpinPerShot = 45, ReloadTilt = 20 },
+		Animation = { ReloadTilt = 20 },
 		Color = Color3.fromRGB(240, 240, 240),
 		ProjectileColor = Color3.fromRGB(255, 225, 200),
 	},
@@ -266,6 +410,39 @@ Config.WeaponRarities = {
 Config.DefaultWeaponRarity = "Commun"
 
 ----------------------------------------------------------------------
+-- Skins des armes (onglet Armurerie du menu) : l'allure du modèle 3D, sans
+-- aucun effet sur le tir. Source :
+-- - « Pieces » : le modèle en blocs Roblox (WeaponModels), toujours disponible ;
+-- - « Meshy » : les modèles Meshy par rareté (Assets.Armes.<Arme>.<Rareté>) ;
+-- - « Modele » : un modèle importé unique, Assets.Armes.<Arme>.<Model>.
+-- Weapon (facultatif) : réservé à une seule arme. Un skin dont le modèle n'est pas
+-- encore importé s'affiche « bientôt » et ne peut pas être équipé.
+----------------------------------------------------------------------
+Config.WeaponSkins = {
+	Cubique = {
+		Name = "Cubique",
+		Order = 1,
+		Source = "Pieces",
+		Description = "Le modèle de base en blocs, simple et lisible de loin.",
+	},
+	Meshy = {
+		Name = "Meshy IA",
+		Order = 2,
+		Source = "Meshy",
+		Description = "Le modèle détaillé généré par IA, qui change avec la rareté de l'arme.",
+	},
+	AR15 = {
+		Name = "AR15",
+		Order = 3,
+		Source = "Modele",
+		Model = "AR15",
+		Weapon = "Rivets",
+		Description = "Fusil d'assaut en pièces séparées : culasse qui recule, chargeur amovible.",
+	},
+}
+Config.DefaultWeaponSkin = "Meshy"
+
+----------------------------------------------------------------------
 -- Classes du prototype
 ----------------------------------------------------------------------
 Config.Classes = {
@@ -275,9 +452,10 @@ Config.Classes = {
 		Role = "Assaut polyvalent",
 		Health = 150,
 		SpeedMultiplier = 1.0,
-		Weapon = "Rivets",
+		Weapon = "Fusil", -- essai : fusil AR15 (avant : "Rivets")
 		Ability = "Ruade",
 		Melee = "Poele",
+		Slide = true, -- glissade et saut glissé : propres au Bagarreur
 		Order = 1,
 		-- Silhouette : carré et trapu
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
@@ -547,6 +725,16 @@ Config.Bots = {
 ----------------------------------------------------------------------
 Config.Sounds = {
 	Rivets = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.55, Pitch = 1.1 },
+	Fusil = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.6, Pitch = 0.9 },
+	-- Sons des animations des gabarits (modèle « FPS System » de Roblox), joués
+	-- par leurs marqueurs : <Gabarit>_<nom>.
+	Fusil_MagOut = { Id = "rbxassetid://17682717977", Volume = 0.5, Pitch = 1 },
+	Fusil_MagIn = { Id = "rbxassetid://17682720701", Volume = 0.5, Pitch = 1 },
+	Fusil_Charger = { Id = "rbxassetid://17682723174", Volume = 0.5, Pitch = 1 },
+	Fusil_Equip = { Id = "rbxassetid://17682721374", Volume = 0.25, Pitch = 1 },
+	Pistolet_MagOut = { Id = "rbxassetid://17682718926", Volume = 0.5, Pitch = 1 },
+	Pistolet_MagIn = { Id = "rbxassetid://17682720424", Volume = 0.5, Pitch = 1 },
+	Pistolet_Equip = { Id = "rbxassetid://17682721729", Volume = 0.25, Pitch = 1 },
 	Piston = { Id = "rbxasset://sounds/swordlunge.wav", Volume = 0.9, Pitch = 0.6 },
 	PistonBoum = { Id = "rbxasset://sounds/collide.wav", Volume = 0.8, Pitch = 0.6 },
 	Culasse = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.8, Pitch = 0.55 },
@@ -615,6 +803,494 @@ Config.Products = {
 }
 
 ----------------------------------------------------------------------
+-- Structures (objets du décor) : une fiche par valeur de l'attribut « Objet »
+-- (Props). Réglables dans l'Atelier : destructible, PV, retour, taille voulue
+-- du modèle 3D (studs), table de butin (à venir).
+----------------------------------------------------------------------
+Config.Structures = {
+	Caisse = {
+		Name = "Caisse",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 8),
+	},
+	Tonneau = {
+		Name = "Tonneau",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(3, 4, 3),
+	},
+	Echelle = {
+		Name = "Échelle",
+		Map = "Commun",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 16, 1),
+	},
+	Trampoline = {
+		Name = "Trampoline",
+		Map = "Commun",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 1.5, 6),
+	},
+	Barriere = {
+		Name = "Barrière",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(40, 3.2, 0.5),
+	},
+	Reverbere = {
+		Name = "Réverbère",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(0.6, 10, 0.6),
+	},
+	ToilettesPortables = {
+		Name = "Toilettes portables",
+		Map = "Commun",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 8, 4),
+	},
+	Maison = {
+		Name = "Maison",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 14, 12),
+	},
+	Entrepot = {
+		Name = "Entrepôt",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 14, 12),
+	},
+	Immeuble = {
+		Name = "Immeuble",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(24, 18, 26),
+	},
+	Cabane = {
+		Name = "Cabane",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 10),
+	},
+	Kiosque = {
+		Name = "Kiosque",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 8),
+	},
+	Etal = {
+		Name = "Étal du marché",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 6, 6),
+	},
+	Bateau = {
+		Name = "Bateau",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(26, 6, 10),
+	},
+	CuveSardines = {
+		Name = "Cuve à sardines",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 10, 6),
+	},
+	Grue = {
+		Name = "Grue de port",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(30, 30, 3),
+	},
+	Manege = {
+		Name = "Manège",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(22, 15, 22),
+	},
+	ChambouleTout = {
+		Name = "Chamboule-tout",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 10, 16),
+	},
+	GrandeRoueTombee = {
+		Name = "Grande roue tombée",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 40, 10),
+	},
+	Nacelle = {
+		Name = "Nacelle",
+		Map = "PortFrites",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4.5, 4.5, 4.5),
+	},
+	Bitte = {
+		Name = "Bitte d'amarrage",
+		Map = "PortFrites",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 3, 2),
+	},
+	Hachoir = {
+		Name = "Hachoir géant",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 13, 16),
+	},
+	Fumoir = {
+		Name = "Fumoir",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(14, 11, 16),
+	},
+	GrandePoele = {
+		Name = "Grande poêle",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(54, 3, 28),
+	},
+	SaucisseGeante = {
+		Name = "Saucisse géante",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(3, 3, 16),
+	},
+	TapisRoulant = {
+		Name = "Tapis roulant",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(30, 2, 6),
+	},
+	MachineSaucisses = {
+		Name = "Machine à saucisses",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 17, 8),
+	},
+	Bac = {
+		Name = "Bac à viande",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 5, 10),
+	},
+	Armoire = {
+		Name = "Armoire électrique",
+		Map = "Saucisserie",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 8, 10),
+	},
+	Stock = {
+		Name = "Stock",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(20, 8, 12),
+	},
+	Ketchup = {
+		Name = "Bouteille de ketchup",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5, 12, 5),
+	},
+	Moutarde = {
+		Name = "Bouteille de moutarde",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5, 12, 5),
+	},
+	PasserelleUsine = {
+		Name = "Passerelle d'usine",
+		Map = "Saucisserie",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 4, 8),
+	},
+	Chapiteau = {
+		Name = "Chapiteau",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(36, 22, 36),
+	},
+	TrainFantome = {
+		Name = "Train fantôme",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(36, 22, 36),
+	},
+	PisteAutos = {
+		Name = "Piste d'autos tamponneuses",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(40, 14, 34),
+	},
+	AutoTamponneuse = {
+		Name = "Auto tamponneuse",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(5.6, 8, 7.6),
+	},
+	StandChambouleTout = {
+		Name = "Stand de chamboule-tout",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandConfiserie = {
+		Name = "Stand de confiserie",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandFlechettes = {
+		Name = "Stand de fléchettes",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	StandPecheAuxCanards = {
+		Name = "Pêche aux canards",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(12, 10, 6),
+	},
+	Guichet = {
+		Name = "Guichet",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(8, 8, 6),
+	},
+	MontagnesRusses = {
+		Name = "Montagnes russes",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(56, 12, 8),
+	},
+	Wagonnet = {
+		Name = "Wagonnet",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 4, 8),
+	},
+	BarbeAPapa = {
+		Name = "Barbe à papa",
+		Map = "Foire",
+		Destructible = true,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 8, 2),
+	},
+	Roulotte = {
+		Name = "Roulotte",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(20, 12, 10),
+	},
+	TourToboggan = {
+		Name = "Tour toboggan",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(10, 40, 10),
+	},
+	GrandeRoue = {
+		Name = "Grande roue debout",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(60, 70, 10),
+	},
+	Palissade = {
+		Name = "Palissade",
+		Map = "Foire",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(16, 8, 1),
+	},
+	GrandPanneau = {
+		Name = "Grand Panneau JOUER",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(18, 19, 1),
+	},
+	StandTir = {
+		Name = "Stand de tir",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2, 12, 46),
+	},
+	Mannequin = {
+		Name = "Mannequin d'entraînement",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2.5, 6, 1.5),
+	},
+	Plongeoir = {
+		Name = "Plongeoir",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(4, 1, 14),
+	},
+	Contremaitre = {
+		Name = "Contremaître",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(2.6, 6, 1.4),
+	},
+	SocleMascotte = {
+		Name = "Socle de mascotte",
+		Map = "Lobby",
+		Destructible = false,
+		Health = 100,
+		RespawnTime = 60,
+		Size = Vector3.new(6, 4, 6),
+	},
+}
+
+-- Détails du sol posés par Sol.luau (Config.Sols) : décor plat, jamais destructible,
+-- listé dans l'Atelier pour recevoir ses textures par matériau.
+for objet, name in
+	{
+		Teinte = "Tache de teinte du sol",
+		Chemin = "Chemin",
+		PisteBetonniere = "Piste de la Bétonnière",
+		Flaque = "Flaque",
+		TacheHuile = "Tache d'huile",
+		Eclaboussure = "Éclaboussure",
+		PlaqueEgout = "Plaque d'égout",
+		Fissure = "Fissure",
+		Paves = "Pavés",
+		Terre = "Terre",
+		Marquage = "Marquage au sol",
+		Confettis = "Confettis",
+		Touffe = "Touffe d'herbe",
+		Traces = "Traces de pneus",
+		Papier = "Papier froissé",
+		Canette = "Canette",
+		BarquetteFrites = "Barquette de frites",
+		Arete = "Arête de poisson",
+		Corde = "Corde",
+		Pneu = "Pneu",
+		Bouteille = "Bouteille",
+		Planche = "Planche",
+		Carton = "Carton",
+		Palette = "Palette",
+		SaucisseTombee = "Saucisse tombée",
+		Gobelet = "Gobelet",
+		Ticket = "Ticket",
+		PopCorn = "Pop-corn",
+		BatonBarbeAPapa = "Bâton de barbe à papa",
+	}
+do
+	if not Config.Structures[objet] then
+		Config.Structures[objet] = { Name = name, Map = "Commun", Destructible = false }
+	end
+end
+
+----------------------------------------------------------------------
 -- Places et matchmaking (jalon M5)
 -- Tant que les PlaceId valent 0 (ou dans Studio), tout se passe sur un seul
 -- serveur : lobby et partie au même endroit, comme dans le prototype.
@@ -622,6 +1298,25 @@ Config.Products = {
 Config.Places = {
 	Lobby = 83963343925437, -- PlaceId de la place de départ (la Place du Port)
 	Match = 90392099647365, -- PlaceId de la place « Partie » (serveurs réservés)
+	-- PlaceId du lieu privé « Atelier » (admin). 0 tant qu'il n'est pas créé : le lieu
+	-- est aussi reconnu à l'attribut Atelier du Workspace (build atelier.project.json).
+	Atelier = 125464726913928,
+}
+
+----------------------------------------------------------------------
+-- L'Atelier (plateforme admin) et la banque de contenu
+----------------------------------------------------------------------
+Config.Atelier = {
+	-- UserId Roblox des Propriétaires écrits en dur (en plus du créateur de l'expérience).
+	Owners = {},
+	StoreName = "Contenu_v1", -- DataStore de la banque de contenu
+	Topic = "ContenuPublie", -- MessagingService : « nouvelle version publiée »
+	MaxVersions = 200, -- versions gardées pour le retour arrière
+	WritesPerMinute = 30, -- écritures par minute et par admin
+	CheckInterval = 600, -- relecture de secours de la version publiée (s)
+	ChangeWarn = 0.5, -- alerte si un chiffre change de plus de 50 %
+	MinTtk = 0.4, -- alerte si le temps pour abattre passe sous 0,4 s…
+	TtkHealth = 150, -- … sur une cible de 150 PV
 }
 
 Config.Matchmaking = {
@@ -679,7 +1374,7 @@ Config.Social = {
 ----------------------------------------------------------------------
 Config.Onboarding = {
 	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
-	TabUnlocks = { Casier = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+	TabUnlocks = { Casier = 1, Armurerie = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
 }
 
 ----------------------------------------------------------------------

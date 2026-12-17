@@ -71,7 +71,7 @@ messages rapides, droite ping.
 | Canon à piston | Clic droit maintenu : lunette (la charge monte, le balancement baisse), clic gauche : tir. Sans lunette, la balle part de travers | Bouton Visée (bascule), puis TIR |
 | Sprint | Maj | Automatique après 0,5 s de course vers l'avant |
 | Saut / double saut | Espace, deux fois | Bouton saut, deux fois |
-| Glissade (après un sprint) | C ou Ctrl | Bouton Glisse |
+| Glissade, puis Saut pour un saut glissé (Bagarreur seulement) | C ou Ctrl | Bouton Glisse |
 | Capacité | E ou Q | Bouton Capa |
 | Corps à corps (poêle, clé à molette) | F ou V | Bouton Coup |
 | Tyrolienne | Passer près de la poignée jaune, Saut pour lâcher | Pareil |
@@ -79,7 +79,7 @@ messages rapides, droite ping.
 | Classe | 1 à 6 | Bouton Classe |
 | JOUER | Entrée, ou entrer dans le cercle jaune | Bouton JOUER, ou le cercle |
 | Choix de classe (libère la souris) | M | Bouton Classe |
-| Casier, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
+| Casier, Armurerie, Boutique, Missions, Passe, Groupe | B, ou bouton 🎒 Menu du bandeau | Bouton 🎒 Menu |
 | Messages rapides à l'équipe | T, puis 1 à 6 | Bouton 💬 du bandeau |
 | Ping sur la carte (« ! » pour l'équipe) | G | — |
 
@@ -126,6 +126,13 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   Présentoir : en haut le chapeau et la peinture portés, en dessous les tuiles des
   objets (vrai modèle 3D, rareté, cadenas), à droite la fiche de l'objet choisi
   (modèle qui tourne et se fait pivoter au doigt, phrase, provenance, Équiper).
+- **Armurerie** : pour chaque classe, son arme puis le **skin** de l'arme (allure du
+  modèle 3D, aucun effet sur le tir) : **Cubique** (blocs Roblox), **Meshy IA**
+  (modèles Meshy par rareté, par défaut) et **AR15** (réservé au fusil à rivets du
+  Bagarreur). Skins gratuits pour l'instant, sauvegardés par arme (`weaponSkins`).
+  Un skin est une fiche de `Config.WeaponSkins` ; un skin « Modele » se range dans
+  `ReplicatedStorage.Assets.Armes.<Arme>.<Model>` et reste « bientôt » tant que ce
+  modèle n'est pas importé.
 - **Boutique** : 4 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur). Pas de caisse aléatoire.
@@ -194,7 +201,7 @@ renvoie `Spawns`, `Zones` et `PayloadPath`, puis une ligne dans `MapBuilder.Maps
 
 - **Tutoriel du contremaître** (`OnboardingService`, `client/Controllers/Tutorial`) : à la première connexion, le contremaître de la Place du Port fait faire trois gestes (courir et sauter, tirer sur trois mannequins, entrer dans le cercle JOUER), avec une bulle et une flèche. Bouton « Passer » à tout moment.
 - **Première partie** : mode caché `Premiere` (4 min, Prise de chantier) contre des bots faciles (`BotService.skill = 0.45`). À la fin : niveau 2 garanti et le *Casque d'apprenti* offert, puis retour au port.
-- **Onglets qui s'allument** : Casier après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
+- **Onglets qui s'allument** : Casier et Armurerie après 1 partie, Missions après 2, Boutique après 3, Passe après 4 (`Config.Onboarding.TabUnlocks`). Un joueur qui possède des Sardines d'or a tout de suite accès à tout.
 - **Onglet Réglages** : sensibilité de la souris, volume des effets, mode économie (moins de confettis, sans ombres ni contours), mode daltonien (la Fanfare Rouge en orange). Gardés dans la sauvegarde.
 - **Statistiques Roblox** (`Analytics`) : entonnoir du tutoriel (Creator Dashboard > Analytics > Onboarding), entrées et sorties de Pièces et de Sardines (Economy), fins de partie (`FinDePartie` : mode, classe, victoire). Rien n'est envoyé depuis Studio.
 - **Anti-AFK** : 60 s sans bouger ni tirer en partie (temps mort exclu), avertissement à 45 s, puis retour au port sans récompense et un bot prend la place (`Config.Match.AfkTimeout`).
@@ -242,11 +249,11 @@ src/server/                 ServerScriptService.Server
 src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
-  Controllers/Movement      Sprint, double saut, glissade, trampolines
+  Controllers/Movement      Branche la bibliothèque Mouvement : sprint, sauts, glissade, caméra, tyrolienne
   Controllers/Ability       Capacités des six classes (partie client)
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
-  Controllers/Menu          Menu à onglets : Casier, Boutique, Missions, Passe, Groupe
+  Controllers/Menu          Menu à onglets : Casier, Armurerie, Boutique, Missions, Passe, Groupe
   Controllers/ItemPreview   Aperçu 3D des chapeaux et peintures (ViewportFrame)
   Controllers/Effects       Confettis, impacts, chiffres de dégâts (avec pool)
 src/character/Health        Désactive la régénération automatique de Roblox
@@ -283,7 +290,9 @@ Tout se passe dans `src/shared/Config.luau`. Exemples :
 
 - `Weapons.Rivets.Damage` et `FireRate` : TTK du Bagarreur (20 x 10/s = 0,7 s sur 150 PV).
 - `Weapons.*.RecoilPitch`, `RecoilReturnTime`, `ViewmodelKick` : sensation de tir.
-- `Movement` : vitesses, saut, glissade.
+- `Movement` : vitesses, accélération, friction, sauts tolérants, glissade et saut glissé,
+  effets de caméra (physique : `bibliotheques/Mouvement`, réutilisable dans d'autres jeux).
+- `Classes.*.Slide` : la classe a-t-elle la glissade (le Bagarreur seulement).
 - `Match.TeamSize`, `ScoreToWin`, `Duration` : format de partie.
 - `Bots.Accuracy`, `ReactionTime` : difficulté des bots.
 
@@ -365,3 +374,26 @@ joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. 
   capacités et de classes (type, limites, unité, groupe) et liste des matériaux
   des objets 3D. La future plateforme admin en tirera ses formulaires ;
   `tests/schema.test.luau` vérifie que chaque champ de `Config` y est déclaré.
+
+## L'Atelier : plateforme admin (A0-A1)
+
+- Lieu privé « Atelier » du même univers, construit par `rojo build atelier.project.json`
+  (même code ; le Workspace porte l'attribut `Atelier`, ou `Config.Places.Atelier`).
+  Tout compte sans rôle est expulsé à l'arrivée.
+- Interface : liste des fiches (armes, capacités, classes), formulaire tiré de
+  `Schema.Types` (groupes, unités, limites, valeur du code, ↺ pour y revenir), calcul du
+  temps pour abattre, changements en attente. Boutons Publier, Versions (écarts, retour
+  arrière), Journal, Rôles.
+- Banque de contenu (DataStore `Contenu_v1`) : brouillon commun enregistré champ par champ
+  (conflit signalé si deux admins changent le même champ), publication numérotée avec
+  message obligatoire et alertes d'équilibrage (+/- 50 %, TTK sous 0,4 s sur 150 PV),
+  200 versions gardées, « Revenir à vN » publie une nouvelle version identique.
+- Rôles : Propriétaire (créateur de l'expérience et `Config.Atelier.Owners`, en dur),
+  Concepteur, Artiste, Modérateur, Testeur. Journal d'audit en ajout seul.
+- Parties : `ContentService` applique la version publiée au démarrage, puis la suivante
+  entre deux manches (avis MessagingService, relecture toutes les 10 min). Banque
+  injoignable ou abîmée : valeurs du code. Les clients reçoivent les mêmes réglages.
+- **Structures** (`Config.Structures`, onglet Structures de l'Atelier) : une fiche par objet du
+  décor (nom, carte, destructible, PV 100 par défaut, retour après destruction, taille du modèle
+  3D, table de butin à venir). `StructureService` : les tirs et les explosions abîment les objets
+  destructibles ; à 0 PV ils disparaissent puis reviennent après `RespawnTime` secondes.

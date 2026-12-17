@@ -766,7 +766,7 @@ local function buildTouchControls()
 	}, function()
 		Hud.togglePerf()
 	end)
-	button(gui, "Glisse", WHITE, {
+	refs.slideButton = button(gui, "Glisse", WHITE, {
 		Name = "BoutonGlissade",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -170, 1, -140),
@@ -787,6 +787,13 @@ end
 ----------------------------------------------------------------------
 -- API
 ----------------------------------------------------------------------
+-- Bouton mobile de glissade : seulement pour les classes qui glissent.
+function Hud.setSlideAvailable(available: boolean)
+	if refs.slideButton then
+		refs.slideButton.Visible = available
+	end
+end
+
 function Hud.init(cb: { [string]: (...any) -> () })
 	callbacks = cb
 	gui = Instance.new("ScreenGui")
@@ -862,7 +869,7 @@ function Hud.setClass(className: string)
 	local class = Config.Classes[className]
 	if refs.aimButton then
 		local weapon = class and Config.Weapons[class.Weapon]
-		refs.aimButton.Visible = weapon ~= nil and weapon.ScopeFov ~= nil
+		refs.aimButton.Visible = weapon ~= nil and (weapon.ScopeFov ~= nil or weapon.Aim == true)
 	end
 	refs.classLabel.Text = if class then class.DisplayName .. " · " .. Config.Weapons[class.Weapon].Name else className
 	Hud.refreshClasses()

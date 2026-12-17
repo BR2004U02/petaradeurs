@@ -14,11 +14,16 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+if require(Shared.Places).role() == "atelier" then
+	return -- lieu Atelier : interface d'admin (Atelier.client.luau), pas de jeu
+end
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
+-- Réglages publiés depuis l'Atelier, posés sur Config avant que le jeu ne s'en serve.
+require(Controllers.ContentSync).init()
 local LocalCharacter = require(Controllers.LocalCharacter)
 local Effects = require(Controllers.Effects)
 local Hud = require(Controllers.Hud)
@@ -126,6 +131,7 @@ Input.init({
 	end,
 	Ability = onPress(Ability.use),
 	Melee = onPress(Weapon.melee),
+	Reload = onPress(Weapon.reload),
 	Jump = onPress(Movement.jump),
 	Sprint = function(pressed: boolean)
 		Movement.setSprintHeld(pressed)
@@ -215,6 +221,7 @@ end)
 ----------------------------------------------------------------------
 LocalCharacter.Changed:Connect(function()
 	Hud.setClass(LocalCharacter.className())
+	Hud.setSlideAvailable(Movement.canSlide())
 end)
 player:GetAttributeChangedSignal("PendingClass"):Connect(function()
 	Hud.setClass(LocalCharacter.className())

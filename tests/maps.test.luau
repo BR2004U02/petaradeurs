@@ -19,6 +19,10 @@ local function checkProps(mapName, root)
 	for _, d in root:GetDescendants() do
 		if d:IsA("Model") and d:GetAttribute("Objet") then
 			objects += 1
+			check(
+				H.load("shared", "Config").Structures[d:GetAttribute("Objet")] ~= nil,
+				mapName .. " : objet " .. d:GetAttribute("Objet") .. " sans fiche Config.Structures"
+			)
 			for _, p in d:GetChildren() do
 				if p:IsA("BasePart") then
 					local m = p:GetAttribute("Materiau")
