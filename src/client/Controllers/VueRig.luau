@@ -1,0 +1,207 @@
+--[[
+	VueRig : arme à la première personne sur un gabarit animé (bras, articulations
+	et animations repris du modèle « FPS System » de Roblox, rangés dans
+	ReplicatedStorage.Assets.Rigs : Fusil, Pistolet).
+
+	Le gabarit contient : Root (point d'ancrage, invisible), RightArm et LeftArm
+	(bras), et les repères invisibles de l'arme (Body, Magazine, ChargingHandle)
+	reliés par des Motor6D. Les animations (Idle, Equip, Shoot, Reload) bougent
+	ces articulations : on soude nos pièces d'arme aux repères, donc notre
+	chargeur part avec la main gauche au rechargement et notre culasse est
+	manœuvrée comme dans le modèle.
+
+	Les sons sont posés dans les animations (marqueurs « Sound ») : on joue
+	Config.Sounds["<Gabarit>_<nom>"] (ex. Fusil_MagOut).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sound = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sound"))
+
+local VueRig = {}
+
+export type Rig = {
+	model: Model,
+	root: BasePart,
+	body: BasePart,
+	tracks: { [string]: AnimationTrack },
+	visibles: { BasePart },
+	-- Repère de notre arme (poignée, canon vers -Z) dans le repère de Body
+	offset: CFrame,
+	-- Root → Body au repos (pour viser par la mire)
+	rootToBody: CFrame,
+	reloading: boolean,
+}
+
+-- Rôle (attribut posé à l'import) → repère du gabarit auquel la pièce se soude.
+local ROLE_TO_JOINT = {
+	Magazine = "Magazine",
+	Bolt = "ChargingHandle",
+}
+
+local function template(name: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local rigs = assets and assets:FindFirstChild("Rigs")
+	local rig = rigs and rigs:FindFirstChild(name)
+	return if rig and rig:IsA("Model") then rig else nil
+end
+
+function VueRig.exists(name: string): boolean
+	return template(name) ~= nil
+end
+
+local function armColor(character: Model?, side: string): Color3
+	local part = character and character:FindFirstChild(side .. "LowerArm")
+	if part and part:IsA("BasePart") then
+		return part.Color
+	end
+	return Color3.fromRGB(230, 200, 160)
+end
+
+--[[
+	gun : modèle de l'arme (WeaponModels.build), pièces avec l'attribut Offset
+	(repère de l'arme). offset : où se trouve la poignée de notre arme dans le
+	repère de Body. Le modèle gun est vidé : ses pièces passent dans le gabarit.
+]]
+function VueRig.build(name: string, gun: Model, offset: CFrame, character: Model?, parent: Instance): Rig?
+	local source = template(name)
+	if not source then
+		return nil
+	end
+	local model = source:Clone()
+	local root = model:FindFirstChild("Root") :: BasePart
+	local body = model:FindFirstChild("Body", true) :: BasePart
+	if not root or not body then
+		model:Destroy()
+		return nil
+	end
+	local joint = body:FindFirstChild("BodyJoint") or root:FindFirstChild("BodyJoint")
+	local rootToBody = if joint and joint:IsA("Motor6D") then joint.C0 * joint.C1:Inverse() else CFrame.new()
+
+	local visibles: { BasePart } = {}
+	for _, side in { "Right", "Left" } do
+		local arm = model:FindFirstChild(side .. "Arm")
+		if arm and arm:IsA("BasePart") then
+			arm.Color = armColor(character, side)
+			arm.Material = Enum.Material.SmoothPlastic
+			table.insert(visibles, arm)
+		end
+	end
+
+	-- Nos pièces, soudées aux repères (position de repos du gabarit).
+	local bodyRest = root.CFrame * rootToBody
+	for _, part in gun:GetDescendants() do
+		if part:IsA("BasePart") then
+			local partOffset = part:GetAttribute("Offset")
+			if typeof(partOffset) ~= "CFrame" then
+				continue
+			end
+			local role = part:GetAttribute("Role")
+			local target = model:FindFirstChild(ROLE_TO_JOINT[role] or "Body", true)
+			if not (target and target:IsA("BasePart")) then
+				target = body
+			end
+			part.Anchored = false
+			part.Massless = true
+			part.CFrame = bodyRest * offset * partOffset
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = target :: BasePart
+			weld.Part1 = part
+			weld.Parent = part
+			part.Parent = model
+			table.insert(visibles, part)
+		end
+	end
+	gun:Destroy()
+
+	model.PrimaryPart = root
+	model.Parent = parent
+	local tracks = {}
+	local controller = model:FindFirstChildOfClass("AnimationController")
+	local animator = controller and controller:FindFirstChildOfClass("Animator")
+	local folder = model:FindFirstChild("Animations")
+	if animator and folder then
+		for _, animation in folder:GetChildren() do
+			if animation:IsA("Animation") then
+				local track = animator:LoadAnimation(animation)
+				tracks[animation.Name] = track
+				track:GetMarkerReachedSignal("Sound"):Connect(function(param: string)
+					Sound.play(name .. "_" .. param, nil, 0.03)
+				end)
+			end
+		end
+	end
+	if tracks.Idle then
+		tracks.Idle:Play()
+	end
+	if tracks.Equip then
+		tracks.Equip:Play(0)
+	end
+	return {
+		model = model,
+		root = root,
+		body = body,
+		tracks = tracks,
+		visibles = visibles,
+		offset = offset,
+		rootToBody = rootToBody,
+		reloading = false,
+	}
+end
+
+-- Place le gabarit (repère de Root dans le monde) ; à appeler chaque image.
+function VueRig.pose(rig: Rig, rootCFrame: CFrame)
+	rig.root.CFrame = rootCFrame
+end
+
+-- Repère de notre arme (poignée) cette image, animations comprises.
+function VueRig.weaponFrame(rig: Rig): CFrame
+	return rig.body.CFrame * rig.offset
+end
+
+-- Repère de notre arme dans celui de Root, au repos.
+function VueRig.restWeapon(rig: Rig): CFrame
+	return rig.rootToBody * rig.offset
+end
+
+function VueRig.shoot(rig: Rig)
+	local track = rig.tracks.Shoot
+	if track then
+		track:Play(0)
+	end
+end
+
+-- Lance le rechargement, étiré sur la durée voulue ; une seule fois par rechargement.
+function VueRig.setReloading(rig: Rig, reloading: boolean, duration: number)
+	if reloading == rig.reloading then
+		return
+	end
+	rig.reloading = reloading
+	local track = rig.tracks.Reload
+	if not track then
+		return
+	end
+	if reloading then
+		if rig.tracks.Shoot then
+			rig.tracks.Shoot:Stop()
+		end
+		local speed = if track.Length > 0 then track.Length / math.max(duration, 0.1) else 1
+		track:Play(0.1, 1, speed)
+	end
+end
+
+function VueRig.setHidden(rig: Rig, hidden: boolean)
+	local t = if hidden then 1 else 0
+	for _, part in rig.visibles do
+		part.LocalTransparencyModifier = t
+	end
+end
+
+function VueRig.destroy(rig: Rig)
+	for _, track in rig.tracks do
+		track:Stop(0)
+	end
+	rig.model:Destroy()
+end
+
+return VueRig

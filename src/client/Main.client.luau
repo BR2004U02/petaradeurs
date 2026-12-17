@@ -126,6 +126,7 @@ Input.init({
 	end,
 	Ability = onPress(Ability.use),
 	Melee = onPress(Weapon.melee),
+	Reload = onPress(Weapon.reload),
 	Jump = onPress(Movement.jump),
 	Sprint = function(pressed: boolean)
 		Movement.setSprintHeld(pressed)

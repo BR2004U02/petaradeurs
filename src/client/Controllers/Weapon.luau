@@ -25,6 +25,7 @@ local Effects = require(script.Parent.Effects)
 local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
 local Projectiles = require(script.Parent.Projectiles)
+local VueRig = require(script.Parent.VueRig)
 
 local remotes = {
 	Fire = Net.get("Fire"),
@@ -134,6 +135,8 @@ type ViewSpec = {
 	RightShoulder: Vector3?, -- épaule, repère de la caméra (sinon Config.Viewmodel)
 	LeftShoulder: Vector3?,
 	LeftElbow: Vector3?, -- point sous l'écran vers lequel file l'avant-bras gauche
+	Rig: string?, -- gabarit animé (Assets.Rigs) : bras et animations du modèle FPS de Roblox
+	RigOffset: CFrame?, -- poignée de notre arme dans le repère du corps du gabarit
 }
 local VIEW: { [string]: ViewSpec } = {
 	Piston = {
@@ -164,6 +167,8 @@ local function importedView(id: string): ViewSpec?
 		RightShoulder = h.RightShoulder,
 		LeftShoulder = h.LeftShoulder,
 		LeftElbow = h.LeftElbow,
+		Rig = h.Rig,
+		RigOffset = if h.RigOffset then CFrame.new(h.RigOffset) else nil,
 		Sight = if h.Sight then h.Sight * h.Scale else nil,
 		AimDistance = h.AimDistance,
 	}
@@ -171,6 +176,7 @@ end
 
 local viewSpec: ViewSpec? = nil
 local vmParts: { BasePart } = {}
+local rig: VueRig.Rig? = nil -- arme posée sur un gabarit animé (sinon nil)
 
 ----------------------------------------------------------------------
 -- Bras à la première personne : les vrais bras de l'avatar (bibliothèque
@@ -259,6 +265,10 @@ local function poseArms(base: CFrame, view: ViewSpec, reload: number?, def, hidd
 end
 
 local function buildViewmodel()
+	if rig then
+		VueRig.destroy(rig)
+		rig = nil
+	end
 	if viewmodel then
 		viewmodel:Destroy()
 		viewmodel = nil
@@ -303,7 +313,11 @@ local function buildViewmodel()
 	local view = table.clone(spec :: ViewSpec)
 	local sight = model:GetAttribute("Sight")
 	view.Sight = if typeof(sight) == "Vector3" then sight else view.Sight
-	buildArms(model, view)
+	if not (view.Rig and VueRig.exists(view.Rig)) then
+		buildArms(model, view)
+	else
+		clearArms()
+	end
 
 	local m = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Muzzle")
 	muzzle = if m and m:IsA("Attachment") then m else nil
@@ -323,13 +337,22 @@ local function buildViewmodel()
 	flash = f
 
 	table.clear(vmParts)
+	viewSpec = view
+	if view.Rig and VueRig.exists(view.Rig) then
+		-- Gabarit animé : nos pièces sont soudées à ses repères, les animations
+		-- du modèle FPS de Roblox font le reste (tir, rechargement, sortie).
+		rig = VueRig.build(view.Rig, model, view.RigOffset or CFrame.new(), character, workspace)
+		if rig then
+			viewmodel = rig.model
+			return
+		end
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
 			table.insert(vmParts, part)
 		end
 	end
-	viewSpec = view
 	model.Parent = camera
 	viewmodel = model
 end
@@ -549,7 +572,9 @@ local function updateViewmodel(dt: number)
 	-- Épauler : l'oculaire vient devant l'œil.
 	local anchor = view.Anchor
 	if view.Sight and aim > 0 then
-		local eye = CFrame.new(-view.Sight + Vector3.new(0, 0, -(view.AimDistance or 0.35)))
+		-- Gabarit : l'arme est placée par Root, la mire est dans le repère de l'arme.
+		local sightPos = if rig then VueRig.restWeapon(rig) * view.Sight else view.Sight
+		local eye = CFrame.new(-sightPos + Vector3.new(0, 0, -(view.AimDistance or 0.35)))
 		anchor = anchor:Lerp(eye, aim)
 	end
 	-- Réarmement : l'arme bascule sur le côté pendant qu'on tire la culasse.
@@ -579,13 +604,14 @@ local function updateViewmodel(dt: number)
 	spinAngle = (spinAngle + (anim.SpinSpeed or 0) * spinRate * dt) % 360
 	partKick *= math.exp(-dt / 0.07)
 	local reload = reloadAlpha(def)
+	-- Clics du rechargement (gabarit : ses animations jouent leurs propres sons).
 	if not reload then
 		reloadClick = false
 		boltClick = false
-	elseif reload >= 0.75 and not reloadClick then
+	elseif reload >= 0.75 and not reloadClick and not rig then
 		reloadClick = true
 		Sound.play("Culasse", nil, 0.05)
-	elseif anim.BoltPull and reload >= 0.9 and not boltClick then
+	elseif anim.BoltPull and reload >= 0.9 and not boltClick and not rig then
 		boltClick = true
 		Sound.play("Culasse", nil, 0.05)
 	end
@@ -599,6 +625,15 @@ local function updateViewmodel(dt: number)
 	local alpha = swingAlpha()
 	if alpha then
 		dip = CFrame.new(0.3, -1.2 * math.sin(alpha * math.pi), 0)
+	end
+	if rig then
+		-- Gabarit animé : le recul, le rechargement et la culasse sont dans les
+		-- animations ; on ne fait que le placer devant la caméra.
+		VueRig.pose(rig, camera.CFrame * anchor * sprintPose * bob * dip)
+		VueRig.setReloading(rig, reload ~= nil, def.ReloadTime * (1 - (reload or 0)))
+		VueRig.setHidden(rig, not alive or (def.Kind == "Charge" and aim > 0.9))
+		lastBase = VueRig.weaponFrame(rig)
+		return
 	end
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
 	lastBase = base
@@ -769,6 +804,9 @@ local function shoot(charge: number?, extraSpread: number?)
 		ejectShell()
 	end
 	partKick = 1
+	if rig then
+		VueRig.shoot(rig)
+	end
 	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	Sound.play(id, nil, 0.06)
 	if def.Kind == "Charge" then
@@ -834,6 +872,9 @@ local function shootProjectile()
 	local direction = camera.CFrame.LookVector
 	Projectiles.fireLocal(id, origin, direction)
 	partKick = 1
+	if rig then
+		VueRig.shoot(rig)
+	end
 	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	if flash then
 		local f = flash
@@ -1047,6 +1088,21 @@ function Weapon.melee()
 		recoilPitch -= 1.5 -- petit choc dans la caméra
 	end
 	remotes.Melee:FireServer(target)
+end
+
+-- Rechargement à la demande (touche R) : on vide le chargeur entamé, il se
+-- remplit en ReloadTime comme un chargeur vide. Le serveur fait de même
+-- (chargeur plein après ReloadTime sans tirer).
+function Weapon.reload()
+	local def = weaponDef()
+	if not def.Magazine or ammo == nil or ammo <= 0 or ammo >= def.Magazine then
+		return
+	end
+	if not LocalCharacter.alive() then
+		return
+	end
+	ammo = 0
+	lastShotAt = os.clock()
 end
 
 -- Lunette : clic droit maintenu (ou bouton Visée sur mobile, qui bascule).

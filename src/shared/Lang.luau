@@ -527,6 +527,7 @@ Lang.EN = {
 	["Tirer"] = "Fire",
 	["Capacité spéciale"] = "Special ability",
 	["Viser à la lunette"] = "Aim down the scope",
+	["Recharger"] = "Reload",
 	["Corps à corps"] = "Melee",
 	["Sauter (deux fois : double saut)"] = "Jump (twice: double jump)",
 	["Sprinter"] = "Sprint",

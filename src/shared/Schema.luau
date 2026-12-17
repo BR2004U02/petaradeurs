@@ -363,6 +363,21 @@ Schema.Types = {
 				Max = 6,
 			},
 			{
+				Key = "Rig",
+				Type = "text",
+				Label = "Gabarit animé (Assets.Rigs : Fusil, Pistolet ; vide : bras posés à la main)",
+				Group = "Gabarit",
+				MaxLength = 40,
+			},
+			{
+				Key = "RigOffset",
+				Type = "vector3",
+				Label = "Poignée de l'arme dans le repère du gabarit",
+				Group = "Gabarit",
+				Min = -5,
+				Max = 5,
+			},
+			{
 				Key = "Sight",
 				Type = "vector3",
 				Label = "Point de visée (œil derrière la mire)",

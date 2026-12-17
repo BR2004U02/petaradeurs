@@ -122,20 +122,25 @@ Config.WeaponHolds = {
 		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
 		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
 	},
+	-- Fusil et pistolet : gabarits animés repris du modèle « FPS System » de
+	-- Roblox (Assets.Rigs) : position de l'arme et des mains, animations de tir
+	-- et de rechargement. Anchor = place du gabarit devant la caméra (celle du
+	-- modèle) ; RigOffset = poignée de notre arme dans le repère de son corps.
 	Fusil = {
-		Scale = 1.3, -- +30 % (BRU : chaque nouvelle arme +30 % par défaut)
-		-- Plus près du centre que les autres : le canon file vers la mire.
-		Anchor = Vector3.new(0.55, -0.95, -1.9),
-		Rotation = Vector3.new(4, 10, 0), -- degrés : canon un peu relevé et tourné vers la mire
-		RightHand = Vector3.new(0, -0.25, 0.1), -- poignée pistolet
-		LeftHand = Vector3.new(0, -0.2, -1.6), -- sous le garde-main, saisi par en dessous
-		ReloadHand = Vector3.new(0, -0.7, -0.45), -- bas du chargeur
+		Rig = "Fusil",
+		Scale = 0.86, -- longueur calée sur le fusil du modèle
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
+		RigOffset = Vector3.new(0, -0.39, 0.31), -- chargeur sur celui du modèle (main gauche au rechargement)
+		RightHand = Vector3.new(0, -0.25, 0.1), -- (prise posée par les animations du gabarit)
+		LeftHand = Vector3.new(0, -0.2, -1.6),
 		Sight = Vector3.new(0, 0.43, 0.15), -- ligne de mire : œilleton arrière → guidon
 		AimDistance = 0.55,
 	},
 	Bouchons = {
+		Rig = "Pistolet",
+		RigOffset = Vector3.new(0, 0, 0.58), -- poignée sur le chargeur du pistolet du modèle
 		Scale = 0.936,
-		Anchor = Vector3.new(0.75, -0.85, -2.2),
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
 		Rotation = Vector3.new(0, 6, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
 		RightHand = Vector3.new(0, -0.35, 0.2), -- pistolet : une seule main
 	},
@@ -688,6 +693,15 @@ Config.Bots = {
 Config.Sounds = {
 	Rivets = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.55, Pitch = 1.1 },
 	Fusil = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.6, Pitch = 0.9 },
+	-- Sons des animations des gabarits (modèle « FPS System » de Roblox), joués
+	-- par leurs marqueurs : <Gabarit>_<nom>.
+	Fusil_MagOut = { Id = "rbxassetid://17682717977", Volume = 0.5, Pitch = 1 },
+	Fusil_MagIn = { Id = "rbxassetid://17682720701", Volume = 0.5, Pitch = 1 },
+	Fusil_Charger = { Id = "rbxassetid://17682723174", Volume = 0.5, Pitch = 1 },
+	Fusil_Equip = { Id = "rbxassetid://17682721374", Volume = 0.25, Pitch = 1 },
+	Pistolet_MagOut = { Id = "rbxassetid://17682718926", Volume = 0.5, Pitch = 1 },
+	Pistolet_MagIn = { Id = "rbxassetid://17682720424", Volume = 0.5, Pitch = 1 },
+	Pistolet_Equip = { Id = "rbxassetid://17682721729", Volume = 0.25, Pitch = 1 },
 	Piston = { Id = "rbxasset://sounds/swordlunge.wav", Volume = 0.9, Pitch = 0.6 },
 	PistonBoum = { Id = "rbxasset://sounds/collide.wav", Volume = 0.8, Pitch = 0.6 },
 	Culasse = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.8, Pitch = 0.55 },
