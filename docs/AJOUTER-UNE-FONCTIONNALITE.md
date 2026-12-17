@@ -104,6 +104,12 @@ modifiables et sauvegardées, sans rien coder de plus.
    **Visée par la mire** : option de l'arme (`Aim = true`, `AimFov`, `AimSpread`…),
    seulement si ses organes de visée le permettent ; point de visée dans
    `WeaponHolds.<Id>.Sight` (œilleton arrière, repère du modèle) et `AimDistance`.
+   **Un skin d'arme (Armurerie)** : une fiche dans `Config.WeaponSkins` (`Source` =
+   `Pieces`, `Meshy` ou `Modele`, `Weapon` pour le réserver à une arme). Pour un skin
+   `Modele`, ranger le modèle importé dans `Assets.Armes.<Arme>.<Model>` (même repère
+   que les raretés : poignée à l'origine, canon vers -Z, attributs `Muzzle`/`Sight`),
+   puis régler sa prise à l'écran dans `Config.WeaponHolds["<Arme>_<Skin>"]`
+   (sinon celle de l'arme). Tant que le modèle manque, la tuile reste « bientôt ».
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

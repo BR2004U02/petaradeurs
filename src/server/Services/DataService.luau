@@ -59,6 +59,7 @@ export type Data = {
 	pass: { season: string, xp: number, premium: boolean, free: number, prem: number },
 	lock: { job: string, time: number }?,
 	weaponLevels: { [string]: number }, -- niveau 1 à 5 de chaque arme (= sa rareté)
+	weaponSkins: { [string]: string }, -- skin choisi à l'Armurerie, par arme
 }
 
 local function defaultData(): Data
@@ -82,6 +83,7 @@ local function defaultData(): Data
 		pass = { season = "", xp = 0, premium = false, free = 0, prem = 0 },
 		lock = nil,
 		weaponLevels = {},
+		weaponSkins = {},
 	}
 end
 

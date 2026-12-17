@@ -123,7 +123,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -156,6 +156,17 @@ for _, kind in { "Chapeau", "Peinture" } do
 			run("Casier " .. id, Menu._t.casier)
 		end
 	end
+end
+-- Armurerie : chaque classe, skin porté, autre skin, skin pas encore importé
+profile.weaponSkins = { Rivets = "Cubique" }
+for _, classId in { "Bagarreur", "Pistonneur", "Fouine" } do
+	Menu._t.armClass(classId)
+	run("Armurerie " .. classId, Menu._t.armurerie)
+end
+Menu._t.armClass("Bagarreur")
+for _, skin in { "Meshy", "AR15", "Cubique" } do
+	Menu._t.armPick("Rivets", skin)
+	run("Armurerie Rivets " .. skin, Menu._t.armurerie)
 end
 run("Boutique", Menu._t.boutique)
 Menu._t.shopPick("NoirMat")
