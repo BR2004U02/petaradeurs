@@ -33,6 +33,9 @@ WeaponModels.Colors = {
 	Metal = Color3.fromRGB(92, 98, 112),
 	Laiton = Color3.fromRGB(226, 178, 64),
 	Caoutchouc = Color3.fromRGB(40, 40, 45),
+	Acier = Color3.fromRGB(48, 50, 56),
+	Polymere = Color3.fromRGB(34, 35, 38),
+	Culasse = Color3.fromRGB(70, 72, 78),
 	Verre = Color3.fromRGB(120, 210, 255),
 	Peinture = Color3.fromRGB(226, 72, 52), -- remplacée par la couleur d'équipe ou du Casier
 }
@@ -178,7 +181,7 @@ WeaponModels.Sight = {
 ----------------------------------------------------------------------
 -- Modèle simple pour les armes pas encore détaillées
 ----------------------------------------------------------------------
-local LENGTHS = { Manivelle = 3, Bouchons = 1.5, Petards = 3 }
+local LENGTHS = { Manivelle = 3, Bouchons = 1.5, Petards = 3, Fusil = 2.6 }
 
 local function generic(id: string, def: { [string]: any }): ({ PartSpec }, Vector3)
 	local length = LENGTHS[id] or 2.4

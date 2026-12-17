@@ -3,7 +3,8 @@
 	ReplicatedStorage.Assets.Armes.<Arme>.<Rareté>, prêtes pour WeaponModels.
 
 	Dans Studio :
-	1. Importer meshy/armes/Armes30.glb (Fichier > Importer 3D), dans Workspace.
+	1. Importer meshy/armes/Armes30.glb (Fichier > Importer 3D), dans Workspace
+	   (ou Fusil_sans_lunette.glb pour le fusil d'assaut seul).
 	2. Coller ce script dans la barre de commande et l'exécuter.
 	3. Clic droit sur ReplicatedStorage.Assets.Armes > Enregistrer dans un fichier :
 	   src/assets/Armes.rbxm (remplace le dossier src/assets/Armes du dépôt).
@@ -52,6 +53,18 @@ local DATA = {
 	Bouchons_Rare = { Muzzle = Vector3.new(0.000, 0.568, -1.731) },
 	Bouchons_Epique = { Muzzle = Vector3.new(0.000, 0.505, -1.794) },
 	Bouchons_Legendaire = { Muzzle = Vector3.new(0.000, 0.581, -1.857) },
+	-- Fusil d'assaut (AR15 de BRU sans lunette, fichiers du projet
+	-- petaradeurs/armes/fusil/Fusil_sans_lunette.glb) : une seule rareté.
+	Fusil_Commun = {
+		Muzzle = Vector3.new(0.000, 0.220, -2.600),
+		Colors = {
+			Corps = Color3.fromRGB(60, 62, 68),
+			Acier = Color3.fromRGB(48, 50, 56),
+			Polymere = Color3.fromRGB(34, 35, 38),
+			Culasse = Color3.fromRGB(70, 72, 78),
+			Chargeur = Color3.fromRGB(44, 45, 50),
+		},
+	},
 }
 
 local ROLES = {
@@ -64,12 +77,13 @@ local ROLES = {
 	Piston = "Piston",
 	Bobines = "Coils",
 	Bouchon = "Cork",
+	Culasse = "Bolt", -- recule à chaque tir, tirée en fin de rechargement
 }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local source = workspace:FindFirstChild("Armes30") or workspace
+local source = workspace:FindFirstChild("Armes30") or workspace:FindFirstChild("Fusil_sans_lunette") or workspace
 local groups = {}
 for _, part in source:GetDescendants() do
 	if part:IsA("BasePart") then
@@ -122,6 +136,13 @@ for key, parts in groups do
 		part.CastShadow = false
 		part:SetAttribute("Materiau", piece)
 		part:SetAttribute("Role", ROLES[piece])
+		local color = info.Colors and info.Colors[piece]
+		if color then
+			part.Color = color
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
+		end
 		local pivot = info.Pivots and info.Pivots[piece]
 		if pivot then
 			part:SetAttribute("Pivot", pivot)
@@ -157,4 +178,4 @@ end
 if source ~= workspace then
 	source:Destroy() -- ce qui reste de l'import (repères, nœuds vides)
 end
-print(("Armes rangées : %d / 30"):format(done))
+print(("Armes rangées : %d"):format(done))

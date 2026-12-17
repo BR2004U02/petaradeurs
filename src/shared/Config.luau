@@ -33,11 +33,117 @@ Config.Movement = {
 	SprintAutoDelay = 0.5, -- mobile : sprint auto après 0,5 s de course vers l'avant
 	JumpHeight = 9,
 	DoubleJumpHeight = 6,
-	SlideDuration = 0.6,
-	SlideMultiplier = 1.3,
-	SlideCooldown = 0.6,
 	SprintFireRecovery = 0.15, -- reprise du tir après un sprint
 	TrampolineVelocity = 110, -- ~31 studs : atteint les toits et passerelles hautes
+	-- Physique de déplacement (bibliothèque bibliotheques/Mouvement). Les vitesses
+	-- sont multipliées par le SpeedMultiplier de la classe.
+	GroundAccel = 12, -- on atteint sa vitesse en ~0,1 s
+	GroundFriction = 8, -- on s'arrête en ~0,15 s
+	StopSpeed = 6, -- studs/s
+	OverspeedFriction = 2.5, -- l'élan d'une glissade fond en ~1 s au lieu de tomber d'un coup
+	AirAccel = 8,
+	AirControl = 8, -- studs/s qu'on peut ajouter dans une direction en l'air
+	JumpBuffer = 0.12, -- appui mémorisé juste avant de toucher le sol (s)
+	CoyoteTime = 0.1, -- saut encore permis après avoir quitté un rebord (s)
+	LandingGrace = 0.12, -- pas de friction juste après l'atterrissage : sauts enchaînés (s)
+	MaxSpeed = 45, -- plafond horizontal (studs/s), sous Combat.MaxHorizontalSpeed
+	-- Glissade (seulement pour les classes qui ont Slide = true)
+	SlideEntrySpeed = 34, -- studs/s au départ (~130 % du sprint)
+	SlideMinSpeed = 14, -- il faut au moins courir
+	SlideDeceleration = 14, -- studs/s perdus chaque seconde
+	SlideEndSpeed = 18,
+	SlideDuration = 1.0, -- s au plus
+	SlideCooldown = 0.5,
+	SlideJumpMultiplier = 1.15, -- saut pendant la glissade : vitesse gardée × 1,15 dans les airs
+	SlideSteer = 60, -- degrés par seconde
+	-- Caméra
+	CameraTiltSlide = 6, -- degrés de roulis en glissade
+	CameraTiltStrafe = 2, -- degrés de roulis en pas chassé
+	FovBonusMax = 8, -- degrés de champ de vision en plus à la vitesse max
+	CameraSmoothing = 10,
+}
+
+----------------------------------------------------------------------
+-- Bras à la première personne (Weapon.luau). Distances en studs, dans le
+-- repère de l'arme vue à l'écran (x à droite, y en haut, z vers l'arrière).
+----------------------------------------------------------------------
+Config.Viewmodel = {
+	ArmScale = 0.75, -- bras de l'avatar à l'écran (1 = taille du personnage)
+	ArmBend = 0.85, -- distance main → épaule au repos, en part de la longueur du bras (coude plié)
+	RightShoulder = Vector3.new(0.9, -1.4, 0.3), -- épaule droite « anatomique », sous la caméra
+	LeftShoulder = Vector3.new(-0.9, -1.4, 0.3), -- (bras gauche posé par l'épaule : plus utilisé, voir LeftElbow)
+	-- Bras gauche (main d'appui) : avant-bras seul, qui file de la main vers ce
+	-- point sous le bord de l'écran ; le haut du bras n'est jamais affiché.
+	LeftElbow = Vector3.new(-0.5, -2.6, -1.4),
+	ArmThickness = 0.65, -- épaisseur des bras à l'écran (1 = celle de l'avatar) : plus fins, moins de « blocs »
+	ElbowOut = 0.6, -- le coude part vers l'extérieur (0) ou vers le bas seulement
+}
+
+-- Prise en main des armes importées, arme par arme (référence : document
+-- « Armes : taille, prise en main et animations », lien dans le README).
+-- Repère de l'arme : origine en haut de la poignée, canon vers -Z, Y vers le
+-- haut, X vers la droite ; mains en studs du modèle d'origine (avant Scale).
+-- Anchor : position de la poignée à l'écran (repère de la caméra).
+-- LeftHand absent : arme tenue à une main.
+Config.WeaponHolds = {
+	Rivets = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.05, -1.05, -2.3),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.12), -- poignée
+		LeftHand = Vector3.new(0, 0.2, -1.75), -- sous le garde-main, devant le chargeur
+		ReloadHand = Vector3.new(0, -0.85, -1.2), -- bas du chargeur
+	},
+	Piston = {
+		Scale = 0.84,
+		Anchor = Vector3.new(0.95, -0.95, -2.3),
+		Rotation = Vector3.new(0, 5, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.3, 0.25), -- poignée pistolet
+		LeftHand = Vector3.new(0, 0.05, -1.5), -- sous le fût, derrière le piston
+	},
+	Manivelle = {
+		Scale = 1.25, -- +60 % (voir le document)
+		Anchor = Vector3.new(1.2, -1.55, -3.3),
+		Rotation = Vector3.new(0, 8, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, 0.15, 0.7), -- arrière du corps, près de la manivelle
+		LeftHand = Vector3.new(-0.8, -0.05, -0.9), -- flanc gauche, sous les canons
+	},
+	Pansements = {
+		Scale = 0.936,
+		Anchor = Vector3.new(1.0, -1.0, -2.2),
+		Rotation = Vector3.new(0, 7, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.22),
+		LeftHand = Vector3.new(0, -0.15, -1.35), -- sous l'avant du canon
+	},
+	Petards = {
+		Scale = 1.47, -- +70 %
+		Anchor = Vector3.new(1.4, -1.8, -3.1),
+		Rotation = Vector3.new(0, 4, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.4, 0.2), -- poignée arrière
+		LeftHand = Vector3.new(0, -0.5, -2.3), -- poignée avant verticale
+	},
+	-- Fusil et pistolet : gabarits animés repris du modèle « FPS System » de
+	-- Roblox (Assets.Rigs) : position de l'arme et des mains, animations de tir
+	-- et de rechargement. Anchor = place du gabarit devant la caméra (celle du
+	-- modèle) ; RigOffset = poignée de notre arme dans le repère de son corps.
+	Fusil = {
+		Rig = "Fusil",
+		Scale = 1.0,
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
+		RigOffset = Vector3.new(0, 0.06, 0.36), -- canon à la hauteur de celui du modèle, chargeur au-dessus du sien
+		RightHand = Vector3.new(0, -0.25, 0.1), -- (prise posée par les animations du gabarit)
+		LeftHand = Vector3.new(0, -0.2, -1.6),
+		Sight = Vector3.new(0, 0.43, 0.15), -- ligne de mire : œilleton arrière → guidon
+		AimDistance = 0.55,
+	},
+	Bouchons = {
+		Rig = "Pistolet",
+		RigOffset = Vector3.new(0, 0, 0.58), -- poignée sur le chargeur du pistolet du modèle
+		Scale = 0.936,
+		Anchor = Vector3.new(0.9, -1.3, -1.3),
+		Rotation = Vector3.new(0, 6, 0), -- degrés : canon tourné vers la gauche, on voit le flanc
+		RightHand = Vector3.new(0, -0.35, 0.2), -- pistolet : une seule main
+	},
 }
 
 ----------------------------------------------------------------------
@@ -67,6 +173,44 @@ Config.Weapons = {
 		ReloadTime = 1.6, -- chargeur vide, ou rien tiré pendant ce temps
 		Animation = { MagazineDrop = 1.2, ReloadTilt = 25 },
 		Color = Color3.fromRGB(120, 100, 80),
+	},
+	-- Fusil d'assaut d'essai (modèle AR15 de BRU, sans lunette) : culasse qui
+	-- recule à chaque tir, douille éjectée par la fenêtre, rechargement complet.
+	Fusil = {
+		Name = "Fusil d'assaut",
+		Kind = "Auto",
+		Damage = 20,
+		HeadMultiplier = 1.5,
+		FireRate = 10,
+		FalloffStart = 25 * 3,
+		FalloffEnd = 50 * 3,
+		FalloffMinMultiplier = 0.6,
+		MaxRange = 400,
+		SpreadFreeShots = 4,
+		SpreadPerShot = 0.35,
+		SpreadMax = 2.5,
+		SpreadResetTime = 0.25,
+		RecoilPitch = 0.55,
+		RecoilYaw = 0.12,
+		RecoilReturnTime = 0.05,
+		ViewmodelKick = 0.18,
+		Magazine = 30,
+		ReloadTime = 2.0, -- un peu plus long : on manœuvre la culasse à la fin
+		-- Visée par la mire (clic droit) : l'œil vient derrière l'œilleton.
+		Aim = true,
+		AimFov = 55,
+		AimTime = 0.16,
+		AimSensitivity = 0.7,
+		AimSpread = 0.35, -- dispersion × 0,35 en visant
+		AimRecoil = 0.7,
+		Animation = {
+			MagazineDrop = 1.1,
+			ReloadTilt = 22,
+			BoltKick = 0.3, -- recul de la culasse à chaque tir (studs)
+			BoltPull = 0.45, -- course de la culasse tirée à la fin du rechargement
+			EjectPort = Vector3.new(-0.17, 0.26, -0.05), -- fenêtre d'éjection, côté gauche (repère de l'arme)
+		},
+		Color = Color3.fromRGB(60, 62, 68),
 	},
 	Piston = {
 		Name = "Canon à piston",
@@ -275,9 +419,10 @@ Config.Classes = {
 		Role = "Assaut polyvalent",
 		Health = 150,
 		SpeedMultiplier = 1.0,
-		Weapon = "Rivets",
+		Weapon = "Fusil", -- essai : fusil AR15 (avant : "Rivets")
 		Ability = "Ruade",
 		Melee = "Poele",
+		Slide = true, -- glissade et saut glissé : propres au Bagarreur
 		Order = 1,
 		-- Silhouette : carré et trapu
 		Scale = { Height = 0.9, Width = 1.0, Depth = 1.0, Head = 1.0 },
@@ -547,6 +692,16 @@ Config.Bots = {
 ----------------------------------------------------------------------
 Config.Sounds = {
 	Rivets = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.55, Pitch = 1.1 },
+	Fusil = { Id = "rbxasset://sounds/paintball.wav", Volume = 0.6, Pitch = 0.9 },
+	-- Sons des animations des gabarits (modèle « FPS System » de Roblox), joués
+	-- par leurs marqueurs : <Gabarit>_<nom>.
+	Fusil_MagOut = { Id = "rbxassetid://17682717977", Volume = 0.5, Pitch = 1 },
+	Fusil_MagIn = { Id = "rbxassetid://17682720701", Volume = 0.5, Pitch = 1 },
+	Fusil_Charger = { Id = "rbxassetid://17682723174", Volume = 0.5, Pitch = 1 },
+	Fusil_Equip = { Id = "rbxassetid://17682721374", Volume = 0.25, Pitch = 1 },
+	Pistolet_MagOut = { Id = "rbxassetid://17682718926", Volume = 0.5, Pitch = 1 },
+	Pistolet_MagIn = { Id = "rbxassetid://17682720424", Volume = 0.5, Pitch = 1 },
+	Pistolet_Equip = { Id = "rbxassetid://17682721729", Volume = 0.25, Pitch = 1 },
 	Piston = { Id = "rbxasset://sounds/swordlunge.wav", Volume = 0.9, Pitch = 0.6 },
 	PistonBoum = { Id = "rbxasset://sounds/collide.wav", Volume = 0.8, Pitch = 0.6 },
 	Culasse = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.8, Pitch = 0.55 },

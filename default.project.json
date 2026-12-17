@@ -6,6 +6,9 @@
       "Shared": {
         "$path": "src/shared"
       },
+      "Bibliotheques": {
+        "$path": "bibliotheques"
+      },
       "Assets": {
         "$path": "src/assets"
       }
@@ -43,8 +46,16 @@
         "ClockTime": 17.4,
         "Brightness": 2.2,
         "GlobalShadows": true,
-        "Ambient": [0.35, 0.3, 0.3],
-        "OutdoorAmbient": [0.55, 0.47, 0.42]
+        "Ambient": [
+          0.35,
+          0.3,
+          0.3
+        ],
+        "OutdoorAmbient": [
+          0.55,
+          0.47,
+          0.42
+        ]
       }
     },
     "Workspace": {

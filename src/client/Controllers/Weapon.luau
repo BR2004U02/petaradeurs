@@ -19,11 +19,13 @@ local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
 local WeaponMath = require(Shared.WeaponMath)
 local WeaponModels = require(Shared.WeaponModels)
+local BrasVue = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("Bras"):WaitForChild("BrasVue"))
 local LocalCharacter = require(script.Parent.LocalCharacter)
 local Effects = require(script.Parent.Effects)
 local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
 local Projectiles = require(script.Parent.Projectiles)
+local VueRig = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("Vue"))
 
 local remotes = {
 	Fire = Net.get("Fire"),
@@ -75,6 +77,7 @@ local drumAngle, drumTarget = 0, 0 -- barillet qui tourne d'un cran par tir
 local spinAngle = 0 -- canons de la mitrailleuse, manivelle, ventilateur
 local partKick = 0 -- piston ou bouchon poussé au tir (1 → 0)
 local reloadClick = false -- clic du chargeur neuf déjà joué
+local boltClick = false -- claquement de la culasse relâchée déjà joué
 
 -- Corps à corps
 local meleeModel: Model? = nil
@@ -125,8 +128,15 @@ type ViewSpec = {
 	Anchor: CFrame, -- à la hanche, dans le repère de la caméra
 	Scale: number,
 	RightHand: Vector3,
-	LeftHand: Vector3,
+	LeftHand: Vector3?, -- nil : arme tenue à une main
+	ReloadHand: Vector3?, -- où va la main gauche pendant le rechargement (chargeur)
 	Sight: Vector3?, -- oculaire de la lunette (repère de l'arme, échelle comprise), pour épauler
+	AimDistance: number?, -- recul de l'œil derrière ce point en visant
+	RightShoulder: Vector3?, -- épaule, repère de la caméra (sinon Config.Viewmodel)
+	LeftShoulder: Vector3?,
+	LeftElbow: Vector3?, -- point sous l'écran vers lequel file l'avant-bras gauche
+	Rig: string?, -- gabarit animé (Assets.Rigs) : bras et animations du modèle FPS de Roblox
+	RigOffset: CFrame?, -- poignée de notre arme dans le repère du corps du gabarit
 }
 local VIEW: { [string]: ViewSpec } = {
 	Piston = {
@@ -137,50 +147,128 @@ local VIEW: { [string]: ViewSpec } = {
 	},
 }
 
--- Modèles importés (origine à la poignée, canon vers -Z) : placement à l'écran.
-local IMPORTED_VIEW: { [string]: ViewSpec } = {
-	Rivets = {
-		Anchor = CFrame.new(0.9, -0.95, -2.2),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.05, -0.3, -1.1),
-	},
-	Piston = {
-		Anchor = CFrame.new(0.85, -0.9, -2.1),
-		Scale = 0.84,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.05, -0.3, -1.6),
-	},
-	Manivelle = {
-		Anchor = CFrame.new(1.05, -1.25, -2.7),
-		Scale = 0.78,
-		RightHand = Vector3.new(0.1, -0.15, 0.25),
-		LeftHand = Vector3.new(-0.25, 0.4, -0.25),
-	},
-	Pansements = {
-		Anchor = CFrame.new(0.9, -0.95, -2.1),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.15, -0.3, -0.5),
-	},
-	Petards = {
-		Anchor = CFrame.new(0.95, -1, -2.4),
-		Scale = 0.864,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.1, -0.3, -1.1),
-	},
-	Bouchons = {
-		Anchor = CFrame.new(0.85, -0.9, -2.1),
-		Scale = 0.936,
-		RightHand = Vector3.new(0, -0.2, 0.1),
-		LeftHand = Vector3.new(-0.2, -0.3, 0),
-	},
-}
+-- Modèles importés (origine à la poignée, canon vers -Z) : taille, placement
+-- et prise des mains dans Config.WeaponHolds.
+local function importedView(id: string): ViewSpec?
+	local h = Config.WeaponHolds[id]
+	if not h then
+		return nil
+	end
+	return {
+		Anchor = CFrame.new(h.Anchor) * CFrame.Angles(
+			math.rad(h.Rotation and h.Rotation.X or 0),
+			math.rad(h.Rotation and h.Rotation.Y or 0),
+			math.rad(h.Rotation and h.Rotation.Z or 0)
+		),
+		Scale = h.Scale,
+		RightHand = h.RightHand,
+		LeftHand = h.LeftHand,
+		ReloadHand = h.ReloadHand,
+		RightShoulder = h.RightShoulder,
+		LeftShoulder = h.LeftShoulder,
+		LeftElbow = h.LeftElbow,
+		Rig = h.Rig,
+		RigOffset = if h.RigOffset then CFrame.new(h.RigOffset) else nil,
+		Sight = if h.Sight then h.Sight * h.Scale else nil,
+		AimDistance = h.AimDistance,
+	}
+end
 
 local viewSpec: ViewSpec? = nil
 local vmParts: { BasePart } = {}
+local rig: VueRig.Rig? = nil -- arme posée sur un gabarit animé (sinon nil)
+
+----------------------------------------------------------------------
+-- Bras à la première personne : les vrais bras de l'avatar (bibliothèque
+-- Bras), posés à chaque image par cinématique inverse. L'épaule est un point
+-- fixe sous la caméra (calculé pour chaque arme) ; la main suit la poignée,
+-- donc le recul, le balancement et le rechargement font plier les coudes.
+----------------------------------------------------------------------
+local function easeInOut(x: number): number
+	return x * x * (3 - 2 * x)
+end
+
+local A = Config.Viewmodel
+local arms: { [string]: any } = {} -- Right / Left : BrasVue.Bras
+local shoulders: { [string]: Vector3 } = {} -- épaules, repère de la caméra
+
+local function clearArms()
+	for _, b in arms do
+		BrasVue.detruire(b)
+	end
+	table.clear(arms)
+	table.clear(shoulders)
+end
+
+-- Épaule virtuelle : depuis la main au repos, on recule vers l'épaule
+-- « anatomique » d'une longueur fixe du bras : le coude reste plié et
+-- l'épaule hors de l'écran, quelle que soit la taille de l'arme.
+local function restShoulder(rest: Vector3, nominal: Vector3, reach: number): Vector3
+	local dir = nominal - rest
+	dir = if dir.Magnitude > 1e-3 then dir.Unit else Vector3.new(0, -1, 1).Unit
+	return rest + dir * reach * A.ArmBend
+end
+
+local function buildArms(model: Model, view: ViewSpec)
+	clearArms()
+	local character = LocalCharacter.character
+	if not character then
+		return
+	end
+	local s = view.Scale
+	local hands = { Right = view.RightHand, Left = view.LeftHand }
+	for side, hand in hands do
+		if hand then
+			local b = BrasVue.construire(character, side, model, A.ArmScale, A.ArmThickness)
+			if b then
+				arms[side] = b
+				local rest = (view.Anchor * CFrame.new(hand * s)).Position
+				local nominal = if side == "Right"
+					then view.RightShoulder or A.RightShoulder
+					else view.LeftShoulder or A.LeftShoulder
+				shoulders[side] = restShoulder(rest, nominal, b.portee)
+			end
+		end
+	end
+end
+
+-- Pose les bras sur l'arme (base = repère de l'arme à l'écran, cette image).
+local function poseArms(base: CFrame, view: ViewSpec, reload: number?, def, hidden: boolean)
+	local s = view.Scale
+	for side, b in arms do
+		local hand = if side == "Right" then view.RightHand else view.LeftHand
+		if hand then
+			local target = hand * s
+			if side == "Left" and reload and view.ReloadHand then
+				-- La main gauche va saisir le chargeur, descend avec lui, en
+				-- remonte un neuf, puis revient sous le canon.
+				local anim = def.Animation or {}
+				local grab = math.clamp(reload / 0.1, 0, 1) - math.clamp((reload - 0.85) / 0.15, 0, 1)
+				local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
+				target += (view.ReloadHand - hand) * s * easeInOut(grab)
+				target += Vector3.new(0, -(anim.MagazineDrop or 1) * s * easeInOut(out), 0)
+			end
+			local world = base * target
+			local outward = if side == "Right" then camera.CFrame.RightVector else -camera.CFrame.RightVector
+			local pole = outward * A.ElbowOut - camera.CFrame.UpVector
+			if side == "Left" then
+				-- Main d'appui : avant-bras seul, qui monte du bas de l'écran vers le
+				-- garde-main (comme dans les jeux de tir à la première personne).
+				local elbow = camera.CFrame * (view.LeftElbow or A.LeftElbow)
+				BrasVue.poserAvantBras(b, elbow, world, pole)
+			else
+				BrasVue.poser(b, camera.CFrame * shoulders[side], world, pole)
+			end
+		end
+		BrasVue.visible(b, not hidden)
+	end
+end
 
 local function buildViewmodel()
+	if rig then
+		VueRig.destroy(rig)
+		rig = nil
+	end
 	if viewmodel then
 		viewmodel:Destroy()
 		viewmodel = nil
@@ -193,7 +281,6 @@ local function buildViewmodel()
 	local def = Config.Weapons[id]
 	local team = LocalCharacter.team()
 	local teamColor = if team and Config.Teams[team] then Config.Teams[team].Color else Color3.fromRGB(200, 200, 200)
-	local skin = Color3.fromRGB(255, 205, 160)
 
 	-- Peinture du Casier (attributs posés par le serveur à l'apparition)
 	local localPlayer = Players.LocalPlayer
@@ -202,7 +289,7 @@ local function buildViewmodel()
 	local material = if typeof(paintMaterial) == "string" then (Enum.Material :: any)[paintMaterial] else nil
 	local rarityId = localPlayer:GetAttribute("WeaponRarity")
 	local rarity = Config.WeaponRarities[rarityId] or Config.WeaponRarities[Config.DefaultWeaponRarity]
-	local spec = (if WeaponModels.hasImport(id) then IMPORTED_VIEW[id] else nil) or VIEW[id]
+	local spec = (if WeaponModels.hasImport(id) then importedView(id) else nil) or VIEW[id]
 	local model = WeaponModels.build(id, def, {
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,
@@ -225,17 +312,12 @@ local function buildViewmodel()
 	end
 	local view = table.clone(spec :: ViewSpec)
 	local sight = model:GetAttribute("Sight")
-	view.Sight = if typeof(sight) == "Vector3" then sight else nil
-	local s = view.Scale
-	vmPart(model, "MainDroite", Vector3.new(0.5, 0.6, 0.5), CFrame.new(view.RightHand * s), skin)
-	vmPart(model, "MainGauche", Vector3.new(0.5, 0.5, 0.5), CFrame.new(view.LeftHand * s), skin)
-	vmPart(
-		model,
-		"Manche",
-		Vector3.new(0.6, 0.6, 1.6),
-		CFrame.new(view.RightHand * s + Vector3.new(0.1, -0.1, 0.9)),
-		teamColor
-	)
+	view.Sight = if typeof(sight) == "Vector3" then sight else view.Sight
+	if not (view.Rig and VueRig.exists(view.Rig)) then
+		buildArms(model, view)
+	else
+		clearArms()
+	end
 
 	local m = model.PrimaryPart and model.PrimaryPart:FindFirstChild("Muzzle")
 	muzzle = if m and m:IsA("Attachment") then m else nil
@@ -255,13 +337,22 @@ local function buildViewmodel()
 	flash = f
 
 	table.clear(vmParts)
+	viewSpec = view
+	if view.Rig and VueRig.exists(view.Rig) then
+		-- Gabarit animé : nos pièces sont soudées à ses repères, les animations
+		-- du modèle FPS de Roblox font le reste (tir, rechargement, sortie).
+		rig = VueRig.build(view.Rig, model, view.RigOffset or CFrame.new(), character, workspace)
+		if rig then
+			viewmodel = rig.model
+			return
+		end
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
 			table.insert(vmParts, part)
 		end
 	end
-	viewSpec = view
 	model.Parent = camera
 	viewmodel = model
 end
@@ -350,11 +441,16 @@ local function updateMelee(alpha: number?)
 	end
 end
 
+-- Repère de l'arme à la dernière image (pour sortir la douille de la fenêtre).
+local lastBase: CFrame? = nil
+
 local function ejectShell(big: boolean?)
 	local m = muzzle
 	if not m then
 		return
 	end
+	local def = weaponDef()
+	local port = def.Animation and def.Animation.EjectPort
 	local shell = Instance.new("Part")
 	shell.Size = if big then Vector3.new(0.18, 0.18, 0.55) else Vector3.new(0.12, 0.12, 0.3)
 	shell.Color = Color3.fromRGB(220, 180, 60)
@@ -363,15 +459,23 @@ local function ejectShell(big: boolean?)
 	shell.CanQuery = false
 	shell.CanTouch = false
 	shell.CastShadow = false
-	shell.CFrame = camera.CFrame * CFrame.new(1.1, -0.6, -1.4)
-	shell.AssemblyLinearVelocity = camera.CFrame.RightVector * 12 + Vector3.new(0, 10, 0)
+	if port and lastBase and viewSpec then
+		-- Douille éjectée par la fenêtre de la culasse : vers la droite, un peu
+		-- vers l'arrière et le haut, en tournoyant.
+		local base = lastBase
+		shell.Size = Vector3.new(0.07, 0.07, 0.2)
+		shell.CFrame = base * CFrame.new(port * viewSpec.Scale) * CFrame.Angles(0, math.rad(90), 0)
+		local side = if port.X < 0 then -1 else 1 -- la douille part du côté de la fenêtre
+		shell.AssemblyLinearVelocity = base.RightVector * side * (9 + math.random() * 3)
+			+ base.UpVector * (6 + math.random() * 2)
+			+ base.LookVector * -2
+	else
+		shell.CFrame = camera.CFrame * CFrame.new(1.1, -0.6, -1.4)
+		shell.AssemblyLinearVelocity = camera.CFrame.RightVector * 12 + Vector3.new(0, 10, 0)
+	end
 	shell.AssemblyAngularVelocity = Vector3.new(math.random(-30, 30), math.random(-30, 30), 0)
 	shell.Parent = Effects.folder
 	Debris:AddItem(shell, if big then 1.5 else 0.8)
-end
-
-local function easeInOut(x: number): number
-	return x * x * (3 - 2 * x)
 end
 
 -- Avancement du réarmement de la culasse (0 → 1), ou nil hors réarmement.
@@ -428,6 +532,15 @@ local function animatedOffset(part: BasePart, offset: CFrame, def, scale: number
 		return CFrame.new(0, 0, (anim.PartKick or 0) * scale * partKick) * offset
 	elseif role == "Cork" then
 		return CFrame.new(0, 0, -(anim.PartKick or 0) * scale * partKick) * offset
+	elseif role == "Bolt" then
+		-- Culasse d'arme automatique : recule à chaque tir, puis on la tire en
+		-- fin de rechargement (chargeur neuf en place) et elle claque en avant.
+		local back = (anim.BoltKick or 0) * partKick
+		if reload then
+			local pull = math.clamp((reload - 0.78) / 0.08, 0, 1) - math.clamp((reload - 0.9) / 0.05, 0, 1)
+			back = math.max(back, (anim.BoltPull or 0) * pull)
+		end
+		return CFrame.new(0, 0, back * scale) * offset
 	elseif role == "Magazine" and reload then
 		-- Le chargeur tombe, puis un neuf remonte et claque.
 		local out = math.clamp((reload - 0.1) / 0.2, 0, 1) - math.clamp((reload - 0.55) / 0.25, 0, 1)
@@ -459,7 +572,9 @@ local function updateViewmodel(dt: number)
 	-- Épauler : l'oculaire vient devant l'œil.
 	local anchor = view.Anchor
 	if view.Sight and aim > 0 then
-		local eye = CFrame.new(-view.Sight + Vector3.new(0, 0, -0.35))
+		-- Gabarit : l'arme est placée par Root, la mire est dans le repère de l'arme.
+		local sightPos = if rig then VueRig.restWeapon(rig) * view.Sight else view.Sight
+		local eye = CFrame.new(-sightPos + Vector3.new(0, 0, -(view.AimDistance or 0.35)))
 		anchor = anchor:Lerp(eye, aim)
 	end
 	-- Réarmement : l'arme bascule sur le côté pendant qu'on tire la culasse.
@@ -489,10 +604,15 @@ local function updateViewmodel(dt: number)
 	spinAngle = (spinAngle + (anim.SpinSpeed or 0) * spinRate * dt) % 360
 	partKick *= math.exp(-dt / 0.07)
 	local reload = reloadAlpha(def)
+	-- Clics du rechargement (gabarit : ses animations jouent leurs propres sons).
 	if not reload then
 		reloadClick = false
-	elseif reload >= 0.75 and not reloadClick then
+		boltClick = false
+	elseif reload >= 0.75 and not reloadClick and not rig then
 		reloadClick = true
+		Sound.play("Culasse", nil, 0.05)
+	elseif anim.BoltPull and reload >= 0.9 and not boltClick and not rig then
+		boltClick = true
 		Sound.play("Culasse", nil, 0.05)
 	end
 	if reload then
@@ -506,9 +626,19 @@ local function updateViewmodel(dt: number)
 	if alpha then
 		dip = CFrame.new(0.3, -1.2 * math.sin(alpha * math.pi), 0)
 	end
+	if rig then
+		-- Gabarit animé : le recul, le rechargement et la culasse sont dans les
+		-- animations ; on ne fait que le placer devant la caméra.
+		VueRig.pose(rig, camera.CFrame * anchor * sprintPose * bob * dip)
+		VueRig.setReloading(rig, reload ~= nil, def.ReloadTime * (1 - (reload or 0)))
+		VueRig.setHidden(rig, not alive or (def.Kind == "Charge" and aim > 0.9))
+		lastBase = VueRig.weaponFrame(rig)
+		return
+	end
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
+	lastBase = base
 	-- Dans la lunette, l'arme disparaît : on regarde par l'overlay.
-	local hidden = not alive or aim > 0.9
+	local hidden = not alive or (def.Kind == "Charge" and aim > 0.9)
 	for _, part in vmParts do
 		local offset = part:GetAttribute("Offset")
 		if typeof(offset) == "CFrame" then
@@ -522,6 +652,7 @@ local function updateViewmodel(dt: number)
 			part.LocalTransparencyModifier = if hidden then 1 else 0
 		end
 	end
+	poseArms(base, view, reload, def, hidden)
 end
 
 ----------------------------------------------------------------------
@@ -620,8 +751,12 @@ local function shoot(charge: number?, extraSpread: number?)
 	local def = weaponDef()
 	local id = weaponId()
 	local origin = camera.CFrame.Position
-	local direction =
-		spreadDirection(camera.CFrame.LookVector, WeaponMath.spread(def, consecutive) + (extraSpread or 0))
+	local base = WeaponMath.spread(def, consecutive)
+	if def.Aim then
+		-- En visant par la mire, la dispersion fond.
+		base *= 1 + ((def.AimSpread or 1) - 1) * easeInOut(scopeAlpha)
+	end
+	local direction = spreadDirection(camera.CFrame.LookVector, base + (extraSpread or 0))
 	local params = shotParams()
 	local result
 	if Hud.isTouch() then
@@ -669,12 +804,18 @@ local function shoot(charge: number?, extraSpread: number?)
 		ejectShell()
 	end
 	partKick = 1
+	if rig then
+		VueRig.shoot(rig)
+	end
 	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	Sound.play(id, nil, 0.06)
 	if def.Kind == "Charge" then
 		Sound.play("PistonBoum", nil, 0.05)
 	end
 	local strength = if def.Kind == "Charge" then 0.75 + 0.25 * math.clamp((charge or 0) / def.ChargeTime, 0, 1) else 1
+	if def.Aim then
+		strength *= 1 + ((def.AimRecoil or 1) - 1) * easeInOut(scopeAlpha)
+	end
 	recoilPitch += def.RecoilPitch * strength
 	recoilYaw += (math.random() * 2 - 1) * def.RecoilYaw
 	viewKick += def.ViewmodelKick * strength
@@ -731,6 +872,9 @@ local function shootProjectile()
 	local direction = camera.CFrame.LookVector
 	Projectiles.fireLocal(id, origin, direction)
 	partKick = 1
+	if rig then
+		VueRig.shoot(rig)
+	end
 	drumTarget += (def.Animation and def.Animation.SpinPerShot) or 0
 	if flash then
 		local f = flash
@@ -808,7 +952,8 @@ local function updateScope(def, dt: number)
 
 	local aim = easeInOut(scopeAlpha)
 	local fov = def.ScopeFov or 40
-	camera.FieldOfView = BASE_FOV + (fov - BASE_FOV) * aim
+	local base = BASE_FOV + Movement.fovBonus() * (1 - aim)
+	camera.FieldOfView = base + (fov - base) * aim
 	UserInputService.MouseDeltaSensitivity = 1 + ((def.ScopeSensitivity or 1) - 1) * aim
 	Hud.setScope(aim > 0.9, if inScope then charge / def.ChargeTime else 0)
 	Hud.setCharge(if inScope then charge / def.ChargeTime elseif not ready then 0 else nil)
@@ -825,9 +970,23 @@ local function updateFiring(dt: number)
 		updateScope(def, dt)
 	else
 		Hud.setCharge(nil)
-		resetScope()
-		if camera.FieldOfView ~= BASE_FOV then
-			camera.FieldOfView += (BASE_FOV - camera.FieldOfView) * 0.25
+		local aim = 0
+		if def.Aim then
+			-- Visée par la mire : clic droit maintenu, pas en sprint ni en rechargement.
+			local canAim = aimHeld and canShoot() and not Movement.isSprinting() and swingStart < 0
+			local step = dt / math.max(def.AimTime or 0.15, 0.01)
+			scopeAlpha = math.clamp(scopeAlpha + (if canAim then step else -step * 1.3), 0, 1)
+			aim = easeInOut(scopeAlpha)
+			UserInputService.MouseDeltaSensitivity = 1 + ((def.AimSensitivity or 1) - 1) * aim
+		else
+			resetScope()
+		end
+		-- Champ de vision : un peu plus large quand on va vite (glissade, saut glissé),
+		-- resserré en visant.
+		local hipFov = BASE_FOV + Movement.fovBonus()
+		local targetFov = hipFov + ((def.AimFov or hipFov) - hipFov) * aim
+		if math.abs(camera.FieldOfView - targetFov) > 0.01 then
+			camera.FieldOfView += (targetFov - camera.FieldOfView) * 0.35
 		end
 		-- Chargeur (si l'arme en a un) : vide, elle se recharge pendant ReloadTime.
 		local loaded = currentAmmo(def)
@@ -931,6 +1090,21 @@ function Weapon.melee()
 	remotes.Melee:FireServer(target)
 end
 
+-- Rechargement à la demande (touche R) : on vide le chargeur entamé, il se
+-- remplit en ReloadTime comme un chargeur vide. Le serveur fait de même
+-- (chargeur plein après ReloadTime sans tirer).
+function Weapon.reload()
+	local def = weaponDef()
+	if not def.Magazine or ammo == nil or ammo <= 0 or ammo >= def.Magazine then
+		return
+	end
+	if not LocalCharacter.alive() then
+		return
+	end
+	ammo = 0
+	lastShotAt = os.clock()
+end
+
 -- Lunette : clic droit maintenu (ou bouton Visée sur mobile, qui bascule).
 function Weapon.setAim(held: boolean)
 	aimHeld = held
@@ -987,6 +1161,11 @@ local function onShotFx(shooter: Model?, from: Vector3, to: Vector3, id: string,
 end
 
 function Weapon.init()
+	VueRig.configurer({
+		jouerSon = function(nom: string)
+			Sound.play(nom, nil, 0.03)
+		end,
+	})
 	LocalCharacter.Changed:Connect(function()
 		resetScope()
 		readyAt = 0

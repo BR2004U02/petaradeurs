@@ -126,6 +126,7 @@ Input.init({
 	end,
 	Ability = onPress(Ability.use),
 	Melee = onPress(Weapon.melee),
+	Reload = onPress(Weapon.reload),
 	Jump = onPress(Movement.jump),
 	Sprint = function(pressed: boolean)
 		Movement.setSprintHeld(pressed)
@@ -215,6 +216,7 @@ end)
 ----------------------------------------------------------------------
 LocalCharacter.Changed:Connect(function()
 	Hud.setClass(LocalCharacter.className())
+	Hud.setSlideAvailable(Movement.canSlide())
 end)
 player:GetAttributeChangedSignal("PendingClass"):Connect(function()
 	Hud.setClass(LocalCharacter.className())

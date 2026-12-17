@@ -71,7 +71,7 @@ messages rapides, droite ping.
 | Canon à piston | Clic droit maintenu : lunette (la charge monte, le balancement baisse), clic gauche : tir. Sans lunette, la balle part de travers | Bouton Visée (bascule), puis TIR |
 | Sprint | Maj | Automatique après 0,5 s de course vers l'avant |
 | Saut / double saut | Espace, deux fois | Bouton saut, deux fois |
-| Glissade (après un sprint) | C ou Ctrl | Bouton Glisse |
+| Glissade, puis Saut pour un saut glissé (Bagarreur seulement) | C ou Ctrl | Bouton Glisse |
 | Capacité | E ou Q | Bouton Capa |
 | Corps à corps (poêle, clé à molette) | F ou V | Bouton Coup |
 | Tyrolienne | Passer près de la poignée jaune, Saut pour lâcher | Pareil |
@@ -242,7 +242,7 @@ src/server/                 ServerScriptService.Server
 src/client/                 StarterPlayerScripts.Client
   Main.client.luau          Entrées et branchements
   Controllers/Weapon        Viewmodel, tir, recul, dispersion, traçantes
-  Controllers/Movement      Sprint, double saut, glissade, trampolines
+  Controllers/Movement      Branche la bibliothèque Mouvement : sprint, sauts, glissade, caméra, tyrolienne
   Controllers/Ability       Capacités des six classes (partie client)
   Controllers/Projectiles   Affichage et prédiction des projectiles
   Controllers/Hud           Interface complète (et boutons tactiles)
@@ -283,7 +283,9 @@ Tout se passe dans `src/shared/Config.luau`. Exemples :
 
 - `Weapons.Rivets.Damage` et `FireRate` : TTK du Bagarreur (20 x 10/s = 0,7 s sur 150 PV).
 - `Weapons.*.RecoilPitch`, `RecoilReturnTime`, `ViewmodelKick` : sensation de tir.
-- `Movement` : vitesses, saut, glissade.
+- `Movement` : vitesses, accélération, friction, sauts tolérants, glissade et saut glissé,
+  effets de caméra (physique : `bibliotheques/Mouvement`, réutilisable dans d'autres jeux).
+- `Classes.*.Slide` : la classe a-t-elle la glissade (le Bagarreur seulement).
 - `Match.TeamSize`, `ScoreToWin`, `Duration` : format de partie.
 - `Bots.Accuracy`, `ReactionTime` : difficulté des bots.
 

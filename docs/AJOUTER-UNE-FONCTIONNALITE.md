@@ -97,6 +97,13 @@ modifiables et sauvegardées, sans rien coder de plus.
    `Assets.Armes` dans `src/assets/Armes.rbxm`. Une nouvelle pièce mobile = un nom
    dans `ROLES` du script, dans `Schema.Materials`, et son mouvement dans
    `animatedOffset` (`Weapon.luau`) réglé par le champ `Animation` de l'arme.
+   **Taille (règle BRU, déc. 2026)** : toute nouvelle arme importée part avec
+   `Scale` +30 % dans `Config.WeaponHolds` (elles arrivent toujours trop petites),
+   puis on règle `Anchor` pour que le canon file vers la mire et que la main
+   gauche saisisse l'arme par en dessous (épaule gauche sous l'écran).
+   **Visée par la mire** : option de l'arme (`Aim = true`, `AimFov`, `AimSpread`…),
+   seulement si ses organes de visée le permettent ; point de visée dans
+   `WeaponHolds.<Id>.Sight` (œilleton arrière, repère du modèle) et `AimDistance`.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 
@@ -141,6 +148,21 @@ modifiables et sauvegardées, sans rien coder de plus.
    (`src/server/Services/Dressing.luau`) ; le bloc d'origine devient invisible mais garde
    sa collision, et le modèle est étiré à sa taille (`Tile` pour répéter, `Fit` pour garder
    les proportions).
+
+### 3.5 bis Les déplacements (physique)
+
+1. La physique vit dans `bibliotheques/Mouvement` (`Noyau.luau` en calcul pur,
+   `Humanoide.luau` pour Roblox). Elle ne doit **rien** lire du jeu : elle est gardée
+   à part pour être réutilisée dans d'autres jeux. Un nouveau réglage = un champ de
+   `Noyau.Reglages`, documenté dans son README.
+2. Les valeurs du jeu sont dans `Config.Movement` ; `Movement.luau` (`settingsFor`)
+   les traduit en réglages de la bibliothèque, classe par classe.
+3. Un droit réservé à une classe (ex. `Slide`) : champ de la classe déclaré dans
+   `Schema.Types.Class`, et le bouton mobile caché pour les autres classes.
+4. Toute vitesse nouvelle doit rester sous `Config.Combat.MaxHorizontalSpeed`
+   (contrôle anti-vitesse du serveur).
+5. Tester avec `tests/mouvement.test.luau`, puis dans Studio (sauts, glissade,
+   tyrolienne, trampolines, capacités Ruade et Perchoir, poussée du Boumboum).
 
 ### 3.6 Une carte
 

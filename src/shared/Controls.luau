@@ -44,6 +44,7 @@ Controls.Actions = {
 		Gamepad = "ButtonL2",
 		Hold = true,
 	},
+	{ Id = "Reload", Name = "Recharger", Category = "Combat", Keys = { "R" }, Gamepad = "DPadDown" },
 	{ Id = "Ability", Name = "Capacité spéciale", Category = "Combat", Keys = { "E", "Q" }, Gamepad = "ButtonL1" },
 	{ Id = "Melee", Name = "Corps à corps", Category = "Combat", Keys = { "F", "V" }, Gamepad = "ButtonR1" },
 	{
