@@ -1,0 +1,52 @@
+{
+  "name": "fps_systeme",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Bibliotheques": {
+        "$path": "bibliotheques"
+      },
+      "Essai": {
+        "$path": "fps/shared"
+      },
+      "Assets": {
+        "$className": "Folder",
+        "Rigs": {
+          "$path": "src/assets/Rigs.rbxm"
+        },
+        "Armes": {
+          "$path": "src/assets/Armes.rbxm"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Essai": {
+        "$path": "fps/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMode": "LockFirstPerson",
+        "CharacterWalkSpeed": 18
+      },
+      "StarterPlayerScripts": {
+        "Essai": {
+          "$path": "fps/client"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 14,
+        "Brightness": 2.5,
+        "GlobalShadows": true
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "Gravity": 196.2
+      }
+    },
+    "SoundService": {}
+  }
+}

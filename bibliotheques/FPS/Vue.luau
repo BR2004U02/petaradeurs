@@ -1,7 +1,8 @@
 --[[
-	VueRig : arme à la première personne sur un gabarit animé (bras, articulations
-	et animations repris du modèle « FPS System » de Roblox, rangés dans
-	ReplicatedStorage.Assets.Rigs : Fusil, Pistolet).
+	FPS/Vue : arme à la première personne sur un gabarit animé (bras, articulations
+	et animations repris du modèle « FPS System » de Roblox : Fusil, Pistolet).
+	Les gabarits sont cherchés dans le dossier donné à Vue.configurer, sinon dans
+	ReplicatedStorage.Assets.Rigs.
 
 	Le gabarit contient : Root (point d'ancrage, invisible), RightArm et LeftArm
 	(bras), et les repères invisibles de l'arme (Body, Magazine, ChargingHandle)
@@ -10,15 +11,26 @@
 	chargeur part avec la main gauche au rechargement et notre culasse est
 	manœuvrée comme dans le modèle.
 
-	Les sons sont posés dans les animations (marqueurs « Sound ») : on joue
-	Config.Sounds["<Gabarit>_<nom>"] (ex. Fusil_MagOut).
+	Les sons sont posés dans les animations (marqueurs « Sound ») : on appelle
+	jouerSon("<Gabarit>_<nom>") (ex. Fusil_MagOut), fourni par le jeu.
+
+	Ne dépend de rien dans Les Pétaradeurs : réutilisable dans un autre jeu.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Sound = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sound"))
-
 local VueRig = {}
+
+export type Options = {
+	gabarits: Instance?, -- dossier des gabarits (défaut : ReplicatedStorage.Assets.Rigs)
+	jouerSon: ((nom: string) -> ())?, -- sons des marqueurs d'animation
+}
+
+local options: Options = {}
+
+function VueRig.configurer(o: Options)
+	options = o
+end
 
 export type Rig = {
 	model: Model,
@@ -40,8 +52,11 @@ local ROLE_TO_JOINT = {
 }
 
 local function template(name: string): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local rigs = assets and assets:FindFirstChild("Rigs")
+	local rigs = options.gabarits
+	if not rigs then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		rigs = assets and assets:FindFirstChild("Rigs")
+	end
 	local rig = rigs and rigs:FindFirstChild(name)
 	return if rig and rig:IsA("Model") then rig else nil
 end
@@ -184,7 +199,9 @@ function VueRig.build(name: string, gun: Model, offset: CFrame, character: Model
 				local track = animator:LoadAnimation(animation)
 				tracks[animation.Name] = track
 				track:GetMarkerReachedSignal("Sound"):Connect(function(param: string)
-					Sound.play(name .. "_" .. param, nil, 0.03)
+					if options.jouerSon then
+						options.jouerSon(name .. "_" .. param)
+					end
 				end)
 			end
 		end

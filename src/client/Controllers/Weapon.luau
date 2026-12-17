@@ -25,7 +25,7 @@ local Effects = require(script.Parent.Effects)
 local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
 local Projectiles = require(script.Parent.Projectiles)
-local VueRig = require(script.Parent.VueRig)
+local VueRig = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("Vue"))
 
 local remotes = {
 	Fire = Net.get("Fire"),
@@ -1161,6 +1161,11 @@ local function onShotFx(shooter: Model?, from: Vector3, to: Vector3, id: string,
 end
 
 function Weapon.init()
+	VueRig.configurer({
+		jouerSon = function(nom: string)
+			Sound.play(nom, nil, 0.03)
+		end,
+	})
 	LocalCharacter.Changed:Connect(function()
 		resetScope()
 		readyAt = 0
