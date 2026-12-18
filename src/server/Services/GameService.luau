@@ -1182,6 +1182,23 @@ function GameService.init()
 	PartyService.init()
 	CharacterService.startLobbyHolster()
 	Matchmaking.init()
+	-- Menu B : quitter la partie en cours et revenir au port (un bot prend la place).
+	MetaService.register("LeaveMatch", function(player: Player)
+		if not player:GetAttribute("InMatch") then
+			return false, "Tu n'es pas en partie"
+		end
+		state.activity[player] = nil
+		player:SetAttribute("InMatch", false)
+		player:SetAttribute("Ready", false)
+		player:SetAttribute("RespawnAt", nil)
+		state.respawns[player] = nil
+		ProgressionService.forfeit(player)
+		if not (Places.role() == "match" and Matchmaking.toLobby(player)) then
+			task.spawn(spawnInLobby, player)
+		end
+		task.defer(refillBots)
+		return true, "Retour au port"
+	end)
 	MetaService.register("PartyInvite", PartyService.invite)
 	MetaService.register("PartyAccept", PartyService.accept)
 	MetaService.register("PartyDecline", PartyService.decline)
