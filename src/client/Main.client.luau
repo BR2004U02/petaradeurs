@@ -20,6 +20,7 @@ end
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
+local Catalog = require(Shared.Catalog)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 -- Réglages publiés depuis l'Atelier, posés sur Config avant que le jeu ne s'en serve.
@@ -38,6 +39,7 @@ local Social = require(Controllers.Social)
 local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
 local Cursor = require(Controllers.Cursor)
+local LobbyCamera = require(Controllers.LobbyCamera)
 
 local player = Players.LocalPlayer
 
@@ -70,6 +72,8 @@ local function chooseClass(id: string)
 		end
 	end
 end
+
+Menu.onChooseClass = chooseClass
 
 local function setReady(ready: boolean)
 	remotes.SetReady:FireServer(ready)
@@ -109,6 +113,7 @@ Weapon.init()
 Ability.init()
 Projectiles.init()
 Cursor.init()
+LobbyCamera.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
@@ -175,12 +180,24 @@ end)
 -- Événements serveur
 ----------------------------------------------------------------------
 Net.get("KillFeed").OnClientEvent:Connect(Hud.killFeed)
+Net.get("KillReward").OnClientEvent:Connect(function(reward: { [string]: any })
+	Hud.killReward(reward)
+	-- Un son qui monte avec la série : double, triple…
+	if (reward.multi or 1) >= 2 or reward.streak or reward.revenge then
+		Sound.play("Kill", nil, 0.05, 1 + 0.12 * math.min((reward.multi or 1) - 1, 4))
+	end
+end)
 Net.get("Notify").OnClientEvent:Connect(Hud.notify)
 Net.get("MatchResults").OnClientEvent:Connect(Hud.showResults)
 
-Net.get("DeathFx").OnClientEvent:Connect(function(position: Vector3, direction: Vector3)
-	-- Kill : nuage de confettis projeté dans la direction du tir
-	Effects.confetti(position, direction, 28, 34)
+Net.get("DeathFx").OnClientEvent:Connect(function(position: Vector3, direction: Vector3, effectId: string?)
+	-- Kill : l'effet d'élimination du tireur, sinon un nuage de confettis dans la direction du tir
+	local effect = Catalog.get(effectId)
+	if effect and effect.Kind == "Effet" then
+		Effects.killEffect(effect, position, direction)
+	else
+		Effects.confetti(position, direction, 28, 34)
+	end
 	Effects.puff(position, 2.5)
 	Sound.play("Hurt", nil, 0.2)
 end)

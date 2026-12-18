@@ -26,6 +26,7 @@ local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
 local Projectiles = require(script.Parent.Projectiles)
 local VueRig = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("Vue"))
+local LobbyCamera = require(script.Parent.LobbyCamera)
 
 local remotes = {
 	Fire = Net.get("Fire"),
@@ -641,14 +642,24 @@ local function updateViewmodel(dt: number)
 		-- animations ; on ne fait que le placer devant la caméra.
 		VueRig.pose(rig, camera.CFrame * anchor * sprintPose * bob * dip)
 		VueRig.setReloading(rig, reload ~= nil, def.ReloadTime * (1 - (reload or 0)))
-		VueRig.setHidden(rig, not alive or (def.Kind == "Charge" and aim > 0.9))
+		VueRig.setHidden(
+			rig,
+			not alive
+				or (def.Kind == "Charge" and aim > 0.9)
+				or not LobbyCamera.weaponAllowed()
+				or LobbyCamera.thirdPerson()
+		)
 		lastBase = VueRig.weaponFrame(rig)
 		return
 	end
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
 	lastBase = base
 	-- Dans la lunette, l'arme disparaît : on regarde par l'overlay.
-	local hidden = not alive or (def.Kind == "Charge" and aim > 0.9)
+	-- Au lobby hors du stand de tir, ou en 3e personne (LobbyCamera), l'arme se cache aussi.
+	local hidden = not alive
+		or (def.Kind == "Charge" and aim > 0.9)
+		or not LobbyCamera.weaponAllowed()
+		or LobbyCamera.thirdPerson()
 	for _, part in vmParts do
 		local offset = part:GetAttribute("Offset")
 		if typeof(offset) == "CFrame" then
@@ -796,7 +807,7 @@ local function shoot(charge: number?, extraSpread: number?)
 	if result then
 		if target then
 			Effects.flash(target)
-			Effects.confetti(hitPos, -direction, if def.Kind == "Charge" then 10 else 3, 12)
+			Effects.puff(hitPos, if def.Kind == "Charge" then 1.4 else 0.6)
 			Hud.hitmarker(if headshot then "head" else "hit")
 		else
 			Effects.impact(hitPos, result.Normal)
@@ -914,7 +925,7 @@ local function currentAmmo(def): number?
 end
 
 local function canShoot(): boolean
-	return LocalCharacter.alive() and Movement.canFire() and not Hud.menuOpen()
+	return LocalCharacter.alive() and Movement.canFire() and not Hud.menuOpen() and LobbyCamera.weaponAllowed()
 end
 
 ----------------------------------------------------------------------
@@ -1048,7 +1059,7 @@ local function updateFiring(dt: number)
 				shoot(nil)
 			end
 		end
-		if loaded then
+		if loaded and LobbyCamera.weaponAllowed() then
 			Hud.setAmmo(if reloading then "Recharge…" else string.format("%d / %d", ammo or loaded, def.Magazine))
 		else
 			Hud.setAmmo(nil)
@@ -1062,7 +1073,13 @@ function Weapon.melee()
 	local meleeId = LocalCharacter.class().Melee
 	local def = meleeId and Config.Weapons[meleeId]
 	local t = os.clock()
-	if not def or t < meleeReadyAt or not LocalCharacter.alive() or Hud.menuOpen() then
+	if
+		not def
+		or t < meleeReadyAt
+		or not LocalCharacter.alive()
+		or Hud.menuOpen()
+		or not LobbyCamera.weaponAllowed()
+	then
 		return
 	end
 	meleeReadyAt = t + def.Cooldown
@@ -1091,7 +1108,7 @@ function Weapon.melee()
 	end
 	if target and hitPos then
 		Effects.flash(target)
-		Effects.confetti(hitPos, direction, 8, 18)
+		Effects.puff(hitPos, 0.8) -- discret : l'effet d'élimination du Casier reste la vedette
 		Hud.hitmarker("hit")
 		Sound.play("Bonk", nil, 0.1)
 		viewKick += 0.3
@@ -1161,7 +1178,7 @@ local function onShotFx(shooter: Model?, from: Vector3, to: Vector3, id: string,
 	Effects.tracer(start, to, if isCharge then Color3.fromRGB(255, 250, 200) else nil, if isCharge then 0.25 else 0.12)
 	if hitModel then
 		Effects.flash(hitModel)
-		Effects.confetti(to, (to - start).Unit, 3, 10)
+		Effects.puff(to, 0.6)
 	else
 		Effects.impact(to, nil)
 	end

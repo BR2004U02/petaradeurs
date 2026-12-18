@@ -118,11 +118,74 @@ local function skinModel(item: any): Model
 	return posed(model)
 end
 
+-- Effet d'élimination : une gerbe figée de ses éléments (confettis, sardines, frites…).
+local function effectModel(item: any): Model
+	local model = Instance.new("Model")
+	local colors = item.Colors or { item.Color }
+	local style = item.Style
+	local rng = Random.new(#item.Id * 31 + 7) -- la même gerbe à chaque affichage
+	for i = 1, 14 do
+		local p = Instance.new("Part")
+		local size = Vector3.new(0.5, 0.08, 0.35)
+		local material = Enum.Material.SmoothPlastic
+		if style == "Bulles" then
+			p.Shape = Enum.PartType.Ball
+			size = Vector3.one * rng:NextNumber(0.4, 0.9)
+			material = Enum.Material.Glass
+			p.Transparency = 0.35
+		elseif style == "Sardines" then
+			size = Vector3.new(0.3, 0.25, 1)
+			material = Enum.Material.Foil
+		elseif style == "Frites" then
+			size = Vector3.new(0.2, 0.2, 1.1)
+		elseif style == "Etoiles" or style == "Artifice" then
+			size = Vector3.new(0.45, 0.45, 0.1)
+			material = Enum.Material.Neon
+		end
+		p.Size = size
+		p.Color = colors[(i - 1) % #colors + 1]
+		p.Material = material
+		local angle = i / 14 * math.pi * 2
+		local radius = rng:NextNumber(0.6, 1.8)
+		p.CFrame = CFrame.new(math.cos(angle) * radius, rng:NextNumber(-1, 1.2), math.sin(angle) * radius)
+			* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
+		anchor(p)
+		p.Parent = model
+	end
+	return model
+end
+
+-- Traînée : un ruban en arc, aux couleurs du dégradé.
+local function trailModel(item: any): Model
+	local model = Instance.new("Model")
+	local colors = item.Colors or { item.Color }
+	local segments = 12
+	for i = 1, segments do
+		local t = (i - 1) / (segments - 1)
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(0.35, 1.4 - t * 0.8, 0.5)
+		local index = math.clamp(math.floor(t * (#colors - 1) + 0.5) + 1, 1, #colors)
+		p.Color = colors[index]
+		p.Material = Enum.Material.Neon
+		p.Transparency = t * 0.6
+		local angle = t * math.pi * 0.9
+		p.CFrame = CFrame.new(math.cos(angle) * 2, math.sin(angle) * 0.8, math.sin(angle) * 1.4)
+			* CFrame.Angles(0, -angle, 0)
+		anchor(p)
+		p.Parent = model
+	end
+	return model
+end
+
 function ItemPreview.buildModel(item: any, weaponId: string?, skin: string?): Model
 	if item.Kind == "Chapeau" then
 		return hatModel(item)
 	elseif item.Kind == "Arme" then
 		return skinModel(item)
+	elseif item.Kind == "Effet" then
+		return effectModel(item)
+	elseif item.Kind == "Trainee" then
+		return trailModel(item)
 	end
 	return paintModel(item, weaponId, skin)
 end

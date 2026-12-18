@@ -636,6 +636,9 @@ Config.Progression = {
 		Capture = 15,
 		Title = 25,
 		FirstWinOfDay = 200,
+		MultiKill = 5, -- par élimination en plus dans une série rapide (Config.Highlights)
+		Streak = 10, -- à chaque palier de série annoncé
+		Revenge = 10, -- éliminer celui qui vient de nous éliminer
 	},
 	Coins = {
 		MatchComplete = 40,
@@ -688,6 +691,13 @@ Config.Debug = {
 ----------------------------------------------------------------------
 -- Mode Prise de chantier
 ----------------------------------------------------------------------
+-- Moments forts (étape 1 du rapport attractivité) : annonces et XP en bonus à chaque élimination.
+Config.Highlights = {
+	MultiKillWindow = 4, -- secondes entre deux éliminations pour une double, triple…
+	Streaks = { 3, 5, 8, 12 }, -- séries annoncées (éliminations sans mourir)
+	PodiumSize = 3, -- personnages de l'équipe gagnante sur le podium de fin
+}
+
 Config.Match = {
 	TeamSize = 4, -- 4 contre 4 pour le prototype (bots en complément)
 	ScoreToWin = 300,
@@ -784,7 +794,7 @@ Config.Economy = {
 		Epique = { Coins = 1500, Sardines = 300 },
 		Legendaire = { Sardines = 800 },
 	},
-	DailyOffers = 4, -- objets dans la boutique du jour (même boutique pour tous)
+	DailyOffers = 6, -- objets dans la boutique du jour (même boutique pour tous)
 	FeaturedDiscount = 0.2, -- remise sur la Vedette de la semaine
 	Missions = {
 		DailyCount = 3,
@@ -794,6 +804,31 @@ Config.Economy = {
 		ClassReward = { coins = 300, classXp = 600 },
 	},
 	MaxReceipts = 200, -- reçus d'achat gardés pour ne jamais créditer deux fois
+	FirstPurchaseBonus = true, -- chaque pack de Sardines rapporte le double à son premier achat
+}
+
+-- Caméra du lobby : 3e personne et pas d'arme pour voir sa tenue ; 1re personne et
+-- arme dans la zone du stand de tir ; en partie : 1re personne bloquée.
+Config.LobbyCamera = {
+	Enabled = true,
+	Zoom = 10, -- distance de départ (studs)
+	MinZoom = 4, -- molette : pas plus près (la 1re personne est pour le stand de tir)
+	MaxZoom = 16,
+	GlideTime = 0.4, -- secondes de glissade de la caméra en entrant / sortant du stand
+}
+
+-- Café du contremaître : XP de fin de partie multipliée pendant quelques minutes.
+-- S'achète en Robux (produit « Cafe ») ou en Sardines d'or ; la Trousse en donne aussi.
+Config.Boosts = {
+	Minutes = 30,
+	XpMultiplier = 2,
+	SardinePrice = 100,
+}
+
+-- Passes de jeu (achat unique, à vie). GamePassId = 0 : le bouton affiche « Bientôt ».
+-- À créer dans le Creator Dashboard (Monétisation > Passes) au prix indiqué.
+Config.GamePasses = {
+	{ Key = "CarteDuPort", Name = "Carte du Port VIP", Robux = 399, GamePassId = 0, CoinBonus = 0.1 },
 }
 
 -- Saison et passe de combat. À mettre à jour à chaque saison.
@@ -812,10 +847,16 @@ Config.Season = {
 Config.Products = {
 	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
 	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
-	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
-	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
-	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 3743612161 },
-	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
+	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte) ou "Boost" (café).
+	-- Les deux derniers produits sont à créer dans le Creator Dashboard (ProductId à remplir).
+	-- stylua: ignore start
+	{ Key = "Sardines100", Kind = "Sardines", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
+	{ Key = "Sardines550", Kind = "Sardines", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
+	{ Key = "Sardines1200", Kind = "Sardines", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 3743612161 },
+	{ Key = "Sardines2500", Kind = "Sardines", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
+	{ Key = "Trousse", Kind = "Trousse", Name = "Trousse de l'apprenti", Sardines = 400, Item = "CasquetteContremaitre", Boosts = 3, OncePerAccount = true, Robux = 99, ProductId = 0 },
+	{ Key = "Cafe", Kind = "Boost", Name = "Café du contremaître", Sardines = 0, Boosts = 1, Robux = 49, ProductId = 0 },
+	-- stylua: ignore end
 }
 
 ----------------------------------------------------------------------
@@ -1338,7 +1379,7 @@ Config.Atelier = {
 Config.Matchmaking = {
 	MaxPlayers = 8, -- humains par partie, = 2 x Match.TeamSize (les bots complètent)
 	MaxPartySize = 4, -- passera à 6 avec le 6 contre 6 (un groupe tient toujours dans une équipe)
-	MinWait = 45, -- secondes avant de lancer une partie incomplète avec des bots (design doc)
+	MinWait = 20, -- secondes avant de lancer une partie incomplète avec des bots (rapport attractivité)
 	PollInterval = 2,
 	QueueTtl = 60, -- une entrée de file non rafraîchie disparaît
 	AssignmentTtl = 60,

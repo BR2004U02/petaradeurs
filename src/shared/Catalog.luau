@@ -5,7 +5,8 @@
 	  restent, pour qu'on reconnaisse toujours la classe de loin) ;
 	- Peinture : couleur et matière de l'arme.
 	Les chapeaux sont faits de blocs en attendant les modèles de la passe artistique.
-	Source : "shop" (boutique), "pass" (passe de combat), "login" (connexion 7 jours).
+	Source : "shop" (boutique), "pass" (passe de combat), "login" (connexion 7 jours),
+	"trousse" (Trousse de l'apprenti).
 ]]
 
 local Config = require(script.Parent.Config)
@@ -24,13 +25,15 @@ export type HatPart = {
 export type Item = {
 	Id: string,
 	Name: string,
-	Kind: string, -- "Chapeau" | "Peinture"
+	Kind: string, -- "Chapeau" | "Peinture" | "Effet" | "Trainee"
 	Rarity: string, -- "Commun" | "PeuCommun" | "Rare" | "Epique" | "Legendaire"
 	Source: string,
 	Icon: string,
 	Color: Color3,
 	Material: string?,
 	Parts: { HatPart }?,
+	Style: string?, -- effet d'élimination : "Confettis", "Bulles", "Etoiles", "Sardines", "Frites", "Artifice"
+	Colors: { Color3 }?, -- effet d'élimination et traînée
 	Description: string?,
 	Order: number,
 }
@@ -54,7 +57,15 @@ Catalog.RarityColors = {
 -- Peu commun s'intercale sans décaler les rangs (remboursements, vedette).
 local RARITY_ORDER = { Commun = 1, PeuCommun = 1.5, Rare = 2, Epique = 3, Legendaire = 4 }
 
-Catalog.Kinds = { "Chapeau", "Peinture" }
+Catalog.Kinds = { "Chapeau", "Peinture", "Effet", "Trainee" }
+
+-- Nom affiché de chaque emplacement du Casier.
+Catalog.KindNames = {
+	Chapeau = "Chapeau",
+	Peinture = "Peinture",
+	Effet = "Effet d'élimination",
+	Trainee = "Traînée",
+}
 
 -- Petits raccourcis pour décrire les chapeaux
 local function up(y: number, x: number?, z: number?): CFrame
@@ -241,6 +252,13 @@ hat("ConeChantier", "Cône de chantier", "Rare", "shop", "🚧", {
 	{ size = Vector3.new(0.45, 1.0, 1.0), offset = up(1.15), color = rgb(250, 250, 250), shape = "Cylinder" },
 	{ size = Vector3.new(0.45, 0.65, 0.65), offset = up(1.6), color = rgb(255, 110, 20), shape = "Cylinder" },
 	{ size = Vector3.new(0.1, 1.9, 1.9), offset = up(0.48), color = rgb(255, 110, 20), shape = "Cylinder" },
+})
+-- Exclusive à la Trousse de l'apprenti (jamais en boutique).
+hat("CasquetteContremaitre", "Casquette du contremaître", "Rare", "trousse", "🧢", {
+	{ size = Vector3.new(1.45, 0.75, 1.45), offset = at(0, 0.5, 0), color = rgb(255, 190, 30), shape = "Ball" },
+	{ size = Vector3.new(1.3, 0.12, 0.95), offset = at(0, 0.4, -0.8), color = rgb(255, 190, 30) },
+	{ size = Vector3.new(0.22, 1.5, 1.5), offset = up(0.38), color = rgb(40, 40, 45), shape = "Cylinder" },
+	{ size = Vector3.new(0.5, 0.3, 0.06), offset = at(0, 0.62, -0.72), color = rgb(250, 250, 250) },
 })
 hat("CasquetteHelice", "Casquette à hélice", "Rare", "shop", "🚁", {
 	{ size = Vector3.new(1.4, 0.8, 1.4), offset = at(0, 0.55, 0), color = rgb(240, 60, 60), shape = "Ball" },
@@ -480,6 +498,7 @@ local DESCRIPTIONS: { [string]: string } = {
 	CasqueScaphandre = "Étanche, lourd, et très élégant.",
 	CouronneCorail = "Remontée du fond du port, perle par perle.",
 	CasqueApprenti = "Le premier casque de toute carrière qui pétarade.",
+	CasquetteContremaitre = "La casquette des apprentis qui ont tout compris dès le premier jour.",
 	BobPecheur = "Porte-bonheur pour la pêche aux sardines.",
 	RougePompier = "Le rouge qui va plus vite.",
 	VertPomme = "Acidulé à souhait.",
@@ -518,6 +537,106 @@ Catalog.MaterialNames = {
 	Grass = "Mousse",
 	Glass = "Verre",
 }
+
+----------------------------------------------------------------------
+-- Effets d'élimination et traînées (rapport attractivité, étape 2)
+-- Effet : ce que voit tout le monde quand on élimine quelqu'un.
+-- Traînée : ruban derrière le personnage quand il bouge (sauts, tyrolienne).
+----------------------------------------------------------------------
+local function effect(id: string, name: string, rarity: string, icon: string, style: string, colors: { Color3 })
+	local item: Item = {
+		Id = id,
+		Name = name,
+		Kind = "Effet",
+		Rarity = rarity,
+		Source = "shop",
+		Icon = icon,
+		Color = colors[1],
+		Style = style,
+		Colors = colors,
+		Order = #items + 1,
+	}
+	table.insert(items, item)
+	byId[id] = item
+end
+
+local function trail(id: string, name: string, rarity: string, icon: string, colors: { Color3 })
+	local item: Item = {
+		Id = id,
+		Name = name,
+		Kind = "Trainee",
+		Rarity = rarity,
+		Source = "shop",
+		Icon = icon,
+		Color = colors[1],
+		Colors = colors,
+		Order = #items + 1,
+	}
+	table.insert(items, item)
+	byId[id] = item
+end
+
+Catalog.EffectStyles = { "Confettis", "Bulles", "Etoiles", "Sardines", "Frites", "Artifice" }
+
+effect("EffetBulles", "Bulles de savon", "Commun", "🫧", "Bulles", { rgb(200, 235, 255), rgb(255, 255, 255) })
+effect("EffetConfettis", "Confettis de fanfare", "Rare", "🎊", "Confettis", {
+	rgb(230, 60, 60),
+	rgb(255, 214, 40),
+	rgb(60, 160, 240),
+})
+effect("EffetEtoiles", "Étoiles filantes", "Rare", "⭐", "Etoiles", { rgb(255, 220, 80), rgb(255, 255, 200) })
+effect("EffetSardines", "Pluie de sardines", "Epique", "🐟", "Sardines", { rgb(170, 190, 210), rgb(90, 110, 140) })
+effect("EffetFrites", "Frites volantes", "Epique", "🍟", "Frites", { rgb(250, 200, 70), rgb(230, 40, 40) })
+effect("EffetAbysses", "Bulles des abysses", "Epique", "🌊", "Bulles", { rgb(30, 60, 140), rgb(80, 200, 255) })
+effect("EffetArtifice", "Feu d'artifice", "Legendaire", "🎆", "Artifice", {
+	rgb(255, 80, 160),
+	rgb(80, 255, 200),
+	rgb(255, 230, 60),
+})
+
+trail("TraineeBulles", "Traînée de bulles", "Commun", "🫧", { rgb(200, 235, 255), rgb(255, 255, 255) })
+trail("TraineeFriture", "Fumée de friture", "Rare", "💨", { rgb(210, 200, 180), rgb(120, 110, 100) })
+trail("TraineeKetchup", "Ketchup-moutarde", "Rare", "🌭", { rgb(220, 30, 30), rgb(255, 210, 40) })
+trail("TraineeMaree", "Marée haute", "Epique", "🌊", { rgb(40, 120, 200), rgb(200, 240, 255) })
+trail("TraineeEtincelles", "Étincelles", "Epique", "✨", { rgb(255, 240, 120), rgb(255, 120, 20) })
+trail("TraineeArcEnCiel", "Arc-en-ciel", "Legendaire", "🌈", {
+	rgb(255, 60, 60),
+	rgb(255, 200, 40),
+	rgb(60, 200, 90),
+	rgb(60, 140, 255),
+	rgb(170, 80, 240),
+})
+
+local NEW_DESCRIPTIONS: { [string]: string } = {
+	EffetBulles = "Des bulles qui s'envolent en douceur.",
+	EffetConfettis = "Toute la fanfare fête ton élimination.",
+	EffetEtoiles = "Ta victime voit trente-six chandelles.",
+	EffetSardines = "Il pleut des sardines sur ta victime.",
+	EffetFrites = "Une barquette de frites qui explose.",
+	EffetAbysses = "Des bulles remontées du fond du port.",
+	EffetArtifice = "Une fusée, puis le bouquet final.",
+	TraineeBulles = "Un sillage de bulles derrière toi.",
+	TraineeFriture = "Ça sent la friterie quand tu passes.",
+	TraineeKetchup = "Rouge et jaune, comme un bon hot-dog.",
+	TraineeMaree = "La vague te suit partout.",
+	TraineeEtincelles = "Tu fais des étincelles, au sens propre.",
+	TraineeArcEnCiel = "Tous les regards sont sur toi.",
+}
+for id, text in NEW_DESCRIPTIONS do
+	byId[id].Description = text
+end
+
+-- Dégradé d'une liste de couleurs (traînées, aperçus).
+function Catalog.colorSequence(colors: { Color3 }): ColorSequence
+	if #colors == 1 then
+		return ColorSequence.new(colors[1])
+	end
+	local keys = {}
+	for i, color in colors do
+		table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), color))
+	end
+	return ColorSequence.new(keys)
+end
 
 ----------------------------------------------------------------------
 -- API

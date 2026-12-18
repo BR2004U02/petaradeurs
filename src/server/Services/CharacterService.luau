@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Catalog = require(Shared.Catalog)
 local WeaponModels = require(Shared.WeaponModels)
 local Combatants = require(script.Parent.Combatants)
 
@@ -267,6 +268,36 @@ local function dress(model: Model, className: string, team: string, look: { [str
 			weld(part, head, spec.offset)
 		end
 	end
+	-- Traînée du Casier : un ruban qui suit le personnage quand il bouge.
+	for _, name in { "TraineeHaut", "TraineeBas" } do
+		local old = root:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local trailItem = look and look.Trainee
+	if trailItem and trailItem.Colors then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TraineeHaut"
+		a0.Position = Vector3.new(0, 0.9, 0.4)
+		a0.Parent = root
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TraineeBas"
+		a1.Position = Vector3.new(0, -0.9, 0.4)
+		a1.Parent = root
+		local ribbon = Instance.new("Trail")
+		ribbon.Name = "Trainee"
+		ribbon.Attachment0 = a0
+		ribbon.Attachment1 = a1
+		ribbon.Color = Catalog.colorSequence(trailItem.Colors)
+		ribbon.Transparency = NumberSequence.new(0.15, 1)
+		ribbon.Lifetime = 0.6
+		ribbon.MinLength = 0.2
+		ribbon.LightEmission = 0.35
+		ribbon.FaceCamera = true
+		ribbon.Parent = gear
+	end
+
 	model:SetAttribute("DressClass", className)
 	model:SetAttribute("DressTeam", team)
 
@@ -564,6 +595,59 @@ function CharacterService.ragdoll(model: Model, direction: Vector3)
 		end
 		if model.Parent then
 			model:Destroy()
+		end
+	end)
+end
+
+----------------------------------------------------------------------
+-- Lobby : l'arme est rangée (invisible pour tous) hors du stand de tir
+----------------------------------------------------------------------
+local function inShootingRange(position: Vector3): boolean
+	local zone = workspace:FindFirstChild("ZoneStandTir", true)
+	if not zone or not zone:IsA("BasePart") then
+		return false
+	end
+	local p = zone.CFrame:PointToObjectSpace(position)
+	local half = zone.Size / 2
+	return math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z
+end
+
+local function setWeaponHidden(character: Model, hidden: boolean)
+	local gear = character:FindFirstChild("Gear")
+	local gun = gear and gear:FindFirstChild("Arme")
+	if not gun then
+		return
+	end
+	for _, part in gun:GetDescendants() do
+		if part:IsA("BasePart") then
+			local base = part:GetAttribute("BaseTransparency")
+			if base == nil then
+				base = part.Transparency
+				part:SetAttribute("BaseTransparency", base)
+			end
+			local want = if hidden then 1 else base
+			if part.Transparency ~= want then
+				part.Transparency = want
+			end
+		end
+	end
+end
+
+-- Toutes les 0,2 s : au lobby, l'arme n'est visible que dans la zone du stand de tir.
+function CharacterService.startLobbyHolster()
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if Config.LobbyCamera.Enabled then
+				for _, player in Players:GetPlayers() do
+					local character = player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					if character and root and root:IsA("BasePart") then
+						local hidden = not player:GetAttribute("InMatch") and not inShootingRange(root.Position)
+						setWeaponHidden(character, hidden)
+					end
+				end
+			end
 		end
 	end)
 end

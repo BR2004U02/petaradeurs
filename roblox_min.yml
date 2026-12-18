@@ -12,6 +12,7 @@ globals:
   CFrame: { any: true }
   Color3: { any: true }
   ColorSequence: { any: true }
+  ColorSequenceKeypoint: { any: true }
   NumberSequence: { any: true }
   NumberRange: { any: true }
   UDim: { any: true }

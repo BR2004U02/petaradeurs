@@ -66,6 +66,7 @@ local SOURCE_LABELS = {
 	pass = "Passe de combat",
 	login = "Connexion 7 jours",
 	onboarding = "Offert au premier pas",
+	trousse = "Trousse de l'apprenti",
 }
 
 local profile: any = nil
@@ -78,6 +79,7 @@ local tabButtons: { [string]: TextButton } = {}
 local currentTab = "Casier"
 local casierClass: string? = nil
 local casierKind = "Chapeau" -- Casier : sorte d'objet affichée dans la grille
+local DEFAULT_LOOK: { [string]: { scene: string, text: string } }
 local casierPick: { [string]: string } = {} -- Casier : objet choisi par sorte ("" = d'origine)
 local armurerieClass: string? = nil
 local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par arme
@@ -166,19 +168,23 @@ local function request(action: string, ...: any)
 	end)
 end
 
-local function priceOf(productId: number): string
-	local price = productPrices[productId]
+local function priceOf(productId: number, isPass: boolean?): string
+	local key = if isPass then -productId else productId -- passes et produits dans le même cache
+	local price = productPrices[key]
 	if price then
 		return "R$ " .. price
 	end
-	if productPrices[productId] == nil then
-		productPrices[productId] = false :: any
+	if productPrices[key] == nil then
+		productPrices[key] = false :: any
 		task.spawn(function()
 			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfo(productId, Enum.InfoType.Product)
+				return MarketplaceService:GetProductInfo(
+					productId,
+					if isPass then Enum.InfoType.GamePass else Enum.InfoType.Product
+				)
 			end)
 			if ok and info and info.PriceInRobux then
-				productPrices[productId] = info.PriceInRobux
+				productPrices[key] = info.PriceInRobux
 				Menu.render()
 			end
 		end)
@@ -334,9 +340,20 @@ local function sourceText(item: any): string
 	return SOURCE_LABELS[item.Source] or ""
 end
 
+-- Ce qu'on porte quand un emplacement du Casier est laissé « d'origine ».
+DEFAULT_LOOK = {
+	Chapeau = {
+		scene = "Couvre-chef de la classe",
+		text = "Le couvre-chef de base de la classe, reconnaissable de loin.",
+	},
+	Peinture = { scene = "Couleur de ton équipe", text = "L'arme prend la couleur de ton équipe." },
+	Effet = { scene = "Confettis d'origine", text = "Un nuage de confettis à chaque élimination." },
+	Trainee = { scene = "Aucune traînée", text = "Rien ne te suit quand tu bouges." },
+}
+
 -- « Épique · Chapeau » ou « Rare · Peinture · Bois »
 local function kindLine(item: any): string
-	local line = Catalog.RarityNames[item.Rarity] .. " · " .. item.Kind
+	local line = Catalog.RarityNames[item.Rarity] .. " · " .. (Catalog.KindNames[item.Kind] or item.Kind)
 	if item.Material and Catalog.MaterialNames[item.Material] then
 		line ..= " · " .. Catalog.MaterialNames[item.Material]
 	end
@@ -504,6 +521,19 @@ local function renderCasier()
 		end)
 		b.Name = id
 	end
+	-- Changer de classe sans quitter le Casier (lobby compris).
+	local playing = (player:GetAttribute("PendingClass") or player:GetAttribute("Class")) :: string?
+	local isPlaying = playing == classId
+	smallButton(left, if isPlaying then "✔ Classe jouée" else "Changer", if isPlaying then GREY else GREEN, {
+		LayoutOrder = #classes + 1,
+		Size = UDim2.new(1, -6, 0, 40),
+	}, function()
+		if not isPlaying and Menu.onChooseClass then
+			Menu.onChooseClass(classId)
+			showToast("Tu joues maintenant " .. Config.Classes[classId].DisplayName, true)
+			Menu.render()
+		end
+	end)
 
 	-- Objet choisi dans la grille (par défaut : celui qui est porté)
 	local picked = casierPick[kind]
@@ -512,19 +542,18 @@ local function renderCasier()
 	end
 	local pickedItem = Catalog.get(picked)
 
-	-- Colonne du milieu : les deux emplacements, puis la grille
+	-- Colonne du milieu : les emplacements (deux par ligne), puis la grille
 	local mid = ui.frame(content, {
 		Position = UDim2.fromOffset(158, 0),
 		Size = UDim2.new(0, 400, 1, 0),
 		BackgroundTransparency = 1,
 	})
-	local share = 1 / #CASIER_KINDS
 	for k, slotKind in CASIER_KINDS do
 		local on = slotKind == kind
 		local current = Catalog.get(loadout[slotKind])
 		local slot = smallButton(mid, "", if on then INK else WHITE, {
-			Position = UDim2.new((k - 1) * share, if k == 1 then 3 else 5, 0, 3),
-			Size = UDim2.new(share, -8, 0, 60),
+			Position = UDim2.new(((k - 1) % 2) * 0.5, if k % 2 == 1 then 3 else 5, 0, 3 + math.floor((k - 1) / 2) * 64),
+			Size = UDim2.new(0.5, -8, 0, 60),
 		}, function()
 			casierKind = slotKind
 			Menu.render()
@@ -547,7 +576,7 @@ local function renderCasier()
 		fixedText(slot, {
 			Position = UDim2.fromOffset(60, 2),
 			Size = UDim2.new(1, -64, 0, 16),
-			Text = if slotKind == "Chapeau" then "Chapeau" else "Peinture",
+			Text = Catalog.KindNames[slotKind] or slotKind,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = if on then Color3.fromRGB(200, 195, 205) else GREY_TEXT,
 		}, 12)
@@ -563,8 +592,8 @@ local function renderCasier()
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Objets"
-	scroll.Position = UDim2.fromOffset(0, 72)
-	scroll.Size = UDim2.new(1, 0, 1, -72)
+	scroll.Position = UDim2.fromOffset(0, 136)
+	scroll.Size = UDim2.new(1, 0, 1, -136)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
@@ -656,19 +685,10 @@ local function renderCasier()
 	if not pickedItem then
 		fixedText(detail:FindFirstChild("Scene") :: Instance, {
 			Size = UDim2.fromScale(1, 1),
-			Text = if kind == "Chapeau" then "Couvre-chef de la classe" else "Couleur de ton équipe",
+			Text = DEFAULT_LOOK[kind].scene,
 			TextColor3 = GREY_TEXT,
 		}, 16)
-		detailTexts(
-			detail,
-			214,
-			"D'origine",
-			if kind == "Chapeau" then "Chapeau" else "Peinture",
-			GREY_TEXT,
-			if kind == "Chapeau"
-				then "Le couvre-chef de base de la classe, reconnaissable de loin."
-				else "L'arme prend la couleur de ton équipe."
-		)
+		detailTexts(detail, 214, "D'origine", Catalog.KindNames[kind] or kind, GREY_TEXT, DEFAULT_LOOK[kind].text)
 		local worn = loadout[kind] == nil
 		smallButton(detail, if worn then "✔ Porté" else "Remettre", if worn then GREEN else YELLOW, cta, function()
 			if not worn then
@@ -1265,11 +1285,11 @@ local function renderBoutique()
 		end
 	end
 
-	-- Packs de Sardines d'or
+	-- Packs de Sardines d'or et offres (Trousse, Café, Carte du Port)
 	fixedText(right, {
 		Position = UDim2.fromOffset(0, 314),
 		Size = UDim2.new(0.5, 0, 0, 20),
-		Text = "Sardines d'or",
+		Text = "Sardines d'or et offres",
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, 16)
 	fixedText(right, {
@@ -1280,48 +1300,158 @@ local function renderBoutique()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = GREY_TEXT,
 	}, 12)
-	local packs = ui.frame(right, {
-		Position = UDim2.fromOffset(3, 338),
-		Size = UDim2.new(1, -6, 1, -340),
-		BackgroundTransparency = 1,
-	})
+	local packs = Instance.new("ScrollingFrame")
+	packs.Name = "Packs"
+	packs.Position = UDim2.fromOffset(0, 336)
+	packs.Size = UDim2.new(1, 0, 1, -336)
+	packs.BackgroundTransparency = 1
+	packs.BorderSizePixel = 0
+	packs.ScrollBarThickness = 6
+	packs.ScrollBarImageColor3 = INK
+	packs.ScrollingDirection = Enum.ScrollingDirection.Y
+	packs.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	packs.CanvasSize = UDim2.new()
+	packs.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	packs.Parent = right
+	local packsPad = Instance.new("UIPadding")
+	packsPad.PaddingTop = UDim.new(0, 3)
+	packsPad.PaddingBottom = UDim.new(0, 3)
+	packsPad.PaddingLeft = UDim.new(0, 3)
+	packsPad.PaddingRight = UDim.new(0, 3)
+	packsPad.Parent = packs
 	local packGrid = Instance.new("UIGridLayout")
 	packGrid.CellSize = UDim2.new(0.5, -4, 0, 40)
 	packGrid.CellPadding = UDim2.fromOffset(8, 8)
 	packGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	packGrid.Parent = packs
-	for i, product in Config.Products do
-		local c = card(packs, { LayoutOrder = i, BackgroundColor3 = Color3.fromRGB(225, 240, 255) })
-		amount(c, product.Sardines, "Sardines", 17, {
-			Position = UDim2.fromOffset(8, 0),
-			Size = UDim2.new(0, 70, 1, 0),
-			HorizontalAlignment = Enum.HorizontalAlignment.Left,
-		})
-		fixedText(c, {
-			Position = UDim2.fromOffset(84, 0),
-			Size = UDim2.new(1, -176, 1, 0),
-			Text = product.Name,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = GREY_TEXT,
-		}, 12)
-		local configured = product.ProductId ~= 0
-		smallButton(
+
+	local BLUE_CARD = Color3.fromRGB(225, 240, 255)
+	local OFFER_CARD = Color3.fromRGB(255, 240, 205)
+	local function buyButton(c: Instance, text: string, color: Color3, onClick: () -> ())
+		smallButton(c, text, color, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -5, 0.5, 0),
+			Size = UDim2.fromOffset(82, 30),
+		}, onClick)
+	end
+	local function robuxButton(c: Instance, id: number, isPass: boolean?)
+		local configured = id ~= 0
+		buyButton(
 			c,
-			if configured then priceOf(product.ProductId) else "Bientôt",
+			if configured then priceOf(id, isPass) else "Bientôt",
 			if configured then GREEN else GREY,
-			{
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -5, 0.5, 0),
-				Size = UDim2.fromOffset(82, 30),
-			},
 			function()
-				if configured then
-					MarketplaceService:PromptProductPurchase(player, product.ProductId)
+				if not configured then
+					showToast("Cette offre arrive bientôt", false)
+				elseif isPass then
+					MarketplaceService:PromptGamePassPurchase(player, id)
 				else
-					showToast("Les packs arrivent bientôt", false)
+					MarketplaceService:PromptProductPurchase(player, id)
 				end
 			end
 		)
+	end
+	-- Carte d'offre : titre, ligne grise (ou minuteur), bouton à droite.
+	local function offerCard(order: number, title: string, sub: string | () -> string): Frame
+		local c = card(packs, { LayoutOrder = order, BackgroundColor3 = OFFER_CARD })
+		fixedText(c, {
+			Position = UDim2.fromOffset(8, 2),
+			Size = UDim2.new(1, -100, 0, 20),
+			Text = title,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 13)
+		local line = fixedText(c, {
+			Position = UDim2.fromOffset(8, 20),
+			Size = UDim2.new(1, -100, 0, 16),
+			Text = "",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = GREY_TEXT,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 11)
+		if typeof(sub) == "function" then
+			addTimer(line, sub)
+		else
+			line.Text = sub
+		end
+		return c
+	end
+
+	local firstPacks = profile.firstPacks or {}
+	local bought = profile.bought or {}
+	local boosts = profile.boosts or { stock = 0, left = 0 }
+	local passes = profile.passes or {}
+	local order = 0
+	for _, product in Config.Products do
+		order += 1
+		local kind = product.Kind or "Sardines"
+		if kind == "Sardines" then
+			local double = Config.Economy.FirstPurchaseBonus and not firstPacks[product.Key]
+			local c = card(packs, { LayoutOrder = order, BackgroundColor3 = BLUE_CARD })
+			amount(c, if double then product.Sardines * 2 else product.Sardines, "Sardines", 17, {
+				Position = UDim2.fromOffset(8, 0),
+				Size = UDim2.new(0, 70, 1, 0),
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			})
+			fixedText(c, {
+				Position = UDim2.fromOffset(84, 0),
+				Size = UDim2.new(1, -176, 1, 0),
+				Text = if double then "x2 au 1er achat !" else product.Name,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = if double then GREEN_DARK else GREY_TEXT,
+			}, 12)
+			robuxButton(c, product.ProductId)
+		elseif kind == "Trousse" and not (product.OncePerAccount and bought[product.Key]) then
+			local c = offerCard(
+				order - 100, -- l'offre de bienvenue passe en premier
+				product.Name,
+				string.format("%d Sardines + casquette + %d cafés", product.Sardines or 0, product.Boosts or 0)
+			)
+			robuxButton(c, product.ProductId)
+		elseif kind == "Boost" then
+			local c = offerCard(
+				order,
+				product.Name,
+				string.format("XP x%d pendant %d min", Config.Boosts.XpMultiplier, Config.Boosts.Minutes)
+			)
+			robuxButton(c, product.ProductId)
+		end
+	end
+	-- Café payé en Sardines d'or, et réserve de cafés.
+	order += 1
+	local cafe = offerCard(order, "Café en Sardines", "XP x" .. Config.Boosts.XpMultiplier .. " tout de suite")
+	buyButton(cafe, "🐟 " .. Config.Boosts.SardinePrice, YELLOW, function()
+		request("BuyBoost")
+	end)
+	order += 1
+	local boostEnd = profile.boostEnd or 0
+	local reserve = offerCard(order, string.format("Mes cafés : %d", boosts.stock), function()
+		local left = boostEnd - os.clock()
+		if left > 0 then
+			return "En cours : encore " .. Clock.format(left)
+		end
+		return "Aucun café en cours"
+	end)
+	if boosts.stock > 0 then
+		buyButton(reserve, "Boire", GREEN, function()
+			request("UseBoost")
+		end)
+	end
+	for _, pass in Config.GamePasses do
+		order += 1
+		local owned = passes[pass.Key] == true
+		local c = offerCard(
+			order,
+			pass.Name,
+			if owned
+				then "Active à vie ✔"
+				else "+" .. math.floor(pass.CoinBonus * 100 + 0.5) .. " % de Pièces, à vie"
+		)
+		if not owned then
+			robuxButton(c, pass.GamePassId, true)
+		end
 	end
 end
 
@@ -2171,6 +2301,9 @@ local function updateScale(scale: UIScale)
 	scale.Scale = math.min(1, (viewport.X - 20) / 880, (viewport.Y - 20) / 560)
 end
 
+-- Branché par Main : change la classe jouée (bouton « Changer » du Casier).
+Menu.onChooseClass = nil :: ((string) -> ())?
+
 function Menu.init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "PetaradeursMenu"
@@ -2255,6 +2388,7 @@ function Menu.init()
 	Net.get("Profile").OnClientEvent:Connect(function(newProfile: any)
 		local before = profile
 		profile = newProfile
+		newProfile.boostEnd = os.clock() + (if newProfile.boosts then newProfile.boosts.left else 0)
 		if newProfile.settings then
 			Settings.apply(newProfile.settings)
 		end

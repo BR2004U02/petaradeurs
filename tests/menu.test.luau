@@ -133,7 +133,7 @@ local Catalog = H.load("shared", "Catalog")
 local profile = {
 	coins = 1250,
 	sardines = 340,
-	owned = { CornetFrites = true, Lave = true, Beret = true },
+	owned = { CornetFrites = true, Lave = true, Beret = true, EffetSardines = true },
 	equipped = { Pistonneur = { Chapeau = "CornetFrites", Peinture = "Lave" } },
 	shop = { featured = "CornetFrites", offers = { "ConeChantier", "CouronneCarton", "HautDeFormeOr", "NoirMat" } },
 	pass = { tier = 3, premium = false, xp = 0 },
@@ -145,13 +145,15 @@ local function run(name, fn)
 	check(ok2, name .. " : " .. tostring(err))
 	check(#content:GetDescendants() > 20, name .. " : écran vide")
 end
--- Les peintures ont quitté le Casier (coloris à l'Armurerie) : le Casier retombe sur les chapeaux.
-for _, kind in { "Chapeau", "Peinture" } do
+-- Les peintures ont quitté le Casier (coloris à l'Armurerie) : le Casier retombe alors sur le 1er emplacement.
+for _, kind in { "Chapeau", "Peinture", "Effet", "Trainee" } do
 	Menu._t.kind(kind)
 	run("Casier " .. kind .. " (porté)", Menu._t.casier)
 	Menu._t.pick(kind, "")
 	run("Casier " .. kind .. " (d'origine)", Menu._t.casier)
-	for _, id in { "HautDeFormeOr", "Abysses", "CasqueApprenti", "Lave", "BobPecheur" } do
+	for _, id in
+		{ "HautDeFormeOr", "Abysses", "CasqueApprenti", "Lave", "BobPecheur", "EffetSardines", "TraineeArcEnCiel" }
+	do
 		if Catalog.get(id).Kind == kind then
 			Menu._t.pick(kind, id)
 			run("Casier " .. id, Menu._t.casier)

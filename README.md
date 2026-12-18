@@ -140,9 +140,16 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   Un skin est une fiche de `Config.WeaponSkins` ; un skin « Modele » se range dans
   `ReplicatedStorage.Assets.Armes.<Arme>.<Model>` et reste « bientôt » tant que ce
   modèle n'est pas importé.
-- **Boutique** : 4 objets du jour (les mêmes pour tous, changent à minuit UTC),
+- **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
-  **Sardines d'or** (produits développeur). Pas de caisse aléatoire.
+  **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).
+  Pas de caisse aléatoire. Offres en dessous des packs :
+  - **Trousse de l'apprenti** (99 R$, une fois par compte) : 400 Sardines, la
+    Casquette du contremaître (exclusive) et 3 cafés ;
+  - **Café du contremaître** : XP x2 pendant 30 min (49 R$, ou 100 Sardines) ; les
+    cafés en réserve se boivent quand on veut, le temps s'additionne (`Config.Boosts`) ;
+  - **Carte du Port VIP** (passe de jeu, 399 R$) : +10 % de Pièces en fin de partie,
+    à vie (`Config.GamePasses`).
   La fiche de gauche montre l'objet choisi en 3D avec ses prix ; la liste du jour
   à droite permet d'acheter directement.
 - **Missions** : 3 du jour, 3 de la semaine, une par classe (XP de classe),
@@ -155,9 +162,11 @@ Prix, remises, récompenses : `Config.Economy`. Saison : `Config.Season`
 (**à caler sur la date de sortie** : la date actuelle est une date de test).
 
 **Mettre en vente les packs de Sardines d'or** : dans le Creator Dashboard,
-Monetization > Developer Products, créer les 4 produits, fixer les prix en Robux,
-puis copier leurs ID dans `Config.Products` (`ProductId`). Tant qu'un ID vaut 0,
-le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
+Monetization > Developer Products, créer les produits, fixer les prix en Robux,
+puis copier leurs ID dans `Config.Products` (`ProductId`). Les 4 packs existent ;
+la Trousse (99 R$) et le Café (49 R$) sont encore à créer. La Carte du Port se crée
+dans Monetization > Passes, son ID va dans `Config.GamePasses` (`GamePassId`).
+Tant qu'un ID vaut 0, le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
 ne confirme l'achat à Roblox qu'après la sauvegarde.
 
 ## Groupes et matchmaking (jalon M5)
@@ -270,6 +279,21 @@ src/character/Health        Désactive la régénération automatique de Roblox
 marqueur), le serveur décide. Il vérifie la cadence (seau de jetons), l'origine
 du tir, la portée, la ligne de vue et la position passée de la cible (historique
 de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
+
+## Moments forts et écran de fin
+
+- **À chaque élimination** : « +10 XP » sous le viseur. Annonces et XP en bonus
+  (`Config.Highlights`, `Config.Progression.Xp`) : double, triple, quadruple
+  élimination (moins de 4 s entre deux), séries de 3, 5, 8 et 12 sans mourir,
+  revanche sur celui qui vient de nous éliminer, série stoppée.
+- **Écran de fin** : podium 3D avec les personnages de l'équipe gagnante (ou du
+  trio de tête en Mêlée générale) et leur équipement, puis les barres de niveau et
+  du passe qui se remplissent. « Rejouer » reste choisi par défaut.
+- **Attente avant les bots** : 20 s (`Config.Matchmaking.MinWait`).
+- **Casier, quatre emplacements par classe** : chapeau, peinture d'arme, effet
+  d'élimination (vu par tous quand on élimine quelqu'un : bulles, confettis, étoiles,
+  pluie de sardines, frites, feu d'artifice) et traînée (ruban qui suit le personnage).
+  Boutique du jour : 6 objets.
 
 ## Outils de playtest
 
@@ -404,3 +428,12 @@ joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. 
   décor (nom, carte, destructible, PV 100 par défaut, retour après destruction, taille du modèle
   3D, table de butin à venir). `StructureService` : les tirs et les explosions abîment les objets
   destructibles ; à 0 PV ils disparaissent puis reviennent après `RespawnTime` secondes.
+
+## Caméra du lobby
+
+Au lobby, caméra à la 3e personne et pas d'arme, pour voir sa tenue (chapeau,
+traînée, peinture). En passant la ligne jaune du **stand de tir** (zone invisible
+`ZoneStandTir` posée par `MapBuilder`), la caméra glisse jusqu'à la tête : 1re
+personne et arme en main ; elle ressort en glissant à la sortie. En partie :
+1re personne bloquée. Réglages : `Config.LobbyCamera`. Les impacts sur un ennemi
+sont un petit nuage discret : l'effet d'élimination du Casier reste la vedette.

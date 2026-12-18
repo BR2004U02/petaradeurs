@@ -172,6 +172,104 @@ function Effects.confetti(position: Vector3, direction: Vector3?, count: number?
 	end
 end
 
+-- Effets d'élimination du Casier (Shared.Catalog, sorte « Effet »).
+local function pick(colors: { Color3 }): Color3
+	return colors[math.random(1, #colors)]
+end
+
+local function fling(p: BasePart, push: Vector3, strength: number, life: number)
+	p.Anchored = false
+	p.CanCollide = true
+	p.Massless = true
+	p.Parent = fx
+	p.AssemblyLinearVelocity = push
+		+ Vector3.new(math.random() * 2 - 1, math.random() * 1.2 + 0.4, math.random() * 2 - 1) * strength
+	p.AssemblyAngularVelocity = Vector3.new(math.random(-15, 15), math.random(-15, 15), math.random(-15, 15))
+	Debris:AddItem(p, life + math.random() * 0.5)
+end
+
+function Effects.killEffect(item: any, position: Vector3, direction: Vector3?)
+	local colors = item.Colors or { item.Color or Color3.new(1, 1, 1) }
+	local style = item.Style
+	local scale = if Effects.lowQuality then 0.35 else 1
+	local push = (direction or Vector3.zero) * 12
+	if style == "Bulles" then
+		for _ = 1, math.ceil(14 * scale) do
+			local s = 0.5 + math.random() * 0.9
+			local ball = basicPart(Vector3.one * s, pick(colors))
+			ball.Shape = Enum.PartType.Ball
+			ball.Material = Enum.Material.Glass
+			ball.Transparency = 0.45
+			ball.CFrame =
+				CFrame.new(position + Vector3.new(math.random() * 3 - 1.5, math.random() * 2, math.random() * 3 - 1.5))
+			ball.Parent = fx
+			local rise = 2.5 + math.random() * 3
+			local tween = TweenService:Create(ball, TweenInfo.new(1.1 + math.random() * 0.5, Enum.EasingStyle.Sine), {
+				CFrame = ball.CFrame + Vector3.new(0, rise, 0),
+				Size = Vector3.one * s * 1.4,
+				Transparency = 1,
+			})
+			tween:Play()
+			Debris:AddItem(ball, 1.8)
+		end
+	elseif style == "Etoiles" then
+		for _ = 1, math.ceil(16 * scale) do
+			local star = basicPart(Vector3.new(0.6, 0.6, 0.12), pick(colors))
+			star.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(45))
+			fling(star, push, 26, 1.2)
+		end
+	elseif style == "Sardines" then
+		-- Une pluie de petits poissons argentés qui retombent sur la victime.
+		for _ = 1, math.ceil(12 * scale) do
+			local fish = basicPart(Vector3.new(0.35, 0.3, 1.1), pick(colors))
+			fish.Material = Enum.Material.Foil
+			fish.CFrame = CFrame.new(
+				position + Vector3.new(math.random() * 4 - 2, 5 + math.random() * 3, math.random() * 4 - 2)
+			) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+			fling(fish, Vector3.zero, 3, 1.8)
+		end
+	elseif style == "Frites" then
+		for _ = 1, math.ceil(16 * scale) do
+			local fry = basicPart(Vector3.new(0.22, 0.22, 1.2), colors[1])
+			fry.Material = Enum.Material.SmoothPlastic
+			fry.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+			fling(fry, push, 28, 1.6)
+		end
+		for _ = 1, math.ceil(5 * scale) do
+			local drop = basicPart(Vector3.one * 0.35, colors[2] or colors[1])
+			drop.Shape = Enum.PartType.Ball
+			drop.CFrame = CFrame.new(position)
+			fling(drop, push, 22, 1.2)
+		end
+	elseif style == "Artifice" then
+		-- Une fusée qui monte, puis éclate en étincelles de toutes les couleurs.
+		local rocket = basicPart(Vector3.one * 0.6, pick(colors))
+		rocket.Shape = Enum.PartType.Ball
+		rocket.CFrame = CFrame.new(position)
+		rocket.Parent = fx
+		local top = position + Vector3.new(0, 7, 0)
+		TweenService:Create(rocket, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(top),
+		}):Play()
+		Debris:AddItem(rocket, 0.45)
+		task.delay(0.4, function()
+			for _ = 1, math.ceil(26 * scale) do
+				local spark = basicPart(Vector3.one * 0.4, pick(colors))
+				spark.CFrame = CFrame.new(top)
+				fling(spark, Vector3.zero, 24, 1.1)
+			end
+		end)
+	else
+		-- Confettis aux couleurs de l'objet
+		for _ = 1, math.ceil(30 * scale) do
+			local p = basicPart(Vector3.new(0.5, 0.06, 0.35), pick(colors))
+			p.Material = Enum.Material.SmoothPlastic
+			p.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+			fling(p, push, 34, 1.6)
+		end
+	end
+end
+
 -- Petit nuage rond (double saut, Ruade)
 function Effects.puff(position: Vector3, size: number?)
 	local s = size or 2

@@ -274,3 +274,15 @@ code, avec l'attribut `Atelier` sur le Workspace), ouvrir dans Studio, puis
 **Publier sous > Partie > lieu « Atelier »**. Dans Studio, tester avec F5 : la
 banque vit en mémoire si les API ne sont pas ouvertes (bandeau orange).
 Quand l'ID du lieu est connu, le noter dans `Config.Places.Atelier`.
+
+### Une nouvelle sorte de cosmétique (ex. effet d'élimination, traînée)
+
+1. Ajouter la sorte à `Catalog.Kinds` et son nom à `Catalog.KindNames`, puis un
+   constructeur et les objets dans `src/shared/Catalog.luau` (avec leur description).
+2. Le serveur l'applique : apparence dans `CharacterService.dress` (lue dans
+   `ShopService.look`), ou effet envoyé aux clients (ex. `DeathFx` avec l'id de l'effet).
+3. Le client l'affiche : `Effects`, et l'aperçu 3D dans `ItemPreview.buildModel`.
+4. Casier : texte « d'origine » dans `DEFAULT_LOOK` (`Menu.luau`) ; ajouter la sorte
+   à la boucle de `tests/menu.test.luau`.
+5. Noms et descriptions traduits dans `Lang.EN`.
+

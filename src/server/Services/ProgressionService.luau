@@ -99,6 +99,12 @@ ProgressionService.xpBonus = function(_player: Player): (number, string?)
 	return 0, nil
 end
 
+-- Bonus de boutique (fractions d'XP et de Pièces, noms affichés), branché par ShopService :
+-- Café du contremaître et Carte du Port VIP.
+ProgressionService.shopBonus = function(_player: Player): (number, number, { string })
+	return 0, 0, {}
+end
+
 function ProgressionService.matchStarted()
 	tallies = {}
 end
@@ -115,6 +121,13 @@ end
 function ProgressionService.kill(player: Player)
 	tally(player).kills += 1
 	addXp(player, P.Xp.Kill)
+end
+
+-- XP en bonus d'un moment fort (double élimination, série, revanche).
+function ProgressionService.bonusXp(player: Player, amount: number)
+	if amount > 0 then
+		addXp(player, amount)
+	end
 end
 
 function ProgressionService.capture(player: Player)
@@ -163,6 +176,16 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				xp = math.floor(xp * (1 + bonus))
 				table.insert(bonuses, bonusName or ("+" .. math.floor(bonus * 100) .. " % d'XP"))
 			end
+			local shopXp, shopCoins, shopNames = ProgressionService.shopBonus(player)
+			if shopXp > 0 then
+				xp = math.floor(xp * (1 + shopXp))
+			end
+			if shopCoins > 0 then
+				coins = math.floor(coins * (1 + shopCoins))
+			end
+			for _, name in shopNames do
+				table.insert(bonuses, name)
+			end
 
 			local factor = ProgressionService.rewardMultiplier
 			if factor ~= 1 then
@@ -171,13 +194,16 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 			end
 
 			local before, after
+			local fracBefore, fracAfter = 0, 0
 			DataService.update(player, function(data)
 				if won and data.lastFirstWinDay ~= today then
 					data.lastFirstWinDay = today
 					xp += P.Xp.FirstWinOfDay
 					table.insert(bonuses, "Première victoire du jour")
 				end
-				before = Progression.levelFromXp(data.xp)
+				local intoBefore, needBefore
+				before, intoBefore, needBefore = Progression.levelFromXp(data.xp)
+				fracBefore = if needBefore > 0 then intoBefore / needBefore else 1
 				data.xp += xp
 				-- XP de classe : la part gagnée avec chaque classe, plus la participation pour la dernière jouée
 				local scaled = math.floor(t.xp * factor)
@@ -187,7 +213,9 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 					data.classXp[className] = (data.classXp[className] or 0) + math.floor(amount * factor)
 				end
 				data.classXp[last] = (data.classXp[last] or 0) + extra
-				after = Progression.levelFromXp(data.xp)
+				local intoAfter, needAfter
+				after, intoAfter, needAfter = Progression.levelFromXp(data.xp)
+				fracAfter = if needAfter > 0 then intoAfter / needAfter else 1
 				-- Prestige après le niveau 100 : retour au niveau 1 avec un badge.
 				if after >= P.MaxLevel then
 					data.prestige += 1
@@ -220,6 +248,8 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				coins = coins,
 				levelBefore = before,
 				levelAfter = after,
+				levelFracBefore = fracBefore, -- barre d'XP de l'écran de fin
+				levelFracAfter = fracAfter,
 				bonuses = bonuses,
 				unlocked = unlocked,
 				counted = played >= P.MinMatchTimeForReward,
