@@ -299,13 +299,13 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
 - **Profils de test dans Studio** (`Config.Debug.StudioProfile`, ou l'attribut texte
   « ProfilTest » de Workspace qui le remplace sans toucher au code) :
-  - `Complet` (par défaut) : niveau max avec tout débloqué : les classes (au niveau de
+  - `Complet` : niveau max avec tout débloqué : les classes (au niveau de
     classe max), tous les cosmétiques, le passe premium complet, 100 000 Pièces et
     100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), 5 cafés, tutoriel passé et
     onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
     partie finie fait passer un prestige de plus. Gardé en mémoire : la sauvegarde en
     ligne n'est ni lue ni modifiée ;
-  - `Nouveau` : un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel, onglets qui
+  - `Nouveau` (par défaut) : un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel, onglets qui
     s'allument), dans une sauvegarde à part (clé `u_<id>_studio_nouveau`) gardée d'une
     session à l'autre : on suit sa progression et son pouvoir d'achat sur plusieurs
     sessions. Il faut l'accès aux API dans Studio (Paramètres du jeu > Sécurité) ;

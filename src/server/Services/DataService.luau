@@ -131,10 +131,10 @@ function DataService.studioProfile(): string
 	if typeof(chosen) ~= "string" or chosen == "" then
 		chosen = Config.Debug.StudioProfile
 	end
-	if chosen == "Nouveau" or chosen == "NouveauZero" or chosen == "Reel" then
+	if chosen == "Complet" or chosen == "NouveauZero" or chosen == "Reel" then
 		return chosen
 	end
-	return "Complet"
+	return "Nouveau"
 end
 
 local function jobId(): string

@@ -682,7 +682,7 @@ Config.Debug = {
 	-- - "NouveauZero" : comme "Nouveau", mais on efface cette sauvegarde à part et on repart de zéro ;
 	-- - "Reel" : sa vraie sauvegarde.
 	-- Sans toucher au code : attribut « ProfilTest » (texte) sur Workspace, qui remplace ce réglage.
-	StudioProfile = "Complet",
+	StudioProfile = "Nouveau",
 	-- Ce que contient en plus ce profil de test (Studio seulement, jamais sauvegardé) :
 	-- tous les cosmétiques, toutes les classes au niveau de classe max, le passe premium
 	-- complet, et de quoi tout acheter. Au niveau max, la partie suivante fait passer
