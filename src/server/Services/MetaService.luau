@@ -21,6 +21,9 @@ local Economy = require(script.Parent.Economy)
 local MissionService = require(script.Parent.MissionService)
 local ShopService = require(script.Parent.ShopService)
 local CharacterService = require(script.Parent.CharacterService)
+local ArsenalService = require(script.Parent.ArsenalService)
+local ArbreService = require(script.Parent.ArbreService)
+local ChestService = require(script.Parent.ChestService)
 
 local MetaService = {}
 
@@ -42,6 +45,10 @@ local function buildProfile(player: Player)
 		owned = data.owned,
 		equipped = data.equipped,
 		weaponSkins = data.weaponSkins,
+		weaponLevels = data.weaponLevels,
+		plans = data.plans,
+		trees = ArbreService.summary(data),
+		chests = data.chests,
 		missions = data.missions,
 		login = data.login,
 		pass = {
@@ -59,6 +66,9 @@ local function buildProfile(player: Player)
 		bought = data.bought,
 		firstPacks = data.firstPacks,
 		passes = ShopService.passesOf(player),
+		club = ShopService.membershipsOf(player),
+		clubToday = data.club.lastDay == Clock.day(),
+		giftsLeft = Config.Gifts.MaxPerDay - (if data.gifts.day == Clock.day() then data.gifts.count else 0),
 	}
 end
 
@@ -122,6 +132,36 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	BuyBoost = function(player: Player)
 		return ShopService.buyBoost(player)
 	end,
+	-- Arsenal : améliorer l'arme d'une classe, acheter un plan.
+	UpgradeWeapon = function(player: Player, weaponId: any)
+		local ok, message = ArsenalService.upgrade(player, weaponId)
+		local class = Config.Classes[player:GetAttribute("Class")]
+		if ok and not player:GetAttribute("InMatch") and class and class.Weapon == weaponId then
+			CharacterService.refreshLook(player) -- nouvelle rareté visible tout de suite
+		end
+		return ok, message
+	end,
+	BuyPlan = function(player: Player, weaponId: any)
+		return ArsenalService.buyPlan(player, weaponId)
+	end,
+	-- Coffres : ouvrir un coffre gardé, en acheter un en Sardines (ouvert tout de suite).
+	OpenChest = function(player: Player, chestId: any)
+		return ChestService.open(player, chestId)
+	end,
+	BuyChest = function(player: Player, chestId: any)
+		return ChestService.buy(player, chestId)
+	end,
+	-- Cadeaux : objet de la boutique payé en Sardines, ou ami choisi avant un pack Robux.
+	GiftItem = function(player: Player, targetId: any, itemId: any)
+		return ShopService.giftItem(player, targetId, itemId)
+	end,
+	GiftIntent = function(player: Player, targetId: any, productKey: any)
+		return ShopService.giftIntent(player, targetId, productKey)
+	end,
+	-- Suivi des achats (statistiques seulement).
+	Track = function(player: Player, step: any, key: any)
+		return ShopService.track(player, step, key)
+	end,
 	-- Onglet Réglages : valeurs bornées, appliquées par le client, gardées dans la sauvegarde.
 	SaveSettings = function(player: Player, settings: any)
 		if typeof(settings) ~= "table" then
@@ -141,6 +181,20 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 			}
 		end)
 		return true, ""
+	end,
+	-- Studio seulement : menu admin (F5), profil nouveau joueur / tout débloqué.
+	StudioProfile = function(player: Player, mode: any)
+		if typeof(mode) ~= "string" then
+			return false, "Profil inconnu"
+		end
+		local ok, message = DataService.switchStudioProfile(player, mode)
+		if ok then
+			if not player:GetAttribute("InMatch") then
+				CharacterService.refreshLook(player)
+			end
+			MetaService.push(player)
+		end
+		return ok, message
 	end,
 	Refresh = function(player: Player)
 		MetaService.push(player)
@@ -186,6 +240,8 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 			MissionService.progress(player, "matches", 1, summary.class)
 			if summary.won then
 				MissionService.progress(player, "wins", 1, summary.class)
+				summary.plan = ArsenalService.winPlan(player, summary.class)
+				summary.chest = ChestService.winDrop(player)
 			end
 			if Clock.seasonActive() then
 				local data = DataService.get(player)
@@ -200,6 +256,7 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 				summary.passFracBefore = if summary.passTierBefore >= tiers then 1 else (passBefore % tierXp) / tierXp
 				summary.passFracAfter = if summary.passTierAfter >= tiers then 1 else (passAfter % tierXp) / tierXp
 			end
+			ArbreService.claim(player) -- niveaux de compte et de classe gagnés pendant la partie
 			MetaService.push(player) -- nombre de parties : de nouveaux onglets peuvent s'allumer
 		end
 	end
@@ -208,12 +265,14 @@ end
 function MetaService.init()
 	Economy.onChanged = MetaService.push
 	ShopService.init()
+	ChestService.init()
 	CharacterService.setLookProvider(ShopService.lookFor)
 	metaRemote.OnServerInvoke = onInvoke
 
 	DataService.Loaded:Connect(function(player: Player)
 		MissionService.refresh(player)
 		MissionService.login(player)
+		ArbreService.claim(player) -- rattrapage des arbres de récompenses
 		MetaService.push(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -233,6 +292,7 @@ function MetaService.init()
 					if DataService.get(player) then
 						MissionService.refresh(player)
 						MissionService.login(player)
+						ShopService.clubDaily(player)
 						MetaService.push(player)
 						Economy.notify(player, "Nouvelle journée : nouvelles missions et nouvelle boutique !")
 					end

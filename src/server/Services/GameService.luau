@@ -300,6 +300,7 @@ local function applyMode(modeId: string)
 	Combatants.damageMultiplier = if state.mutator and state.mutator.DamageMultiplier
 		then state.mutator.DamageMultiplier
 		else 1
+	Combatants.equalWeapons = mode.EqualWeapons == true
 	ProgressionService.rewardMultiplier = mode.RewardMultiplier or 1
 	BotService.skill = if mode.Easy then 0.45 else 1
 	return mode
@@ -309,6 +310,7 @@ local function clearMode()
 	state.mutator = nil
 	workspace.Gravity = state.baseGravity
 	Combatants.damageMultiplier = 1
+	Combatants.equalWeapons = false
 	ProgressionService.rewardMultiplier = 1
 	BotService.skill = 1
 	gameState:SetAttribute("Mutator", nil)
@@ -352,10 +354,13 @@ local function startMatch(ready: { Player })
 	for _, player in ready do
 		local key = PartyService.keyOf(player)
 		if not byKey[key] then
-			byKey[key] = { size = 0, players = {} }
+			byKey[key] = { size = 0, power = 0, players = {} }
 			table.insert(groups, byKey[key])
 		end
 		byKey[key].size += 1
+		-- Puissance d'arsenal (bonus de dégâts de l'arme de classe) pour équilibrer les équipes
+		local rarity = Config.WeaponRarities[player:GetAttribute("WeaponRarity") or ""]
+		byKey[key].power += if rarity and not mode.EqualWeapons then rarity.DamageBonus or 0 else 0
 		table.insert(byKey[key].players, player)
 	end
 	for i = #groups, 2, -1 do
@@ -842,6 +847,8 @@ local function onPlayerAdded(player: Player)
 				player,
 				"Studio : profil de test, tout est débloqué (classes, cosmétiques, passe, monnaies). Rien n'est sauvegardé."
 			)
+		elseif player:GetAttribute("StudioNewPlayer") and not player:GetAttribute("DataInMemory") then
+			notify(player, "Studio : profil nouveau joueur, sauvegardé à part d'une session à l'autre")
 		elseif player:GetAttribute("DataInMemory") then
 			notify(player, "Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)")
 		end
@@ -1180,6 +1187,23 @@ function GameService.init()
 	PartyService.init()
 	CharacterService.startLobbyHolster()
 	Matchmaking.init()
+	-- Menu B : quitter la partie en cours et revenir au port (un bot prend la place).
+	MetaService.register("LeaveMatch", function(player: Player)
+		if not player:GetAttribute("InMatch") then
+			return false, "Tu n'es pas en partie"
+		end
+		state.activity[player] = nil
+		player:SetAttribute("InMatch", false)
+		player:SetAttribute("Ready", false)
+		player:SetAttribute("RespawnAt", nil)
+		state.respawns[player] = nil
+		ProgressionService.forfeit(player)
+		if not (Places.role() == "match" and Matchmaking.toLobby(player)) then
+			task.spawn(spawnInLobby, player)
+		end
+		task.defer(refillBots)
+		return true, "Retour au port"
+	end)
 	MetaService.register("PartyInvite", PartyService.invite)
 	MetaService.register("PartyAccept", PartyService.accept)
 	MetaService.register("PartyDecline", PartyService.decline)

@@ -378,6 +378,7 @@ Config.WeaponRarities = {
 	Commun = {
 		Name = "Commune",
 		Order = 1,
+		DamageBonus = 0, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(170, 180, 190),
 		FlashColor = Color3.fromRGB(255, 220, 90),
 		FlashSize = 1,
@@ -385,6 +386,7 @@ Config.WeaponRarities = {
 	PeuCommun = {
 		Name = "Peu commune",
 		Order = 2,
+		DamageBonus = 0.04, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(80, 190, 90),
 		FlashColor = Color3.fromRGB(255, 220, 90),
 		FlashSize = 1,
@@ -392,6 +394,7 @@ Config.WeaponRarities = {
 	Rare = {
 		Name = "Rare",
 		Order = 3,
+		DamageBonus = 0.08, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(70, 150, 255),
 		FlashColor = Color3.fromRGB(255, 230, 120),
 		FlashSize = 1.1,
@@ -399,6 +402,7 @@ Config.WeaponRarities = {
 	Epique = {
 		Name = "Épique",
 		Order = 4,
+		DamageBonus = 0.12, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(180, 90, 240),
 		FlashColor = Color3.fromRGB(120, 230, 255),
 		FlashSize = 1.25,
@@ -406,6 +410,7 @@ Config.WeaponRarities = {
 	Legendaire = {
 		Name = "Légendaire",
 		Order = 5,
+		DamageBonus = 0.16, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(255, 170, 30),
 		FlashColor = Color3.fromRGB(255, 90, 220),
 		FlashSize = 1.4,
@@ -413,6 +418,102 @@ Config.WeaponRarities = {
 	},
 }
 Config.DefaultWeaponRarity = "Commun"
+
+-- Arbres de récompenses : un pour le niveau de compte (repart à zéro à chaque prestige)
+-- et un par classe (niveaux de classe 2 à 20). Une récompense par niveau listé, donnée
+-- toute seule en arrivant au niveau (rattrapage compris). plans = plans de l'arme de la
+-- classe (compte : la classe jouée au moment du gain ; arme déjà Légendaire : 150 Pièces
+-- par plan à la place). Coffres : à ajouter quand ils existeront.
+local function accountTree()
+	local tree = {}
+	for level = 2, 100 do
+		local reward
+		if level % 25 == 0 then
+			reward = { plans = 1, coins = 300, sardines = 50 }
+		elseif level % 5 == 0 then
+			reward = { plans = 1, coins = 200 }
+		elseif level % 2 == 0 then
+			reward = { coins = 100 }
+		end
+		-- Coffres : un Coffre tous les 10 niveaux, un Coffre aux trésors aux niveaux 50 et 100.
+		if level % 50 == 0 then
+			reward.chests = { Tresor = 1 }
+		elseif level % 10 == 0 then
+			reward.chests = { Coffre = 1 }
+		end
+		if reward then
+			table.insert(tree, { Level = level, Reward = reward })
+		end
+	end
+	return tree
+end
+Config.RewardTrees = {
+	Compte = accountTree(),
+	Classe = {
+		{ Level = 2, Reward = { coins = 150 } },
+		{ Level = 4, Reward = { plans = 1 } },
+		{ Level = 5, Reward = { chests = { Coffre = 1 } } },
+		{ Level = 6, Reward = { coins = 250 } },
+		{ Level = 8, Reward = { plans = 1 } },
+		{ Level = 10, Reward = { plans = 1, sardines = 50, chests = { Tresor = 1 } } },
+		{ Level = 12, Reward = { coins = 400 } },
+		{ Level = 14, Reward = { plans = 1 } },
+		{ Level = 15, Reward = { chests = { Coffre = 1 } } },
+		{ Level = 16, Reward = { coins = 600 } },
+		{ Level = 18, Reward = { plans = 1 } },
+		{ Level = 20, Reward = { plans = 2, sardines = 100, chests = { Royal = 1 } } },
+	},
+	MaxedPlanCoins = 150, -- Pièces données à la place d'un plan pour une arme déjà Légendaire
+}
+
+-- Coffres (4 niveaux, façon Clash Royale). Gagnés à la victoire (WinDrop : un seul tirage,
+-- chances exclusives) ou achetés en Sardines d'or (sauf le Petit coffre, sans prix). Achat aléatoire payant : TOUTES les
+-- chances sont affichées avant l'achat (règle Roblox) et l'achat est refusé aux comptes
+-- pour qui PolicyService interdit les objets aléatoires payants (ils peuvent les gagner).
+-- Contenu : Drops tirages dans Loot (poids). Kind : "coins" (Min-Max), "passXp", "plans"
+-- (arme de la classe jouée ; Pièces si elle est Légendaire), "item" (cosmétique de boutique
+-- pas encore possédé de cette rareté ; Pièces s'il n'y en a plus), "sardines".
+-- stylua: ignore start
+Config.Chests = {
+	Order = { "Petit", "Coffre", "Tresor", "Royal" },
+	MaxStock = 20, -- coffres de chaque sorte gardés au plus (au-delà : ouverts tout de suite)
+	WinDrop = { Petit = 0.5, Coffre = 0.25, Tresor = 0.05, Royal = 0.001 },
+	-- 18 déc. (BRU, phase d'essai) : chaque coffre donne seulement des Pièces (1, 10, 100, 1 000)
+	-- et se prend GRATUITEMENT en boutique (Sardines = 0) ; il va dans l'Inventaire du menu.
+	-- Contenu prévu ensuite (rapport) : Pièces, XP de passe, plans, cosmétique, Sardines ;
+	-- prix prévus 100 / 250 / 600 Sardines, le Petit coffre ne se vend pas (Sardines = nil).
+	-- Image : ID de l'image 2D (« rbxassetid://… ») une fois importée dans Roblox (images dans
+	-- art/coffres, rendues par tools/coffres_images.py) ; vide = aperçu 3D à la place.
+	-- Rarity : couleur et effets de l'ouverture (rayons, étincelles, bandeau).
+	Types = {
+		Petit = { Name = "Petit coffre", Rarity = "Commun", Image = "", ImageOuvert = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(190, 140, 90), Loot = {
+			{ Kind = "coins", Min = 1, Max = 1, Weight = 1 },
+		} },
+		Coffre = { Name = "Coffre", Rarity = "Rare", Image = "", ImageOuvert = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(70, 150, 255), Loot = {
+			{ Kind = "coins", Min = 10, Max = 10, Weight = 1 },
+		} },
+		Tresor = { Name = "Coffre aux trésors", Rarity = "Epique", Image = "", ImageOuvert = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(180, 90, 240), Loot = {
+			{ Kind = "coins", Min = 100, Max = 100, Weight = 1 },
+		} },
+		Royal = { Name = "Trésor royal", Rarity = "Legendaire", Image = "", ImageOuvert = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(255, 170, 30), Loot = {
+			{ Kind = "coins", Min = 1000, Max = 1000, Weight = 1 },
+		} },
+	},
+}
+-- stylua: ignore end
+
+-- Arsenal : chaque arme de classe monte de Commune (niveau 1) à Légendaire (niveau 5).
+-- Passer au niveau suivant coûte PlansPerLevel plans du niveau actuel et des Pièces.
+-- Les plans se gagnent (petite chance à chaque victoire, plus tard arbres et coffres)
+-- ou s'achètent un par un en Sardines d'or (achat direct, rien d'aléatoire).
+-- Écart de puissance plafonné : DamageBonus de Config.WeaponRarities (16 % au plus).
+-- Rythme visé : arme principale Légendaire en 6 à 8 semaines pour un joueur gratuit (~1 h/jour).
+Config.Arsenal = {
+	PlansPerLevel = 3,
+	UpgradeCoins = { 400, 1200, 3000, 7000 }, -- Pièces pour passer du niveau i au niveau i + 1
+	PlanSardines = { 40, 80, 160, 300 }, -- prix d'un plan du niveau i en Sardines d'or
+	WinPlanChance = 0.1, -- chance de gagner un plan de son arme à chaque victoire comptée
+}
 
 ----------------------------------------------------------------------
 -- Skins des armes (onglet Armurerie du menu) : l'allure du modèle 3D, sans
@@ -674,11 +775,15 @@ Config.Zipline = {
 Config.Debug = {
 	ShowTtkOnDummies = true, -- annonce le temps pour abattre un mannequin du stand de tir
 	-- La touche du compteur FPS/ping (F3 par défaut) est dans Shared.Controls.
-	-- Dans Roblox Studio seulement : profil de test au niveau max (toutes les classes,
-	-- tutoriel passé, onglets ouverts), gardé en mémoire et jamais sauvegardé.
-	-- La sauvegarde en ligne n'est ni lue ni touchée. Mettre false pour tester
-	-- avec son vrai profil (ou le parcours d'un nouveau joueur).
-	StudioMaxLevel = true,
+	-- Dans Roblox Studio seulement, profil de test du joueur (StudioProfile) :
+	-- - "Complet" : niveau max, tout débloqué (classes, cosmétiques, passe, monnaies),
+	--   gardé en mémoire et jamais sauvegardé ; la sauvegarde en ligne n'est pas touchée ;
+	-- - "Nouveau" : parcours d'un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel) dans une
+	--   sauvegarde à part, gardée d'une session Studio à l'autre (accès aux API requis) ;
+	-- - "NouveauZero" : comme "Nouveau", mais on efface cette sauvegarde à part et on repart de zéro ;
+	-- - "Reel" : sa vraie sauvegarde.
+	-- Sans toucher au code : attribut « ProfilTest » (texte) sur Workspace, qui remplace ce réglage.
+	StudioProfile = "Nouveau",
 	-- Ce que contient en plus ce profil de test (Studio seulement, jamais sauvegardé) :
 	-- tous les cosmétiques, toutes les classes au niveau de classe max, le passe premium
 	-- complet, et de quoi tout acheter. Au niveau max, la partie suivante fait passer
@@ -782,8 +887,8 @@ Config.Sounds = {
 
 ----------------------------------------------------------------------
 -- Économie (jalon M4) : boutique, missions, passe, achats Robux
--- Règle du design doc : on vend du style et du confort, jamais de puissance,
--- et aucune caisse aléatoire payante.
+-- Modèle semi pay-to-win choisi par BRU (16-18 déc. 2026) : tout se gagne en jouant,
+-- payer fait gagner du temps (plans, coffres). Coffres payants : chances toujours affichées.
 ----------------------------------------------------------------------
 Config.Economy = {
 	-- Prix par rareté. Une rareté sans prix en Pièces ne s'achète qu'en Sardines d'or.
@@ -831,6 +936,25 @@ Config.GamePasses = {
 	{ Key = "CarteDuPort", Name = "Carte du Port VIP", Robux = 399, GamePassId = 0, CoinBonus = 0.1 },
 }
 
+-- Abonnement mensuel (abonnement d'expérience Roblox, payé en Robux chaque mois).
+-- SubscriptionId = "" : le bouton affiche « Bientôt ». À créer dans le Creator Dashboard
+-- (Monétisation > Abonnements, paiement en Robux, prix Robux) puis copier l'ID « EXP-… » ici.
+-- DailySardines : Sardines d'or données chaque jour de connexion tant que l'abonnement est actif.
+-- XpBonus : XP de fin de partie en plus (0.1 = +10 %), s'ajoute au café.
+Config.Subscriptions = {
+	{ Key = "ClubDuPort", Name = "Club du Port", Robux = 299, SubscriptionId = "", DailySardines = 40, XpBonus = 0.1 },
+}
+
+-- Cadeaux entre joueurs du même serveur.
+-- Un objet de la boutique du jour s'offre en Sardines d'or seulement (pas en Pièces, pour
+-- qu'un second compte ne puisse pas vider ses Pièces dans le compte principal).
+-- Un pack de Sardines s'offre en Robux avec les produits « Cadeau » de Config.Products.
+Config.Gifts = {
+	Enabled = true,
+	MaxPerDay = 5, -- cadeaux en Sardines qu'un joueur peut faire par jour
+	IntentSeconds = 300, -- délai pour payer un cadeau Robux après avoir choisi l'ami
+}
+
 -- Saison et passe de combat. À mettre à jour à chaque saison.
 Config.Season = {
 	Id = "S1",
@@ -847,8 +971,9 @@ Config.Season = {
 Config.Products = {
 	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
 	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
-	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte) ou "Boost" (café).
-	-- Les deux derniers produits sont à créer dans le Creator Dashboard (ProductId à remplir).
+	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte), "Boost" (café)
+	-- ou "Cadeau" (pack offert à un autre joueur).
+	-- Les produits à ProductId = 0 sont à créer dans le Creator Dashboard (ProductId à remplir).
 	-- stylua: ignore start
 	{ Key = "Sardines100", Kind = "Sardines", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
 	{ Key = "Sardines550", Kind = "Sardines", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
@@ -856,6 +981,9 @@ Config.Products = {
 	{ Key = "Sardines2500", Kind = "Sardines", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
 	{ Key = "Trousse", Kind = "Trousse", Name = "Trousse de l'apprenti", Sardines = 400, Item = "CasquetteContremaitre", Boosts = 3, OncePerAccount = true, Robux = 99, ProductId = 0 },
 	{ Key = "Cafe", Kind = "Boost", Name = "Café du contremaître", Sardines = 0, Boosts = 1, Robux = 49, ProductId = 0 },
+	-- Cadeaux : le pack va à l'ami choisi (s'il a quitté le serveur, à l'acheteur). Sans bonus x2.
+	{ Key = "Cadeau550", Kind = "Cadeau", Name = "Caisse de sardines (cadeau)", Sardines = 550, Robux = 250, ProductId = 0 },
+	{ Key = "Cadeau1200", Kind = "Cadeau", Name = "Chalutier de sardines (cadeau)", Sardines = 1200, Robux = 500, ProductId = 0 },
 	-- stylua: ignore end
 }
 
@@ -1431,7 +1559,16 @@ Config.Social = {
 ----------------------------------------------------------------------
 Config.Onboarding = {
 	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
-	TabUnlocks = { Casier = 1, Armurerie = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+	TabUnlocks = {
+		Casier = 1,
+		Armurerie = 1,
+		Inventaire = 0,
+		Missions = 2,
+		Boutique = 3,
+		Passe = 4,
+		Groupe = 0,
+		Reglages = 0,
+	},
 }
 
 ----------------------------------------------------------------------

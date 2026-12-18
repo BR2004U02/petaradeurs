@@ -140,16 +140,58 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   Un skin est une fiche de `Config.WeaponSkins` ; un skin « Modele » se range dans
   `ReplicatedStorage.Assets.Armes.<Arme>.<Model>` et reste « bientôt » tant que ce
   modèle n'est pas importé.
+- **Arsenal (Armurerie)** : l'arme de chaque classe monte de Commune à Légendaire
+  (5 niveaux). Passer au niveau suivant coûte 3 plans du niveau actuel et des Pièces
+  (400, 1 200, 3 000, 7 000). Les plans s'achètent un par un en Sardines d'or (40, 80,
+  160, 300 : achat direct, rien d'aléatoire) ou se gagnent (10 % de chance à chaque
+  victoire ; plus tard arbres de récompenses et coffres). Chaque niveau change
+  l'apparence de l'arme et ajoute des dégâts, plafonnés à +16 % en Légendaire
+  (`DamageBonus` de `Config.WeaponRarities`, réglable dans l'Atelier ; `Config.Arsenal`).
+- **Arbres de récompenses** (onglet Missions) : un arbre du compte (Pièces tous les 2
+  niveaux, un plan tous les 5, Sardines tous les 25 ; repart au prestige) et un arbre
+  par classe (niveaux 2 à 20, 7 plans en tout). Les récompenses arrivent toutes seules,
+  rattrapage compris (`Config.RewardTrees`, `ArbreService`). Coffres dans les arbres :
+  un Coffre tous les 10 niveaux de compte (Coffre aux trésors aux niveaux 50 et 100) ;
+  par classe, Coffre aux niveaux 5 et 15, Coffre aux trésors au 10, Trésor royal au 20.
+- **Équité** : les équipes sont équilibrées en nombre puis en puissance d'arsenal
+  (`MatchPlanner.splitTeams`, `power` = bonus de dégâts des armes). Le mode
+  **Armes égales** (`Modes.List.ArmesEgales`, `EqualWeapons`) supprime le bonus d'Arsenal.
+- **Coffres** (boutique) : Petit coffre, Coffre, Coffre aux trésors, Trésor royal
+  (2 à 5 tirages : Pièces, XP de passe, plans, cosmétiques, Sardines). Une victoire
+  rapporte un coffre (50 / 25 / 5 / 0,1 %) ; les trois derniers s'achètent aussi en
+  Sardines (100, 250, 600). La fenêtre du coffre affiche toutes les chances avant
+  l'achat ; achat refusé aux comptes restreints (`Config.Chests`, `ChestService`).
+  **Phase d'essai (18 déc., BRU)** : les 4 coffres sont gratuits dans la section
+  **🎁 Coffres** de la boutique (l'autre section : ✨ Cosmétiques) et donnent 1, 10, 100
+  et 1 000 Pièces. Ils vont dans l'onglet **📦 Inventaire** du menu, d'où on les ouvre
+  avec une animation façon Clash Royale (`ChestOpening.luau` : chute, tremblement,
+  couvercle qui saute, rayons et étincelles de la couleur de rareté, bandeau ÉPIQUE /
+  LÉGENDAIRE, écran qui tremble, pièce qui sort, carte du gain).
+  Modèles : `src/shared/ChestModels.luau` (style de plus en plus riche du Petit coffre au
+  Trésor royal). Images 2D rendues depuis ces modèles : `art/coffres/` (refaire avec
+  `lune run tools/export_coffres.luau > c.json` puis `python3 tools/coffres_images.py c.json art/coffres`).
+  Une fois importées dans Roblox, leur ID va dans `Config.Chests.Types.<Coffre>.Image`
+  (sinon la boutique et l'Inventaire montrent l'aperçu 3D).
 - **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).
-  Pas de caisse aléatoire. Offres en dessous des packs :
+  Offres en dessous des packs :
   - **Trousse de l'apprenti** (99 R$, une fois par compte) : 400 Sardines, la
     Casquette du contremaître (exclusive) et 3 cafés ;
   - **Café du contremaître** : XP x2 pendant 30 min (49 R$, ou 100 Sardines) ; les
     cafés en réserve se boivent quand on veut, le temps s'additionne (`Config.Boosts`) ;
   - **Carte du Port VIP** (passe de jeu, 399 R$) : +10 % de Pièces en fin de partie,
-    à vie (`Config.GamePasses`).
+    à vie (`Config.GamePasses`) ;
+  - **Club du Port** (abonnement Roblox, 299 R$ par mois) : 40 Sardines d'or chaque
+    jour de connexion et +10 % d'XP en fin de partie tant qu'il est actif
+    (`Config.Subscriptions`).
+  **Cadeaux** (`Config.Gifts`) : le bouton « 🎁 Offrir » de la fiche ouvre la liste
+  des joueurs du serveur ; on leur offre l'objet montré (en Sardines d'or seulement,
+  5 cadeaux par jour) ou un pack « cadeau » de Sardines payé en Robux (si l'ami
+  part avant la fin de l'achat, le pack revient à l'acheteur).
+  **Statistiques** (Creator Dashboard > Analytics) : entonnoir « Boutique »
+  (ouverte, fenêtre d'achat, achat) et événements `AchatRobux`, `AchatAnnule`,
+  `CadeauObjet`, `AbonnementActif`, `ClubSardinesDuJour`.
   La fiche de gauche montre l'objet choisi en 3D avec ses prix ; la liste du jour
   à droite permet d'acheter directement.
 - **Missions** : 3 du jour, 3 de la semaine, une par classe (XP de classe),
@@ -166,6 +208,10 @@ Monetization > Developer Products, créer les produits, fixer les prix en Robux,
 puis copier leurs ID dans `Config.Products` (`ProductId`). Les 4 packs existent ;
 la Trousse (99 R$) et le Café (49 R$) sont encore à créer. La Carte du Port se crée
 dans Monetization > Passes, son ID va dans `Config.GamePasses` (`GamePassId`).
+Les packs « cadeau » (`Cadeau550` 250 R$, `Cadeau1200` 500 R$) sont des produits
+développeur à part. Le Club du Port se crée dans Monetization > Subscriptions
+(paiement en Robux, 299 R$) ; son ID « EXP-… » va dans `Config.Subscriptions`
+(`SubscriptionId`, vide = « Bientôt »).
 Tant qu'un ID vaut 0, le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
 ne confirme l'achat à Roblox qu'après la sauvegarde.
 
@@ -297,14 +343,25 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
 ## Outils de playtest
 
-- **Profil de test dans Studio** (`Config.Debug.StudioMaxLevel = true`) : en lançant
-  le jeu dans Roblox Studio, on démarre au niveau max avec tout débloqué : les classes
-  (au niveau de classe max), tous les cosmétiques, le passe premium complet, 100 000
-  Pièces et 100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), tutoriel passé et
-  onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
-  partie finie fait passer un prestige de plus, pour tester l'annonce. Ce profil reste en mémoire : la sauvegarde en
-  ligne n'est ni lue ni modifiée. Sans effet sur les vrais serveurs. Mettre `false`
-  pour tester avec son vrai profil ou le parcours d'un nouveau joueur.
+- **Profils de test dans Studio** (`Config.Debug.StudioProfile`, ou l'attribut texte
+  « ProfilTest » de Workspace qui le remplace sans toucher au code) :
+  - `Complet` : niveau max avec tout débloqué : les classes (au niveau de
+    classe max), tous les cosmétiques, le passe premium complet, 100 000 Pièces et
+    100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), 5 cafés, tutoriel passé et
+    onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
+    partie finie fait passer un prestige de plus. Gardé en mémoire : la sauvegarde en
+    ligne n'est ni lue ni modifiée ;
+  - `Nouveau` (par défaut) : un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel, onglets qui
+    s'allument), dans une sauvegarde à part (clé `u_<id>_studio_nouveau`) gardée d'une
+    session à l'autre : on suit sa progression et son pouvoir d'achat sur plusieurs
+    sessions. Il faut l'accès aux API dans Studio (Paramètres du jeu > Sécurité) ;
+  - `NouveauZero` : efface cette sauvegarde à part et repart de zéro (remettre ensuite
+    `Nouveau`, sinon chaque lancement repart de zéro) ;
+  - `Reel` : sa vraie sauvegarde.
+  **F5** ouvre un petit menu admin (Studio seulement) pour basculer en jeu entre
+  Nouveau joueur et Tout débloqué, ou remettre Nouveau à zéro ; le choix est retenu.
+  Sans effet sur les vrais serveurs. Les achats Robux dans Studio sont des achats de test
+  (gratuits) : on peut essayer packs et Trousse sans payer.
 
 - **Voir une rareté** : dans Studio, `workspace:SetAttribute("TestRarete", "Legendaire")`
   dans la barre de commande (côté serveur), puis réapparaître : joueurs et bots portent

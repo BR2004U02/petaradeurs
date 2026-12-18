@@ -3,7 +3,9 @@
 	Creator Dashboard). Tout est protégé : une statistique ne doit jamais casser le jeu.
 	- onboarding : étapes du tutoriel (où les nouveaux joueurs décrochent) ;
 	- economy : entrées et sorties de Pièces et de Sardines d'or ;
-	- custom : fins de partie (mode, classe, victoire), réglages, etc.
+	- funnel : entonnoir d'achat « Boutique » (ouverte -> fenêtre d'achat -> achat) ;
+	- custom : fins de partie (mode, classe, victoire), achats Robux (AchatRobux,
+	  AchatAnnule), cadeaux, abonnement, etc.
 ]]
 
 local AnalyticsService = game:GetService("AnalyticsService")
@@ -56,6 +58,27 @@ end
 function Analytics.custom(player: Player, name: string, value: number?, fields: { [string]: any }?)
 	safe(function()
 		AnalyticsService:LogCustomEvent(player, name, value or 1, fields)
+	end)
+end
+
+-- Entonnoir d'achat : chaque ouverture de la boutique commence une nouvelle visite.
+local FUNNEL_STEPS = { Boutique = 1, Fenetre = 2, Achat = 3 }
+local FUNNEL_NAMES = { "Boutique ouverte", "Fenêtre d'achat", "Achat" }
+local visits: { [number]: number } = {}
+
+function Analytics.funnel(player: Player, step: string, offer: string?)
+	local index = FUNNEL_STEPS[step]
+	if not index then
+		return
+	end
+	if index == 1 or not visits[player.UserId] then
+		visits[player.UserId] = (visits[player.UserId] or 0) + 1
+	end
+	local session = player.UserId .. "-" .. visits[player.UserId]
+	safe(function()
+		AnalyticsService:LogFunnelStepEvent(player, "Boutique", session, index, FUNNEL_NAMES[index], {
+			[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = offer or "",
+		})
 	end)
 end
 

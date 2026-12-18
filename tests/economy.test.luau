@@ -55,9 +55,13 @@ H.services.Players = {
 H.services.MarketplaceService = {}
 local notes = {}
 local profiles = {}
+local opened = {} -- coffres ouverts envoyés au client (animation)
 local function remote(name)
 	return {
-		FireClient = function(_, _p, payload)
+		FireClient = function(_, _p, payload, result)
+			if name == "ChestOpened" then
+				table.insert(opened, { id = payload, result = result })
+			end
 			if name == "Notify" then
 				table.insert(notes, payload)
 			end
@@ -103,6 +107,8 @@ for _, product in Config.Products do
 		product.ProductId = 456
 	elseif product.Key == "Cafe" then
 		product.ProductId = 789
+	elseif product.Key == "Cadeau550" then
+		product.ProductId = 555
 	end
 end
 Config.Progression.MinMatchTimeForReward = 0
@@ -288,6 +294,219 @@ check(data.sardines == sardines2 - Config.Boosts.SardinePrice, "café payé en S
 local xpBonus, coinBonus, names = ProgressionService.shopBonus(player)
 check(xpBonus == Config.Boosts.XpMultiplier - 1 and coinBonus == 0 and #names == 1, "bonus du café en fin de partie")
 data.boosts.untilTime = 0
+
+-- Abonnement Club du Port : Sardines une fois par jour, bonus d'XP
+local subscribed = false
+H.services.MarketplaceService.GetUserSubscriptionStatusAsync = function(_, _p, id)
+	return { IsSubscribed = subscribed and id == "EXP-TEST" }
+end
+local club = Config.Subscriptions[1]
+club.SubscriptionId = "EXP-TEST"
+local sardines3 = data.sardines
+ShopService.checkSubscriptions(player)
+check(not ShopService.isMember(player, club.Key) and data.sardines == sardines3, "pas abonné : rien")
+subscribed = true
+ShopService.checkSubscriptions(player)
+check(ShopService.isMember(player, club.Key), "abonné")
+check(data.sardines == sardines3 + club.DailySardines, "Sardines du jour des abonnés")
+ShopService.checkSubscriptions(player)
+ShopService.clubDaily(player)
+check(data.sardines == sardines3 + club.DailySardines, "une seule fois par jour")
+local xpClub = ProgressionService.shopBonus(player)
+check(math.abs(xpClub - club.XpBonus) < 1e-9, "bonus d'XP du Club en fin de partie")
+data.club.lastDay = 0
+ShopService.clubDaily(player)
+check(data.sardines == sardines3 + 2 * club.DailySardines, "nouveau jour : nouvelles Sardines")
+subscribed = false
+ShopService.checkSubscriptions(player)
+check(not ShopService.isMember(player, club.Key), "abonnement arrêté")
+
+-- Cadeaux : objet de la boutique en Sardines, pack Robux pour un ami
+local friend = fakePlayer(1002)
+table.insert(playerList, friend)
+DataService.load(friend)
+task.wait(0.1)
+local friendData = DataService.get(friend)
+check(friendData ~= nil, "ami chargé")
+data.sardines = 5000
+local giftId
+for _, id in ShopService.current().offers do
+	local it = Catalog.get(id)
+	if it and Catalog.price(it, false).Sardines and not friendData.owned[id] then
+		giftId = id
+		break
+	end
+end
+check(giftId ~= nil, "un objet à offrir en Sardines")
+if giftId then
+	local cost = Catalog.price(Catalog.get(giftId), false).Sardines
+	check(not ShopService.giftItem(player, 1001, giftId), "pas de cadeau à soi-même")
+	check(not ShopService.giftItem(player, 4242, giftId), "joueur absent refusé")
+	check(not ShopService.giftItem(player, 1002, "Inconnu"), "objet inconnu refusé")
+	local okGift = ShopService.giftItem(player, 1002, giftId)
+	check(okGift and friendData.owned[giftId], "objet offert à l'ami")
+	check(data.sardines == 5000 - cost, "cadeau payé en Sardines par celui qui offre")
+	check(friendData.gifts.received == 1 and data.gifts.count == 1, "cadeaux comptés")
+	check(not ShopService.giftItem(player, 1002, giftId), "l'ami l'a déjà")
+	data.gifts.count = Config.Gifts.MaxPerDay
+	check(not ShopService.giftItem(player, 1002, shop.featured), "limite de cadeaux du jour")
+	data.gifts.count = 1
+end
+check(not ShopService.giftIntent(player, 1002, "Sardines100"), "un pack normal ne s'offre pas")
+check(not ShopService.giftIntent(player, 1001, "Cadeau550"), "pack cadeau pour soi refusé")
+check(ShopService.giftIntent(player, 1002, "Cadeau550"), "ami noté pour le pack cadeau")
+local mine, theirs = data.sardines, friendData.sardines
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G1" })
+check(decision == Enum.ProductPurchaseDecision.PurchaseGranted, "pack cadeau accordé")
+check(friendData.sardines == theirs + 550 and data.sardines == mine, "pack cadeau crédité à l'ami")
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G1" })
+check(friendData.sardines == theirs + 550, "reçu cadeau pas crédité deux fois")
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G2" })
+check(data.sardines == mine + 550 and friendData.sardines == theirs + 550, "sans ami choisi : pour l'acheteur")
+
+-- Arsenal : plans achetés, amélioration, plan gagné à la victoire, bonus de dégâts
+local ArsenalService = H.load("server/Services", "ArsenalService")
+local rivets = Config.Classes.Bagarreur.Weapon
+data.weaponLevels[rivets] = nil
+data.plans = {}
+data.coins, data.sardines = 10000, 1000
+check(not ArsenalService.upgrade(player, rivets), "amélioration refusée sans plans")
+check(not ArsenalService.upgrade(player, "Inconnue"), "arme inconnue refusée")
+check(not ArsenalService.buyPlan(player, "Inconnue"), "plan d'arme inconnue refusé")
+for _ = 1, Config.Arsenal.PlansPerLevel do
+	ArsenalService.buyPlan(player, rivets)
+end
+check(ArsenalService.plans(data, rivets) == Config.Arsenal.PlansPerLevel, "plans achetés")
+check(data.sardines == 1000 - Config.Arsenal.PlansPerLevel * Config.Arsenal.PlanSardines[1], "plans payés en Sardines")
+local okUp = ArsenalService.upgrade(player, rivets)
+check(okUp and ArsenalService.level(data, rivets) == 2, "arme au niveau 2")
+check(data.coins == 10000 - Config.Arsenal.UpgradeCoins[1], "amélioration payée en Pièces")
+check(ArsenalService.plans(data, rivets) == 0 and data.plans[rivets .. "_1"] == nil, "plans du niveau 1 utilisés")
+check(ShopService.weaponRarity(player, "Bagarreur") == "PeuCommun", "niveau 2 = Peu commune")
+check(ArsenalService.winPlan(player, "Bagarreur", 0.99) == nil, "pas de plan au mauvais tirage")
+check(ArsenalService.winPlan(player, "Bagarreur", 0) == rivets, "plan gagné à la victoire")
+check(data.plans[rivets .. "_2"] == 1, "le plan gagné est du niveau actuel")
+data.weaponLevels[rivets] = 5
+check(
+	not ArsenalService.buyPlan(player, rivets) and not ArsenalService.upgrade(player, rivets),
+	"rien après Légendaire"
+)
+check(ArsenalService.winPlan(player, "Bagarreur", 0) == nil, "pas de plan pour une arme au maximum")
+data.weaponLevels[rivets] = nil
+data.plans = {}
+-- Bonus de dégâts : seulement l'arme de la classe, selon la rareté portée
+local WeaponMath = H.load("shared", "WeaponMath")
+local legend = 1 + Config.WeaponRarities.Legendaire.DamageBonus
+check(WeaponMath.rarityBonus("Bagarreur", "Legendaire", rivets) == legend, "bonus Légendaire")
+check(WeaponMath.rarityBonus("Bagarreur", "Legendaire", "Poele") == 1, "pas de bonus hors arme de classe")
+check(WeaponMath.rarityBonus(nil, "Legendaire", rivets) == 1, "pas de bonus sans classe (bot)")
+check(WeaponMath.rarityBonus("Bagarreur", "Commun", rivets) == 1, "pas de bonus en Commune")
+check(Config.WeaponRarities.Legendaire.DamageBonus <= 0.2, "écart de puissance plafonné à 20 %")
+
+-- Arbres de récompenses : compte (rattrapage en un message, prestige) et classe
+local ArbreService = H.load("server/Services", "ArbreService")
+local Progression = H.load("shared", "Progression")
+local weaponOf = Config.Classes.Bagarreur.Weapon
+data.plans, data.weaponLevels = {}, {}
+data.trees = { prestige = data.prestige, compte = 1, classes = {} }
+data.xp = Progression.totalXpForLevel(10)
+data.classXp = { Bagarreur = Progression.totalClassXpForLevel(4) }
+data.chests = {}
+local coinsT = data.coins
+local notesBefore = #notes
+ArbreService.claim(player)
+check(data.chests.Coffre == 1, "arbre du compte : un Coffre au niveau 10")
+-- Compte niveaux 2 à 10 : 4 x 100 Pièces (2, 4, 6, 8) + 2 x (1 plan, 200 Pièces) (5, 10) ; classe : 150 + 1 plan.
+check(data.coins == coinsT + 400 + 400 + 150, "Pièces des arbres : " .. tostring(data.coins - coinsT))
+check(data.plans[weaponOf .. "_1"] == 3, "plans des arbres pour l'arme de la classe")
+check(#notes - notesBefore == 2, "un message par arbre en rattrapage")
+local summary = ArbreService.summary(data)
+check(summary.compte.level == 10 and summary.compte.next.Level == 12, "prochaine récompense du compte")
+check(summary.classes.Bagarreur.next.Level == 5, "prochaine récompense de classe (Coffre au niveau 5)")
+coinsT = data.coins
+ArbreService.claim(player)
+check(data.coins == coinsT, "rien en double")
+data.prestige += 1
+data.xp = Progression.totalXpForLevel(2)
+ArbreService.claim(player)
+check(data.trees.compte == 2 and data.coins == coinsT + 100, "nouveau prestige : l'arbre du compte repart")
+data.weaponLevels[weaponOf] = 5
+data.classXp.Bagarreur = Progression.totalClassXpForLevel(8)
+coinsT = data.coins
+ArbreService.claim(player)
+check(data.coins == coinsT + 250 + Config.RewardTrees.MaxedPlanCoins, "arme Légendaire : Pièces à la place du plan")
+check(data.chests.Coffre == 2, "arbre de classe : un Coffre au niveau 5")
+data.plans, data.weaponLevels = {}, {}
+
+-- Coffres : chances, victoire, ouverture, achat (sauf Petit coffre), comptes restreints
+local policyRestricted = false
+H.services.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function()
+		return { ArePaidRandomItemsRestricted = policyRestricted }
+	end,
+}
+local ChestService = H.load("server/Services", "ChestService")
+ChestService.refreshPolicy(player)
+check(not ChestService.isRestricted(player), "compte autorisé")
+for _, id in Config.Chests.Order do
+	local sum = 0
+	for _, o in ChestService.odds(id) do
+		sum += o.chance
+	end
+	check(math.abs(sum - 1) < 1e-9, id .. " : chances qui font 100 %")
+end
+data.chests = {}
+check(ChestService.winDrop(player, 0.9) == nil, "pas de coffre au-delà de 80,1 %")
+check(ChestService.winDrop(player, 0.0005) == "Royal", "Trésor royal à 0,1 %")
+check(ChestService.winDrop(player, 0.03) == "Tresor", "Coffre aux trésors à 5 %")
+check(ChestService.winDrop(player, 0.2) == "Coffre", "Coffre à 25 %")
+check(ChestService.winDrop(player, 0.6) == "Petit", "Petit coffre à 50 %")
+check(data.chests.Petit == 1 and data.chests.Royal == 1, "coffres gardés")
+check(
+	not ChestService.open(player, "Inconnu") and not ChestService.open(player, "Tresor") == false,
+	"coffre inconnu refusé"
+)
+-- Phase d'essai (18 déc.) : coffres gratuits en boutique -> Inventaire ; 1, 10, 100, 1 000 Pièces.
+local coinsC = data.coins
+local freshChest = ChestService
+check(freshChest.open(player, "Petit"), "Petit coffre ouvert")
+check(data.chests.Petit == nil, "coffre retiré du stock")
+check(data.coins == coinsC + 1, "Petit coffre : 1 Pièce (" .. tostring(data.coins - coinsC) .. ")")
+check(not freshChest.open(player, "Petit"), "plus de Petit coffre")
+local sardC = data.sardines
+local okFree, msgFree = freshChest.buy(player, "Petit")
+check(
+	okFree and data.chests.Petit == 1 and data.sardines == sardC,
+	"coffre gratuit en boutique : " .. tostring(msgFree)
+)
+for _, id in { "Coffre", "Tresor", "Royal" } do
+	data.chests[id] = nil
+	check(freshChest.buy(player, id), id .. " pris en boutique")
+end
+local expected = { Petit = 1, Coffre = 10, Tresor = 100, Royal = 1000 }
+for _, id in Config.Chests.Order do
+	coinsC = data.coins
+	freshChest.open(player, id)
+	check(data.coins == coinsC + expected[id], id .. " : " .. expected[id] .. " Pièces")
+end
+check(
+	#opened >= 4 and opened[#opened].id == "Royal" and opened[#opened].result.coins == 1000,
+	"animation demandée au client"
+)
+data.chests.Coffre = Config.Chests.MaxStock
+check(not freshChest.buy(player, "Coffre"), "inventaire plein refusé")
+data.chests = {}
+-- Coffre payant (plus tard) : comptes restreints bloqués
+Config.Chests.Types.Coffre.Sardines = 100
+data.sardines = 1000
+check(freshChest.buy(player, "Coffre") and data.sardines == 900, "Coffre payant : 100 Sardines")
+local restrictedPlayer = fakePlayer(1003)
+policyRestricted = true
+check(freshChest.isRestricted(restrictedPlayer), "compte restreint détecté")
+check(restrictedPlayer:GetAttribute("CoffresPayantsInterdits") == true, "le menu cache l'achat")
+policyRestricted = false
+Config.Chests.Types.Coffre.Sardines = 0
+data.chests = {}
 
 -- Fin de partie
 ProgressionService.matchStarted()

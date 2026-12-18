@@ -33,6 +33,7 @@ local Weapon = require(Controllers.Weapon)
 local Ability = require(Controllers.Ability)
 local Projectiles = require(Controllers.Projectiles)
 local Menu = require(Controllers.Menu)
+local ChestOpening = require(Controllers.ChestOpening)
 local Settings = require(Controllers.Settings)
 local Tutorial = require(Controllers.Tutorial)
 local Social = require(Controllers.Social)
@@ -40,6 +41,7 @@ local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
 local Cursor = require(Controllers.Cursor)
 local LobbyCamera = require(Controllers.LobbyCamera)
+local AdminMenu = require(Controllers.AdminMenu)
 
 local player = Players.LocalPlayer
 
@@ -104,6 +106,7 @@ Hud.init({
 })
 Translator.init()
 Menu.init()
+ChestOpening.init() -- animation d'ouverture des coffres (Inventaire)
 Settings.init()
 Tutorial.init()
 Social.init()
@@ -114,6 +117,7 @@ Ability.init()
 Projectiles.init()
 Cursor.init()
 LobbyCamera.init()
+AdminMenu.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
@@ -161,6 +165,7 @@ Input.init({
 	end),
 	Ping = onPress(Social.ping),
 	Perf = onPress(Hud.togglePerf),
+	Admin = onPress(AdminMenu.toggle),
 })
 
 -- Chiffres 1 à 6 (fixes) : classe, ou message rapide quand la roue est ouverte.

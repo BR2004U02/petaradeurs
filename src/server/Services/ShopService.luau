@@ -1,6 +1,7 @@
 --[[
 	ShopService : boutique du jour, Vedette de la semaine, Casier (équiper),
-	passe premium et achats Robux (produits développeur).
+	passe premium, achats Robux (produits développeur, passes, abonnement Club du
+	Port), cadeaux entre joueurs et suivi des achats (Analytics).
 	Achats Robux : chaque reçu est crédité une seule fois, et on ne répond
 	« accordé » à Roblox qu'une fois la sauvegarde faite. En cas d'échec,
 	Roblox renverra le reçu plus tard et on réessaiera.
@@ -18,6 +19,7 @@ local Clock = require(Shared.Clock)
 local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local ProgressionService = require(script.Parent.ProgressionService)
+local Analytics = require(script.Parent.Analytics)
 local WeaponModels = require(Shared.WeaponModels)
 
 local ShopService = {}
@@ -243,10 +245,43 @@ local function grant(d: any, product: any): (number, string)
 	if product.OncePerAccount then
 		d.bought[product.Key] = true
 	end
+	if kind == "Cadeau" then
+		-- L'ami a quitté le serveur avant la fin de l'achat : rien n'est perdu.
+		return sardines, "Ton ami est parti : les " .. sardines .. " 🐟 Sardines d'or sont pour toi"
+	end
 	if kind == "Trousse" then
 		return sardines, "Bienvenue sur le chantier ! Ta Trousse de l'apprenti est dans ton Casier"
 	end
 	return sardines, "Merci ! Le café est servi"
+end
+
+-- Cadeaux Robux : ami choisi avant d'ouvrir la fenêtre d'achat. { [UserId] = { target, key, time } }
+local giftIntents: { [number]: { target: number, key: string, time: number } } = {}
+
+-- Ami qui recevra le cadeau payé par buyer (nil s'il est parti ou si le choix est trop vieux).
+local function giftTarget(buyer: Player, product: any): Player?
+	local intent = giftIntents[buyer.UserId]
+	if not intent or intent.key ~= product.Key or os.clock() - intent.time > Config.Gifts.IntentSeconds then
+		return nil
+	end
+	local target = Players:GetPlayerByUserId(intent.target)
+	if not target or target == buyer or not DataService.get(target) then
+		return nil
+	end
+	if target:GetAttribute("DataInMemory") == true and not RunService:IsStudio() then
+		return nil -- sa sauvegarde ne marche pas : le cadeau serait perdu
+	end
+	return target
+end
+
+-- Statistiques d'achat Robux (Creator Dashboard > Analytics > Événements personnalisés).
+local function logPurchase(player: Player, product: any, robux: number?, first: boolean)
+	Analytics.custom(player, "AchatRobux", robux or product.Robux or 0, {
+		[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = product.Key,
+		[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = product.Kind or "Sardines",
+		[Enum.AnalyticsCustomFieldKeys.CustomField03.Name] = if first then "PremierAchat" else "Rachat",
+	})
+	Analytics.funnel(player, "Achat", product.Key)
 end
 
 local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
@@ -275,8 +310,30 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	end
 	if not data.receipts[purchaseId] then
 		local credited, message = 0, ""
+		local first = next(data.receipts) == nil
+		local friend = if product.Kind == "Cadeau" then giftTarget(player, product) else nil
+		if friend then
+			-- Le pack va à l'ami ; le reçu reste chez l'acheteur (c'est lui que Roblox relance).
+			local friendData = DataService.get(friend) :: any
+			local before = friendData.sardines
+			DataService.update(friend, function(d)
+				d.sardines += product.Sardines
+				d.gifts.received += 1
+			end)
+			Economy.logGain(friend, friendData, friendData.coins, before, "IAP", product.Key)
+			Economy.notify(
+				friend,
+				string.format("🎁 %s t'offre %d 🐟 Sardines d'or !", player.DisplayName, product.Sardines)
+			)
+			Economy.onChanged(friend)
+			task.spawn(DataService.saveNow, friend)
+			message = string.format("Cadeau envoyé à %s : %d 🐟", friend.DisplayName, product.Sardines)
+		end
+		giftIntents[player.UserId] = nil
 		DataService.update(player, function(d)
-			credited, message = grant(d, product)
+			if not friend then
+				credited, message = grant(d, product)
+			end
 			d.receipts[purchaseId] = os.time()
 			pruneReceipts(d.receipts)
 		end)
@@ -284,6 +341,7 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 		if credited > 0 then
 			Economy.logGain(player, data, data.coins, data.sardines - credited, "IAP", tostring(receipt.ProductId))
 		end
+		logPurchase(player, product, receipt.CurrencySpent, first)
 		if product.Kind == "Boost" then
 			ShopService.useBoost(player) -- le café acheté se boit tout de suite (ou s'ajoute au temps restant)
 		end
@@ -381,12 +439,192 @@ local function checkPasses(player: Player)
 	Economy.onChanged(player)
 end
 
+----------------------------------------------------------------------
+-- Abonnement Club du Port (abonnement d'expérience Roblox, en Robux)
+----------------------------------------------------------------------
+local members: { [Player]: { [string]: boolean } } = {}
+
+function ShopService.isMember(player: Player, key: string): boolean
+	local m = members[player]
+	return m ~= nil and m[key] == true
+end
+
+-- { [Key] = true } des abonnements actifs, pour le menu.
+function ShopService.membershipsOf(player: Player): { [string]: boolean }
+	return members[player] or {}
+end
+
+-- Sardines du jour des abonnés (une fois par jour Clock.day, même sur plusieurs serveurs).
+function ShopService.clubDaily(player: Player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local today = Clock.day()
+	for _, sub in Config.Subscriptions do
+		if ShopService.isMember(player, sub.Key) and data.club.lastDay ~= today and (sub.DailySardines or 0) > 0 then
+			DataService.update(player, function(d)
+				d.club.lastDay = today
+			end)
+			Economy.grant(player, { sardines = sub.DailySardines }, sub.Name .. " : cadeau du jour", "TimedReward")
+			Analytics.custom(player, "ClubSardinesDuJour", sub.DailySardines)
+		end
+	end
+end
+
+local function setMember(player: Player, key: string, active: boolean)
+	members[player] = members[player] or {}
+	local was = members[player][key] == true
+	members[player][key] = active
+	player:SetAttribute("Club_" .. key, active)
+	if active ~= was then
+		local sub
+		for _, s in Config.Subscriptions do
+			if s.Key == key then
+				sub = s
+			end
+		end
+		if active and sub then
+			Analytics.custom(player, "AbonnementActif", 1, {
+				[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = key,
+			})
+		end
+	end
+end
+
+-- Lit l'état des abonnements auprès de Roblox (à l'arrivée et à chaque changement).
+local function checkSubscriptions(player: Player)
+	for _, sub in Config.Subscriptions do
+		if player:GetAttribute("StudioTestProfile") then
+			setMember(player, sub.Key, true) -- profil de test : tout est débloqué
+		elseif sub.SubscriptionId ~= "" then
+			local ok, status = pcall(function()
+				return (MarketplaceService :: any):GetUserSubscriptionStatusAsync(player, sub.SubscriptionId)
+			end)
+			if ok and typeof(status) == "table" then
+				setMember(player, sub.Key, status.IsSubscribed == true)
+			end
+		end
+	end
+	ShopService.clubDaily(player)
+	Economy.onChanged(player)
+end
+ShopService.checkSubscriptions = checkSubscriptions
+
+----------------------------------------------------------------------
+-- Cadeaux
+----------------------------------------------------------------------
+local function giftable(player: Player, targetId: any): (Player?, string?)
+	if not Config.Gifts.Enabled then
+		return nil, "Les cadeaux sont fermés pour l'instant"
+	end
+	local target = if typeof(targetId) == "number" then Players:GetPlayerByUserId(targetId) else nil
+	if not target or not DataService.get(target) then
+		return nil, "Ce joueur n'est plus sur le serveur"
+	end
+	if target == player then
+		return nil, "Tu ne peux pas t'offrir un cadeau"
+	end
+	return target, nil
+end
+
+-- Offre un objet de la boutique du jour à un autre joueur, payé en Sardines d'or.
+function ShopService.giftItem(player: Player, targetId: any, itemId: any): (boolean, string)
+	local target, why = giftable(player, targetId)
+	if not target then
+		return false, why :: string
+	end
+	local item = Catalog.get(itemId)
+	local data = DataService.get(player)
+	local targetData = DataService.get(target)
+	if not item or not data or not targetData then
+		return false, "Objet introuvable"
+	end
+	local shop = ShopService.current()
+	local featured = shop.featured == item.Id
+	if not featured and not table.find(shop.offers, item.Id) then
+		return false, "Cet objet n'est plus en boutique"
+	end
+	if targetData.owned[item.Id] then
+		return false, target.DisplayName .. " a déjà cet objet"
+	end
+	local today = Clock.day()
+	local count = if data.gifts.day == today then data.gifts.count else 0
+	if count >= Config.Gifts.MaxPerDay then
+		return false, "Assez de cadeaux pour aujourd'hui !"
+	end
+	local cost = Catalog.price(item, featured).Sardines
+	if not cost then
+		return false, "Cet objet ne s'offre pas"
+	end
+	if not Economy.spend(player, 0, cost, "Cadeau_" .. item.Id) then
+		return false, "Pas assez de Sardines d'or"
+	end
+	DataService.update(player, function(d)
+		d.gifts.day = today
+		d.gifts.count = count + 1
+	end)
+	DataService.update(target, function(d)
+		d.owned[item.Id] = true
+		d.gifts.received += 1
+	end)
+	Analytics.custom(player, "CadeauObjet", cost, {
+		[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = item.Id,
+	})
+	Economy.notify(target, string.format("🎁 %s t'offre %s ! Il est dans ton Casier", player.DisplayName, item.Name))
+	task.spawn(DataService.saveNow, player)
+	task.spawn(DataService.saveNow, target)
+	Economy.onChanged(player)
+	Economy.onChanged(target)
+	return true, string.format("%s offert à %s !", item.Name, target.DisplayName)
+end
+
+-- Note l'ami qui recevra le prochain pack Robux « Cadeau » ; le client ouvre ensuite l'achat.
+function ShopService.giftIntent(player: Player, targetId: any, productKey: any): (boolean, string)
+	local target, why = giftable(player, targetId)
+	if not target then
+		return false, why :: string
+	end
+	for _, product in Config.Products do
+		if product.Key == productKey and product.Kind == "Cadeau" then
+			if product.ProductId == 0 then
+				return false, "Cette offre arrive bientôt"
+			end
+			giftIntents[player.UserId] = { target = target.UserId, key = product.Key, time = os.clock() }
+			Analytics.funnel(player, "Fenetre", product.Key)
+			return true, ""
+		end
+	end
+	return false, "Offre inconnue"
+end
+
+----------------------------------------------------------------------
+-- Suivi des achats : entonnoir Boutique ouverte -> fenêtre d'achat -> achat
+----------------------------------------------------------------------
+local OFFER_KEYS: { [string]: boolean } = {}
+
+-- Le menu signale l'ouverture de la boutique et l'ouverture d'une fenêtre d'achat Robux.
+function ShopService.track(player: Player, step: any, key: any): (boolean, string)
+	if step == "Boutique" then
+		Analytics.funnel(player, "Boutique", nil)
+	elseif step == "Fenetre" and typeof(key) == "string" and OFFER_KEYS[key] then
+		Analytics.funnel(player, "Fenetre", key)
+	end
+	return true, ""
+end
+
 -- Bonus de boutique en fin de partie : café (XP) et Carte du Port (Pièces).
 local function shopBonus(player: Player): (number, number, { string })
 	local xp, coins, names = 0, 0, {}
 	if ShopService.boostActive(player) then
 		xp += Config.Boosts.XpMultiplier - 1
 		table.insert(names, "Café du contremaître : XP x" .. Config.Boosts.XpMultiplier)
+	end
+	for _, sub in Config.Subscriptions do
+		if sub.XpBonus and ShopService.isMember(player, sub.Key) then
+			xp += sub.XpBonus
+			table.insert(names, sub.Name .. " : +" .. math.floor(sub.XpBonus * 100 + 0.5) .. " % d'XP")
+		end
 	end
 	for _, pass in Config.GamePasses do
 		if pass.CoinBonus and ShopService.ownsPass(player, pass.Key) then
@@ -403,11 +641,57 @@ function ShopService.init()
 			productsById[product.ProductId] = product
 		end
 	end
+	for _, product in Config.Products do
+		OFFER_KEYS[product.Key] = true
+	end
+	for _, pass in Config.GamePasses do
+		OFFER_KEYS[pass.Key] = true
+	end
+	for _, sub in Config.Subscriptions do
+		OFFER_KEYS[sub.Key] = true
+	end
 	MarketplaceService.ProcessReceipt = processReceipt
 	ProgressionService.shopBonus = shopBonus
 	DataService.Loaded:Connect(function(player: Player)
 		task.spawn(checkPasses, player)
+		task.spawn(checkSubscriptions, player)
 	end)
+	-- Abonnement pris, renouvelé ou arrêté pendant la session.
+	local statusChanged = (Players :: any).UserSubscriptionStatusChanged
+	if statusChanged then
+		statusChanged:Connect(function(player: Player, _subscriptionId: string)
+			task.spawn(checkSubscriptions, player)
+		end)
+	end
+	local subFinished = (MarketplaceService :: any).PromptSubscriptionPurchaseFinished
+	if subFinished then
+		subFinished:Connect(function(player: Player, subscriptionId: string, attempted: boolean)
+			if not attempted then
+				return
+			end
+			for _, sub in Config.Subscriptions do
+				if sub.SubscriptionId == subscriptionId then
+					-- L'inscription peut prendre quelques secondes chez Roblox.
+					for _, delay in { 2, 10 } do
+						task.delay(delay, function()
+							if player.Parent and not ShopService.isMember(player, sub.Key) then
+								checkSubscriptions(player)
+								if ShopService.isMember(player, sub.Key) then
+									Economy.notify(player, "Bienvenue au " .. sub.Name .. " !")
+									logPurchase(
+										player,
+										{ Key = sub.Key, Kind = "Abonnement", Robux = sub.Robux },
+										nil,
+										false
+									)
+								end
+							end
+						end)
+					end
+				end
+			end
+		end)
+	end
 	if MarketplaceService.PromptGamePassPurchaseFinished then
 		MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 			function(player: Player, gamePassId: number, purchased: boolean)
@@ -417,6 +701,7 @@ function ShopService.init()
 				for _, pass in Config.GamePasses do
 					if pass.GamePassId == gamePassId then
 						setPass(player, pass.Key, true)
+						logPurchase(player, { Key = pass.Key, Kind = "Passe", Robux = pass.Robux }, nil, false)
 						Economy.notify(player, "Merci ! " .. pass.Name .. " activée")
 						Economy.onChanged(player)
 					end
@@ -424,8 +709,24 @@ function ShopService.init()
 			end
 		)
 	end
+	-- Fenêtre d'achat fermée sans payer : utile pour voir quelle offre fait hésiter.
+	if MarketplaceService.PromptProductPurchaseFinished then
+		MarketplaceService.PromptProductPurchaseFinished:Connect(
+			function(userId: number, productId: number, purchased: boolean)
+				local player = Players:GetPlayerByUserId(userId)
+				local product = productsById[productId]
+				if player and product and not purchased then
+					Analytics.custom(player, "AchatAnnule", 1, {
+						[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = product.Key,
+					})
+				end
+			end
+		)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		passOwned[player] = nil
+		members[player] = nil
+		giftIntents[player.UserId] = nil
 	end)
 end
 

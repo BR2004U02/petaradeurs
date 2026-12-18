@@ -735,8 +735,20 @@ function Catalog.describe(reward: any): string
 	if reward.sardines then
 		table.insert(parts, reward.sardines .. " 🐟")
 	end
+	if reward.plans then
+		table.insert(parts, "+" .. reward.plans .. (if reward.plans > 1 then " plans d'arme" else " plan d'arme"))
+	end
 	if reward.passXp then
 		table.insert(parts, "+" .. reward.passXp .. " XP de passe")
+	end
+	if reward.chests then
+		for _, chestId in Config.Chests.Order do
+			local count = reward.chests[chestId]
+			local def = Config.Chests.Types[chestId]
+			if count and count > 0 and def then
+				table.insert(parts, "🎁 " .. def.Name .. (if count > 1 then " (" .. count .. ")" else ""))
+			end
+		end
 	end
 	if reward.classXp then
 		table.insert(parts, "+" .. reward.classXp .. " XP de classe")

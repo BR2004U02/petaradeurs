@@ -63,6 +63,11 @@ export type Data = {
 	boosts: { stock: number, untilTime: number }, -- cafés en réserve, fin du café en cours (os.time)
 	bought: { [string]: boolean }, -- offres uniques déjà achetées (Trousse de l'apprenti)
 	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
+	plans: { [string]: number }, -- plans d'arme possédés, clé « <Arme>_<niveau> » (Arsenal)
+	trees: { prestige: number, compte: number, classes: { [string]: number } }, -- arbres : dernier niveau récompensé
+	chests: { [string]: number }, -- coffres gardés, par sorte (Config.Chests)
+	club: { lastDay: number }, -- abonnement Club du Port : dernier jour où les Sardines ont été données
+	gifts: { day: number, count: number, received: number }, -- cadeaux faits aujourd'hui, reçus au total
 }
 
 local function defaultData(): Data
@@ -90,6 +95,11 @@ local function defaultData(): Data
 		boosts = { stock = 0, untilTime = 0 },
 		bought = {},
 		firstPacks = {},
+		plans = {},
+		trees = { prestige = 0, compte = 1, classes = {} },
+		chests = {},
+		club = { lastDay = 0 },
+		gifts = { day = 0, count = 0, received = 0 },
 	}
 end
 
@@ -116,7 +126,29 @@ local profiles: { [Player]: Data } = {}
 local dirty: { [Player]: boolean } = {}
 
 local function keyFor(player: Player): string
-	return "u_" .. player.UserId
+	-- Profil « Nouveau » de Studio : sauvegarde à part (Config.Debug.StudioProfile).
+	local suffix = player:GetAttribute("SaveSuffix")
+	return "u_" .. player.UserId .. (if typeof(suffix) == "string" then suffix else "")
+end
+
+-- Profil de test choisi dans Studio : attribut « ProfilTest » de Workspace, sinon Config.
+-- Hors Studio : toujours "Reel".
+function DataService.studioProfile(player: Player?): string
+	if not RunService:IsStudio() then
+		return "Reel"
+	end
+	-- Choix du menu admin (F5), puis attribut de Workspace, puis Config.
+	local chosen = player and player:GetAttribute("ProfilChoisi")
+	if typeof(chosen) ~= "string" or chosen == "" then
+		chosen = workspace:GetAttribute("ProfilTest")
+	end
+	if typeof(chosen) ~= "string" or chosen == "" then
+		chosen = Config.Debug.StudioProfile
+	end
+	if chosen == "Complet" or chosen == "NouveauZero" or chosen == "Reel" then
+		return chosen
+	end
+	return "Nouveau"
 end
 
 local function jobId(): string
@@ -138,12 +170,12 @@ end
 ----------------------------------------------------------------------
 -- Chargement
 ----------------------------------------------------------------------
-local function tryLoad(player: Player, steal: boolean): Data?
+local function tryLoad(player: Player, steal: boolean, fresh: boolean?): Data?
 	local ds = store :: DataStore
 	local lockedByUs = false
 	local ok, result = pcall(function()
 		return ds:UpdateAsync(keyFor(player), function(old)
-			local data = migrate(old or defaultData())
+			local data = migrate(if fresh then defaultData() else old or defaultData())
 			local lock = data.lock
 			if
 				lock
@@ -171,7 +203,7 @@ local function tryLoad(player: Player, steal: boolean): Data?
 	return nil
 end
 
--- Profil de test de Studio (Config.Debug.StudioMaxLevel) : tout est débloqué pour tester
+-- Profil de test de Studio (Config.Debug.StudioProfile = "Complet") : tout est débloqué pour tester
 -- cosmétiques, classes, passe et prestige. Gardé en mémoire, jamais sauvegardé.
 local function studioProfile(): Data
 	local debug = Config.Debug
@@ -187,6 +219,11 @@ local function studioProfile(): Data
 	end
 	data.stats.matches = unlocks
 	data.boosts = { stock = 5, untilTime = 0 } -- de quoi essayer le Café du contremaître
+	data.chests = { Petit = 2, Coffre = 1, Tresor = 1, Royal = 1 } -- de quoi essayer les coffres
+	-- De quoi essayer l'amélioration de chaque arme de classe à l'Armurerie.
+	for _, class in Config.Classes do
+		data.plans[class.Weapon .. "_1"] = Config.Arsenal.PlansPerLevel
+	end
 	-- Tous les cosmétiques du catalogue (boutique, passe, connexion, accueil).
 	for _, item in Catalog.Items do
 		data.owned[item.Id] = true
@@ -208,10 +245,35 @@ local function studioProfile(): Data
 	return data
 end
 
+-- Choix du profil de test Studio (menu admin F5), gardé d'une session Studio à l'autre.
+local function choiceKey(player: Player): string
+	return "u_" .. player.UserId .. "_studio_choix"
+end
+
+local function readStudioChoice(player: Player): string?
+	if not store or not DataService.available then
+		return nil
+	end
+	local ds = store :: DataStore
+	local ok, value = pcall(function()
+		return ds:GetAsync(choiceKey(player))
+	end)
+	return if ok and typeof(value) == "string" then value else nil
+end
+
 function DataService.load(player: Player): Data
 	local data: Data? = nil
-	local studioTest = Config.Debug.StudioMaxLevel == true and RunService:IsStudio()
-	if studioTest then
+	if RunService:IsStudio() and player:GetAttribute("ProfilChoisi") == nil then
+		player:SetAttribute("ProfilChoisi", readStudioChoice(player))
+	end
+	local mode = DataService.studioProfile(player)
+	local fresh = mode == "NouveauZero" or player:GetAttribute("ProfilRemiseAZero") == true
+	player:SetAttribute("ProfilRemiseAZero", nil)
+	if mode == "Nouveau" or fresh then
+		player:SetAttribute("SaveSuffix", "_studio_nouveau")
+		player:SetAttribute("StudioNewPlayer", true)
+	end
+	if mode == "Complet" then
 		-- On ne lit ni n'écrit la sauvegarde en ligne (pas de verrou posé non plus).
 		data = studioProfile()
 		player:SetAttribute("DataInMemory", true)
@@ -219,7 +281,7 @@ function DataService.load(player: Player): Data
 	elseif store and DataService.available then
 		for attempt = 1, Config.Data.LoadAttempts do
 			-- Au dernier essai, on reprend le verrou : l'autre serveur est sans doute arrêté.
-			data = tryLoad(player, attempt == Config.Data.LoadAttempts)
+			data = tryLoad(player, attempt == Config.Data.LoadAttempts, fresh)
 			if data or not DataService.available or not player.Parent then
 				break
 			end
@@ -297,6 +359,37 @@ end
 -- Sauvegarde immédiate (après un achat, par exemple).
 function DataService.saveNow(player: Player): boolean
 	return save(player, false)
+end
+
+-- Studio seulement (menu admin F5) : change de profil de test sans relancer.
+-- mode : "Nouveau", "Complet" ou "NouveauZero" (remise à zéro du profil Nouveau).
+function DataService.switchStudioProfile(player: Player, mode: string): (boolean, string)
+	if not RunService:IsStudio() then
+		return false, "Seulement dans Studio"
+	end
+	if mode ~= "Nouveau" and mode ~= "Complet" and mode ~= "NouveauZero" then
+		return false, "Profil inconnu"
+	end
+	save(player, true) -- garde la progression du profil quitté (rien pour Complet, en mémoire)
+	profiles[player] = nil
+	dirty[player] = nil
+	for _, name in { "SaveSuffix", "StudioNewPlayer", "StudioTestProfile", "DataInMemory" } do
+		player:SetAttribute(name, nil)
+	end
+	local chosen = if mode == "NouveauZero" then "Nouveau" else mode
+	player:SetAttribute("ProfilChoisi", chosen)
+	player:SetAttribute("ProfilRemiseAZero", mode == "NouveauZero")
+	if store and DataService.available then
+		local ds = store :: DataStore
+		task.spawn(pcall, function()
+			ds:SetAsync(choiceKey(player), chosen)
+		end)
+	end
+	DataService.load(player)
+	if mode == "NouveauZero" then
+		return true, "Profil nouveau joueur remis à zéro"
+	end
+	return true, if chosen == "Complet" then "Profil tout débloqué" else "Profil nouveau joueur"
 end
 
 function DataService.init()

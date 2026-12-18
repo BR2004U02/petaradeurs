@@ -3,7 +3,9 @@
 	- Casier : chapeaux, équipés classe par classe.
 	- Armurerie : l'arme de chaque classe, son skin (Config.WeaponSkins) et son
 	  coloris (peintures du Catalog, qui ne sont plus au Casier).
-	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
+	- Inventaire : mes coffres, ouverts avec l'animation de ChestOpening.
+	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or,
+	  offres (Trousse, Café, Carte du Port, abonnement Club du Port) et cadeaux.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
 	- Groupe : inviter, parties privées.
@@ -34,6 +36,7 @@ local Input = require(script.Parent.Input)
 local Controls = require(Shared.Controls)
 local ItemPreview = require(script.Parent.ItemPreview)
 local WeaponModels = require(Shared.WeaponModels)
+local ChestOpening = require(script.Parent.ChestOpening)
 
 local Menu = {}
 
@@ -51,10 +54,11 @@ local GREEN_DARK = Color3.fromRGB(40, 150, 60)
 local GREY_TEXT = Color3.fromRGB(107, 101, 112)
 local SARDINE_BLUE = Color3.fromRGB(168, 211, 255)
 
-local TABS = { "Casier", "Armurerie", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
+local TABS = { "Casier", "Armurerie", "Inventaire", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
 local TAB_LABELS = {
 	Casier = "🎒 Casier",
 	Armurerie = "🔧 Armurerie",
+	Inventaire = "📦 Inventaire",
 	Boutique = "🛒 Boutique",
 	Missions = "📋 Missions",
 	Passe = "🎟️ Passe",
@@ -86,6 +90,11 @@ local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par 
 local armureriePaint: { [string]: string } = {} -- Armurerie : coloris montré, par classe ("" = d'origine)
 local armurerieFocus = "Skin" -- Armurerie : la fiche montre le skin ou le coloris choisi
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
+local shopSection = "Cosmetiques" -- Boutique : section « Cosmetiques » ou « Coffres »
+local giftOpen = false -- Boutique : fenêtre « Offrir » ouverte
+local chestOpen: string? = nil -- Boutique : coffre dont la fenêtre (chances, ouvrir, acheter) est ouverte
+local giftTarget: number? = nil -- Boutique : UserId de l'ami choisi pour le cadeau
+local trackedTab: string? = nil -- onglet déjà signalé pour les statistiques (ouverture de la boutique)
 local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
 local busy = false
@@ -165,6 +174,13 @@ local function request(action: string, ...: any)
 		elseif message and message ~= "" then
 			showToast(message, success)
 		end
+	end)
+end
+
+-- Statistiques d'achat (ouverture de la boutique, fenêtre d'achat) : sans attendre, sans bloquer.
+local function trackShop(step: string, key: string?)
+	task.spawn(pcall, function()
+		metaRemote:InvokeServer("Track", step, key)
 	end)
 end
 
@@ -728,6 +744,7 @@ local function renderCasier()
 		smallButton(detail, "Voir en boutique", YELLOW, cta, function()
 			shopPick = item.Id
 			currentTab = "Boutique"
+			shopSection = "Cosmetiques"
 			Menu.render()
 		end)
 	else
@@ -774,8 +791,19 @@ local function renderArmurerie()
 	end
 	local paintItem = Catalog.get(pickedPaint)
 	local wornPaintItem = Catalog.get(wornPaint)
-	-- Rareté connue seulement pour la classe jouée ; Commune pour les autres.
-	local rarity = if player:GetAttribute("Class") == classId then player:GetAttribute("WeaponRarity") else nil
+	-- Niveau de l'arme (Arsenal) : sa rareté. Pour la classe jouée, l'attribut du serveur
+	-- (qui tient compte du test Studio « TestRarete »).
+	local levels = profile.weaponLevels or {}
+	local level = math.clamp(tonumber(levels[weaponId]) or 1, 1, 5)
+	local rarity: string? = nil
+	for id, def in Config.WeaponRarities do
+		if def.Order == level then
+			rarity = id
+		end
+	end
+	if player:GetAttribute("Class") == classId and player:GetAttribute("WeaponRarity") then
+		rarity = player:GetAttribute("WeaponRarity") :: string
+	end
 	local function preview(skinId: string, paint: any?)
 		return { Kind = "Arme", Weapon = weaponId, Skin = skinId, WeaponRarity = rarity, Paint = paint }
 	end
@@ -835,20 +863,77 @@ local function renderArmurerie()
 		Size = UDim2.new(1, -8, 0, 50),
 	}, function() end)
 	weaponCard.AutoButtonColor = false
+	-- Niveau, plans, et boutons Améliorer (Pièces) / Plan (Sardines d'or).
+	local levelDef = Config.WeaponRarities[rarity or ""] or Config.WeaponRarities[Config.DefaultWeaponRarity]
+	local arsenal = Config.Arsenal
+	local plans = (profile.plans or {})[weaponId .. "_" .. level] or 0
+	local maxed = level >= 5
 	fixedText(weaponCard, {
 		Position = UDim2.fromOffset(12, 4),
-		Size = UDim2.new(1, -24, 0, 24),
+		Size = UDim2.new(1, -200, 0, 24),
 		Text = weapon.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = WHITE,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 18)
 	fixedText(weaponCard, {
 		Position = UDim2.fromOffset(12, 28),
-		Size = UDim2.new(1, -24, 0, 16),
-		Text = "D'autres armes arriveront bientôt.",
+		Size = UDim2.new(1, -200, 0, 16),
+		Text = if maxed
+			then string.format("%s · niveau max", levelDef.Name)
+			else string.format(
+				"%s · plans %d/%d · +%d %% dégâts",
+				levelDef.Name,
+				plans,
+				arsenal.PlansPerLevel,
+				math.floor((levelDef.DamageBonus or 0) * 100 + 0.5)
+			),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(200, 195, 205),
+		TextColor3 = levelDef.Color,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 12)
+	if not maxed then
+		local ready = plans >= arsenal.PlansPerLevel
+		local up = priceButton(weaponCard, arsenal.UpgradeCoins[level] or 0, "Coins", {
+			Name = "Ameliorer",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -6, 1, -4),
+			Size = UDim2.fromOffset(92, 28),
+		}, function()
+			if ready then
+				request("UpgradeWeapon", weaponId)
+			else
+				showToast(string.format("Il te faut %d plans", arsenal.PlansPerLevel), false)
+			end
+		end)
+		if not ready then
+			up.BackgroundColor3 = GREY
+		end
+		fixedText(weaponCard, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -6, 0, 3),
+			Size = UDim2.fromOffset(92, 13),
+			Text = "Améliorer",
+			TextColor3 = WHITE,
+		}, 11)
+		priceButton(weaponCard, arsenal.PlanSardines[level] or 0, "Sardines", {
+			Name = "Plan",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -104, 1, -4),
+			Size = UDim2.fromOffset(78, 28),
+		}, function()
+			request("BuyPlan", weaponId)
+		end)
+		fixedText(weaponCard, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -104, 0, 3),
+			Size = UDim2.fromOffset(78, 13),
+			Text = "+1 plan",
+			TextColor3 = WHITE,
+		}, 11)
+	end
 
 	-- Skins : un clic équipe directement le skin
 	heading("Skin", 76)
@@ -1036,6 +1121,8 @@ local function renderArmurerie()
 			smallButton(detail, "Voir en boutique", YELLOW, cta, function()
 				shopPick = item.Id
 				currentTab = "Boutique"
+				shopSection = "Cosmetiques"
+				shopSection = "Cosmetiques"
 				Menu.render()
 			end)
 		else
@@ -1130,6 +1217,401 @@ local function priceRow(parent: Instance, item: any, featured: boolean, props: {
 	end
 end
 
+-- Fenêtre « Offrir » (par-dessus la boutique) : choisir un joueur du serveur, puis
+-- lui offrir l'objet montré (en Sardines d'or) ou un pack de Sardines (en Robux).
+local function renderGift(item: any, featured: boolean)
+	local box = card(content, {
+		Name = "Cadeau",
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(1, -6, 1, -6),
+		BackgroundColor3 = PAPER,
+		Active = true, -- les clics ne passent pas aux boutons de la boutique en dessous
+	})
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -80, 0, 28),
+		Text = "🎁 Offrir un cadeau",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 20)
+	smallButton(box, "✕", WHITE, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(36, 30),
+	}, function()
+		giftOpen = false
+		giftTarget = nil
+		Menu.render()
+	end)
+
+	-- À gauche : les joueurs du serveur.
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 44),
+		Size = UDim2.new(0, 240, 0, 20),
+		Text = "À qui ?",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local people = Instance.new("ScrollingFrame")
+	people.Name = "Joueurs"
+	people.Position = UDim2.fromOffset(14, 68)
+	people.Size = UDim2.new(0, 250, 1, -82)
+	people.BackgroundTransparency = 1
+	people.BorderSizePixel = 0
+	people.ScrollBarThickness = 6
+	people.ScrollBarImageColor3 = INK
+	people.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	people.CanvasSize = UDim2.new()
+	people.Parent = box
+	local peoplePad = Instance.new("UIPadding")
+	peoplePad.PaddingTop = UDim.new(0, 4)
+	peoplePad.PaddingBottom = UDim.new(0, 4)
+	peoplePad.PaddingLeft = UDim.new(0, 4)
+	peoplePad.PaddingRight = UDim.new(0, 4)
+	peoplePad.Parent = people
+	local peopleList = Instance.new("UIListLayout")
+	peopleList.Padding = UDim.new(0, 6)
+	peopleList.SortOrder = Enum.SortOrder.LayoutOrder
+	peopleList.Parent = people
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			table.insert(others, other)
+		end
+	end
+	table.sort(others, function(a, b)
+		return a.DisplayName < b.DisplayName
+	end)
+	local stillHere = false
+	for i, other in others do
+		local picked = other.UserId == giftTarget
+		stillHere = stillHere or picked
+		local b = smallButton(people, other.DisplayName, if picked then YELLOW else WHITE, {
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 34),
+		}, function()
+			giftTarget = other.UserId
+			Menu.render()
+		end)
+		b.Name = "Joueur_" .. other.UserId
+		if picked then
+			setRing(b, GOLD, 4)
+		end
+	end
+	if #others == 0 then
+		fixedText(people, {
+			Size = UDim2.new(1, 0, 0, 60),
+			Text = "Personne d'autre sur le serveur pour l'instant",
+			TextColor3 = GREY_TEXT,
+		}, 13)
+	end
+	if not stillHere then
+		giftTarget = nil
+	end
+
+	-- À droite : ce qu'on peut offrir.
+	local right = ui.frame(box, {
+		Position = UDim2.fromOffset(282, 44),
+		Size = UDim2.new(1, -296, 1, -58),
+		BackgroundTransparency = 1,
+	})
+	if not giftTarget then
+		fixedText(right, {
+			Size = UDim2.new(1, 0, 0, 40),
+			Text = "Choisis d'abord un joueur à gauche",
+			TextColor3 = GREY_TEXT,
+		}, 14)
+		return
+	end
+	local target = Players:GetPlayerByUserId(giftTarget :: number)
+	local targetId = giftTarget :: number
+	local targetName = if target then target.DisplayName else "?"
+	fixedText(right, {
+		Size = UDim2.new(1, 0, 0, 20),
+		Text = "Pour " .. targetName,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local itemCard = card(right, {
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = WHITE,
+	})
+	local thumb = ui.frame(itemCard, { Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(46, 46) })
+	ui.corner(thumb, 8)
+	rarityBackdrop(thumb, item)
+	ItemPreview.mount(thumb, item, { Size = UDim2.fromScale(1, 1) })
+	fixedText(itemCard, {
+		Position = UDim2.fromOffset(62, 4),
+		Size = UDim2.new(1, -200, 0, 22),
+		Text = item.Name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 15)
+	local left = profile.giftsLeft or Config.Gifts.MaxPerDay
+	fixedText(itemCard, {
+		Position = UDim2.fromOffset(62, 28),
+		Size = UDim2.new(1, -200, 0, 18),
+		Text = string.format("Cadeaux en Sardines restants aujourd'hui : %d", math.max(0, left)),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 11)
+	local cost = Catalog.price(item, featured).Sardines
+	if cost then
+		priceButton(itemCard, cost, "Sardines", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.fromOffset(120, 38),
+		}, function()
+			request("GiftItem", targetId, item.Id)
+		end)
+	end
+
+	fixedText(right, {
+		Position = UDim2.fromOffset(0, 98),
+		Size = UDim2.new(1, 0, 0, 20),
+		Text = "Ou un pack de Sardines d'or (Robux)",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local order = 0
+	for _, product in Config.Products do
+		if product.Kind == "Cadeau" then
+			order += 1
+			local c = card(right, {
+				Position = UDim2.fromOffset(0, 122 + (order - 1) * 50),
+				Size = UDim2.new(1, 0, 0, 44),
+				BackgroundColor3 = Color3.fromRGB(225, 240, 255),
+			})
+			amount(c, product.Sardines, "Sardines", 17, {
+				Position = UDim2.fromOffset(8, 0),
+				Size = UDim2.new(0, 80, 1, 0),
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			})
+			fixedText(c, {
+				Position = UDim2.fromOffset(94, 0),
+				Size = UDim2.new(1, -190, 1, 0),
+				Text = product.Name,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = GREY_TEXT,
+			}, 12)
+			local configured = product.ProductId ~= 0
+			smallButton(
+				c,
+				if configured then priceOf(product.ProductId) else "Bientôt",
+				if configured then GREEN else GREY,
+				{
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(82, 30),
+				},
+				function()
+					if not configured then
+						showToast("Cette offre arrive bientôt", false)
+						return
+					end
+					-- Le serveur note l'ami d'abord, puis on ouvre la fenêtre d'achat Roblox.
+					task.spawn(function()
+						local ok, success, message = pcall(function()
+							return metaRemote:InvokeServer("GiftIntent", targetId, product.Key)
+						end)
+						if ok and success then
+							MarketplaceService:PromptProductPurchase(player, product.ProductId)
+						else
+							showToast(
+								if ok and message ~= "" then message else "Le serveur ne répond pas, réessaie",
+								false
+							)
+						end
+					end)
+				end
+			)
+		end
+	end
+end
+
+-- Fenêtre d'un coffre : toutes les chances (affichées avant tout achat), Ouvrir, Acheter.
+local LOOT_NAMES = {
+	coins = "Pièces",
+	passXp = "XP de passe",
+	plans = "Plan d'arme",
+	sardines = "Sardines d'or",
+	item = "Cosmétique",
+}
+local function renderChest(chestId: string)
+	local def = Config.Chests.Types[chestId]
+	local box = card(content, {
+		Name = "FenetreCoffre",
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(1, -6, 1, -6),
+		BackgroundColor3 = PAPER,
+		Active = true,
+	})
+	local badge = ui.frame(box, {
+		Position = UDim2.fromOffset(14, 10),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = def.Color,
+	})
+	ui.corner(badge, 6)
+	ui.stroke(badge, 2)
+	fixedText(box, {
+		Position = UDim2.fromOffset(50, 8),
+		Size = UDim2.new(1, -110, 0, 30),
+		Text = def.Name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 22)
+	smallButton(box, "✕", WHITE, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(36, 30),
+	}, function()
+		chestOpen = nil
+		Menu.render()
+	end)
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 44),
+		Size = UDim2.new(1, -28, 0, 20),
+		Text = string.format("Contenu : %d tirages. Chances de chaque tirage :", def.Drops),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 14)
+	local total = 0
+	for _, entry in def.Loot do
+		total += entry.Weight
+	end
+	for i, entry in def.Loot do
+		local what = LOOT_NAMES[entry.Kind] or entry.Kind
+		if entry.Kind == "coins" then
+			what = string.format("%d à %d Pièces", entry.Min, entry.Max)
+		elseif entry.Kind == "item" then
+			what = "Cosmétique " .. (Catalog.RarityNames[entry.Rarity] or entry.Rarity)
+		elseif entry.Amount then
+			what = string.format("%d %s", entry.Amount, what)
+		end
+		local row = card(box, {
+			Position = UDim2.fromOffset(14, 68 + (i - 1) * 34),
+			Size = UDim2.new(1, -28, 0, 30),
+			BackgroundColor3 = WHITE,
+		})
+		fixedText(row, {
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -100, 1, 0),
+			Text = what,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 14)
+		fixedText(row, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 0),
+			Size = UDim2.fromOffset(90, 30),
+			Text = string.format("%.1f %%", entry.Weight / total * 100),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, 14)
+	end
+	fixedText(box, {
+		Position = UDim2.new(0, 14, 1, -84),
+		Size = UDim2.new(1, -28, 0, 18),
+		Text = string.format(
+			"Gagné à la victoire : %s %% de chances. Un cosmétique déjà à toi devient des Pièces.",
+			math.floor(Config.Chests.WinDrop[chestId] * 1000 + 0.5) / 10
+		),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 12)
+	local stock = (profile.chests or {})[chestId] or 0
+	local open = smallButton(box, string.format("Ouvrir (%d)", stock), if stock > 0 then GREEN else GREY, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 14, 1, -12),
+		Size = UDim2.fromOffset(160, 44),
+	}, function()
+		if stock > 0 then
+			request("OpenChest", chestId)
+		else
+			showToast("Gagne ce coffre en remportant des parties", false)
+		end
+	end)
+	open.Name = "Ouvrir"
+	if def.Sardines and def.Sardines > 0 and not player:GetAttribute("CoffresPayantsInterdits") then
+		local buy = priceButton(box, def.Sardines, "Sardines", {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -14, 1, -12),
+			Size = UDim2.fromOffset(160, 44),
+		}, function()
+			request("BuyChest", chestId)
+		end)
+		buy.Name = "Acheter"
+	end
+end
+
+----------------------------------------------------------------------
+-- Onglet Inventaire : mes coffres, à ouvrir (animation ChestOpening)
+----------------------------------------------------------------------
+local function renderInventaire()
+	fixedText(content, {
+		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(1, -12, 0, 26),
+		Text = "Mes coffres",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 20)
+	fixedText(content, {
+		Position = UDim2.fromOffset(6, 26),
+		Size = UDim2.new(1, -12, 0, 18),
+		Text = "Gagne des coffres en remportant des parties, ou prends-en en boutique.",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 13)
+	local grid = ui.frame(content, {
+		Name = "Coffres",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 1, -52),
+		BackgroundTransparency = 1,
+	})
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.Parent = grid
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.25, -12, 0, 250)
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local chests = profile.chests or {}
+	for i, chestId in Config.Chests.Order do
+		local def = Config.Chests.Types[chestId]
+		local stock = chests[chestId] or 0
+		local c = card(grid, { LayoutOrder = i, BackgroundColor3 = if stock > 0 then WHITE else PAPER })
+		c.Name = chestId
+		local stage = ui.frame(c, {
+			Position = UDim2.fromOffset(8, 8),
+			Size = UDim2.new(1, -16, 0, 130),
+			BackgroundColor3 = tint(def.Color, 0.6),
+		})
+		ui.corner(stage, 8)
+		ChestOpening.mountIcon(stage, chestId)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 142),
+			Size = UDim2.new(1, -12, 0, 22),
+			Text = def.Name,
+		}, 16)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 164),
+			Size = UDim2.new(1, -12, 0, 18),
+			Text = if stock > 0 then string.format("x%d", stock) else "aucun",
+			TextColor3 = if stock > 0 then GREEN_DARK else GREY_TEXT,
+		}, 15)
+		local open = smallButton(c, "Ouvrir", if stock > 0 then GREEN else GREY, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -24, 0, 40),
+		}, function()
+			if stock > 0 then
+				request("OpenChest", chestId)
+			else
+				showToast("Gagne ce coffre en remportant des parties", false)
+			end
+		end)
+		open.Name = "Ouvrir"
+	end
+end
+
 local function renderBoutique()
 	local shop = profile.shop
 	local list = { shop.featured }
@@ -1178,6 +1660,17 @@ local function renderBoutique()
 			Text = string.format("-%d %%", Config.Economy.FeaturedDiscount * 100),
 			TextColor3 = WHITE,
 		}, 17)
+	end
+	if Config.Gifts.Enabled and Catalog.price(item, isFeatured).Sardines then
+		local giftButton = smallButton(scene, "🎁 Offrir", WHITE, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -10, 1, -10),
+			Size = UDim2.fromOffset(92, 30),
+		}, function()
+			giftOpen = true
+			Menu.render()
+		end)
+		giftButton.Name = "Offrir"
 	end
 	detailTexts(detail, 240, item.Name, kindLine(item), rarityInk(item), item.Description or "")
 	priceRow(detail, item, isFeatured, {
@@ -1296,7 +1789,7 @@ local function renderBoutique()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 314),
 		Size = UDim2.new(0.5, 0, 0, 20),
-		Text = "aucune caisse aléatoire",
+		Text = "chances des coffres affichées",
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = GREY_TEXT,
 	}, 12)
@@ -1334,7 +1827,7 @@ local function renderBoutique()
 			Size = UDim2.fromOffset(82, 30),
 		}, onClick)
 	end
-	local function robuxButton(c: Instance, id: number, isPass: boolean?)
+	local function robuxButton(c: Instance, id: number, key: string, isPass: boolean?)
 		local configured = id ~= 0
 		buyButton(
 			c,
@@ -1343,7 +1836,10 @@ local function renderBoutique()
 			function()
 				if not configured then
 					showToast("Cette offre arrive bientôt", false)
-				elseif isPass then
+					return
+				end
+				trackShop("Fenetre", key)
+				if isPass then
 					MarketplaceService:PromptGamePassPurchase(player, id)
 				else
 					MarketplaceService:PromptProductPurchase(player, id)
@@ -1402,21 +1898,21 @@ local function renderBoutique()
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = if double then GREEN_DARK else GREY_TEXT,
 			}, 12)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		elseif kind == "Trousse" and not (product.OncePerAccount and bought[product.Key]) then
 			local c = offerCard(
 				order - 100, -- l'offre de bienvenue passe en premier
 				product.Name,
 				string.format("%d Sardines + casquette + %d cafés", product.Sardines or 0, product.Boosts or 0)
 			)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		elseif kind == "Boost" then
 			local c = offerCard(
 				order,
 				product.Name,
 				string.format("XP x%d pendant %d min", Config.Boosts.XpMultiplier, Config.Boosts.Minutes)
 			)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		end
 	end
 	-- Café payé en Sardines d'or, et réserve de cafés.
@@ -1450,8 +1946,175 @@ local function renderBoutique()
 				else "+" .. math.floor(pass.CoinBonus * 100 + 0.5) .. " % de Pièces, à vie"
 		)
 		if not owned then
-			robuxButton(c, pass.GamePassId, true)
+			robuxButton(c, pass.GamePassId, pass.Key, true)
 		end
+	end
+	-- Abonnement Club du Port : Sardines chaque jour et bonus d'XP, payé chaque mois en Robux.
+	local club = profile.club or {}
+	for _, sub in Config.Subscriptions do
+		order += 1
+		local member = club[sub.Key] == true
+		local c = offerCard(
+			order - 50, -- juste après l'offre de bienvenue
+			sub.Name,
+			if member
+				then string.format(
+					"Membre ✔ %s",
+					if profile.clubToday
+						then "Sardines du jour reçues"
+						else "+" .. sub.DailySardines .. " 🐟 par jour"
+				)
+				else string.format(
+					"+%d 🐟 par jour, +%d %% d'XP",
+					sub.DailySardines,
+					math.floor((sub.XpBonus or 0) * 100 + 0.5)
+				)
+		)
+		if not member then
+			local configured = sub.SubscriptionId ~= ""
+			buyButton(
+				c,
+				if configured then string.format("R$ %d/mois", sub.Robux) else "Bientôt",
+				if configured then GREEN else GREY,
+				function()
+					if not configured then
+						showToast("Cette offre arrive bientôt", false)
+						return
+					end
+					trackShop("Fenetre", sub.Key)
+					local ok, err = pcall(function()
+						(MarketplaceService :: any):PromptSubscriptionPurchase(player, sub.SubscriptionId)
+					end)
+					if not ok then
+						warn("[Pétaradeurs] Abonnement :", err)
+						showToast("Achat impossible pour l'instant", false)
+					end
+				end
+			)
+		end
+	end
+	if giftOpen then
+		renderGift(item, isFeatured)
+	end
+end
+
+-- Boutique, section Coffres : une grande carte par coffre (image, rareté, contenu,
+-- chances de victoire) et le bouton pour le prendre (gratuit pendant les essais).
+local function renderShopChests()
+	local grid = ui.frame(content, {
+		Name = "Coffres",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	})
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.Parent = grid
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.25, -12, 1, -12)
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local chests = profile.chests or {}
+	for i, chestId in Config.Chests.Order do
+		local def = Config.Chests.Types[chestId]
+		local rarityColor = Catalog.RarityColors[def.Rarity] or GREY
+		local c = card(grid, { LayoutOrder = i, BackgroundColor3 = WHITE })
+		c.Name = chestId
+		setRing(c, rarityColor, 3)
+		local stage = ui.frame(c, {
+			Position = UDim2.fromOffset(8, 8),
+			Size = UDim2.new(1, -16, 0, 170),
+			BackgroundColor3 = tint(rarityColor, 0.75),
+		})
+		ui.corner(stage, 8)
+		ChestOpening.mountIcon(stage, chestId)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 182),
+			Size = UDim2.new(1, -12, 0, 22),
+			Text = def.Name,
+		}, 17)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 204),
+			Size = UDim2.new(1, -12, 0, 16),
+			Text = Catalog.RarityNames[def.Rarity] or "",
+			TextColor3 = rarityInk({ Rarity = def.Rarity }),
+		}, 13)
+		local loot = def.Loot[1]
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 222),
+			Size = UDim2.new(1, -12, 0, 34),
+			Text = if #def.Loot == 1
+					and loot.Kind == "coins"
+					and loot.Min == loot.Max
+				then string.format("Contient %d 💰", loot.Min)
+				else string.format("%d tirages", def.Drops),
+			TextColor3 = GREY_TEXT,
+		}, 13)
+		local stock = chests[chestId] or 0
+		if stock > 0 then
+			fixedText(c, {
+				Position = UDim2.fromOffset(6, 256),
+				Size = UDim2.new(1, -12, 0, 16),
+				Text = string.format("Dans ton inventaire : %d", stock),
+				TextColor3 = GREEN_DARK,
+			}, 12)
+		end
+		local cta = {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -24, 0, 40),
+		}
+		local price = def.Sardines
+		if price == 0 then
+			local b = smallButton(c, "Gratuit", GREEN, cta, function()
+				request("BuyChest", chestId)
+			end)
+			b.Name = "Prendre"
+		elseif price and not player:GetAttribute("CoffresPayantsInterdits") then
+			local b = priceButton(c, price, "Sardines", cta, function()
+				chestOpen = chestId -- chances affichées avant tout achat
+				Menu.render()
+			end)
+			b.Name = "Prendre"
+		else
+			smallButton(c, "En jouant seulement", Color3.fromRGB(225, 220, 210), cta, function()
+				showToast("Gagne ce coffre en remportant des parties", false)
+			end)
+		end
+	end
+	if chestOpen and Config.Chests.Types[chestOpen] then
+		renderChest(chestOpen)
+	end
+end
+
+-- Onglet Boutique : deux sections, Cosmétiques et Coffres.
+local function renderShop()
+	local outer = content
+	for i, entry in { { "Cosmetiques", "✨ Cosmétiques" }, { "Coffres", "🎁 Coffres" } } do
+		local id, text = entry[1], entry[2]
+		local b = smallButton(outer, text, if shopSection == id then YELLOW else WHITE, {
+			Position = UDim2.fromOffset(3 + (i - 1) * 156, 0),
+			Size = UDim2.fromOffset(150, 32),
+		}, function()
+			shopSection = id
+			chestOpen = nil
+			giftOpen = false
+			Menu.render()
+		end)
+		b.Name = "Section_" .. id
+	end
+	local inner = ui.frame(outer, {
+		Name = "Section",
+		Position = UDim2.fromOffset(0, 38),
+		Size = UDim2.new(1, 0, 1, -38),
+		BackgroundTransparency = 1,
+	})
+	content = inner
+	local ok, err = pcall(if shopSection == "Coffres" then renderShopChests else renderBoutique)
+	content = outer
+	if not ok then
+		error(err, 0)
 	end
 end
 
@@ -1575,6 +2238,41 @@ local function renderMissions()
 		local entry = m.class[id]
 		if entry then
 			missionRow(scroll, entry, nextOrder(), "class")
+		end
+	end
+	-- Arbres de récompenses : prochaine récompense du compte et de chaque classe.
+	local trees = profile.trees
+	if trees then
+		section(scroll, "Arbres de récompenses", nextOrder(), nil)
+		local function treeRow(title: string, info: any)
+			local row = card(scroll, { Size = UDim2.new(1, -10, 0, 40), LayoutOrder = nextOrder() })
+			row.Name = "Arbre"
+			fixedText(row, {
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(0.4, -10, 1, 0),
+				Text = string.format("%s · niveau %d", title, info.level),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 14)
+			fixedText(row, {
+				Position = UDim2.new(0.4, 0, 0, 0),
+				Size = UDim2.new(0.6, -10, 1, 0),
+				Text = if info.next
+					then string.format("Niveau %d : %s", info.next.Level, info.next.text)
+					else "Arbre terminé ✔",
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = if info.next then INK else GREEN_DARK,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 13)
+		end
+		treeRow("Compte", trees.compte)
+		for _, id in classOrder() do
+			local info = trees.classes[id]
+			if info then
+				treeRow(Config.Classes[id].DisplayName, info)
+			end
 		end
 	end
 end
@@ -2207,7 +2905,8 @@ local RENDERERS = {
 	Reglages = renderReglages,
 	Casier = renderCasier,
 	Armurerie = renderArmurerie,
-	Boutique = renderBoutique,
+	Inventaire = renderInventaire,
+	Boutique = renderShop,
 	Missions = renderMissions,
 	Passe = renderPasse,
 	Groupe = renderGroupe,
@@ -2251,6 +2950,10 @@ function Menu.render()
 	if tabLocked(currentTab) then
 		renderLocked()
 	else
+		if currentTab == "Boutique" and trackedTab ~= "Boutique" then
+			trackShop("Boutique")
+		end
+		trackedTab = currentTab
 		RENDERERS[currentTab]()
 	end
 	if profile.inMemory and not warnedMemory then
@@ -2279,6 +2982,11 @@ end
 function Menu.setOpen(open: boolean)
 	gui.Enabled = open
 	Hud.setOverlay(open)
+	if not open then
+		trackedTab = nil -- prochaine ouverture de la boutique = nouvelle visite
+		giftOpen = false
+		chestOpen = nil
+	end
 	if open then
 		if not profile then
 			request("Refresh")
@@ -2348,8 +3056,8 @@ function Menu.init()
 
 	for i, name in TABS do
 		tabButtons[name] = smallButton(panel, TAB_LABELS[name], WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 88, 14),
-			Size = UDim2.fromOffset(85, 44),
+			Position = UDim2.fromOffset(16 + (i - 1) * 79, 14),
+			Size = UDim2.fromOffset(76, 44),
 		}, function()
 			currentTab = name
 			Menu.render()
@@ -2369,6 +3077,37 @@ function Menu.init()
 	}, function()
 		Menu.setOpen(false)
 	end)
+
+	-- Quitter la partie en cours (seulement en partie) : deux clics pour confirmer.
+	local confirmLeave = 0
+	local leave = smallButton(panel, "Quitter la partie", Color3.fromRGB(255, 120, 100), {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -6),
+		Size = UDim2.fromOffset(190, 32),
+	}, function() end)
+	leave.Name = "QuitterPartie"
+	local function updateLeave()
+		leave.Visible = player:GetAttribute("InMatch") == true
+		leave.Text = "Quitter la partie"
+		confirmLeave = 0
+	end
+	leave.Activated:Connect(function()
+		if os.clock() - confirmLeave > 3 then
+			confirmLeave = os.clock()
+			leave.Text = "Sûr ? Clique encore"
+			task.delay(3, function()
+				if os.clock() - confirmLeave >= 3 then
+					updateLeave()
+				end
+			end)
+			return
+		end
+		request("LeaveMatch")
+		Menu.setOpen(false)
+		updateLeave()
+	end)
+	player:GetAttributeChangedSignal("InMatch"):Connect(updateLeave)
+	updateLeave()
 
 	content = Instance.new("Frame")
 	content.Name = "Contenu"

@@ -122,6 +122,19 @@ modifiables et sauvegardées, sans rien coder de plus.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 
+### 3.2 bis Niveaux d'arme et plans (Arsenal)
+
+Seule l'arme principale d'une classe monte de niveau (`ArsenalService`). Le niveau
+(1 à 5) est la rareté (`Config.WeaponRarities`, `Order`) : apparence et bonus de dégâts
+`DamageBonus` (appliqué par `Combatants.rarityBonus` → `WeaponMath.rarityBonus`, garder
+l'écart Commune/Légendaire sous 20 %). Coûts et chance de plan : `Config.Arsenal`.
+Les plans se rangent dans `data.plans["<Arme>_<niveau>"]` ; une nouvelle source de plans
+(arbre, coffre, mission) appelle `ArsenalService.givePlans(player, arme, n)`.
+Un bonus de puissance nouveau se règle d'abord au stand de tir (temps pour abattre).
+Arbres de récompenses : `Config.RewardTrees` (récompenses chiffrées seulement : `coins`,
+`sardines`, `plans`, additionnées en rattrapage) ; une nouvelle sorte de récompense
+s'ajoute dans `give` d'`ArbreService` et dans `Catalog.describe`.
+
 ### 3.3 Un effet de statut (ex. brûlure)
 
 1. Fiche de données (ex. `Config.StatusEffects.Brulure` : `DamagePerSecond`,
@@ -218,8 +231,21 @@ Produit développeur créé dans le Creator Hub (prix choisi par BRU), ID dans
 dans `Lang.EN`. Un nouveau cosmétique (chapeau ou peinture) reçoit sa phrase dans
 `DESCRIPTIONS` de `Catalog.luau` (traduite dans `Lang.EN`) ; son aperçu 3D du Casier
 et de la Boutique (`ItemPreview.luau`) se construit tout seul à partir de ses pièces.
-Jamais de caisse aléatoire payante : la progression donne de la
-variété, pas de la puissance.
+Coffres aléatoires (`Config.Chests`, `ChestService`, choix de BRU le 18 déc. 2026) : un
+coffre vendu affiche **toutes** ses chances avant l'achat (fenêtre du coffre), et l'achat
+est refusé aux comptes que `PolicyService` restreint (`ArePaidRandomItemsRestricted`) ;
+ils peuvent toujours les gagner. Toute nouvelle chose aléatoire payante suit la même règle.
+
+- **Statistiques** : tout achat Robux passe par `logPurchase` (`ShopService`) ; une
+  nouvelle offre affichée au menu signale l'ouverture de sa fenêtre d'achat avec
+  `trackShop("Fenetre", Key)` (entonnoir « Boutique ») et sa `Key` doit être dans
+  `Config.Products`, `Config.GamePasses` ou `Config.Subscriptions`.
+- **Abonnement** : une fiche dans `Config.Subscriptions` (ID « EXP-… » créé dans
+  Monetization > Subscriptions, paiement en Robux). Le serveur relit l'état avec
+  `GetUserSubscriptionStatusAsync` à l'arrivée, à `UserSubscriptionStatusChanged` et
+  après la fenêtre d'achat ; ses avantages passent par `ShopService.isMember`.
+- **Cadeau Robux** : un produit `Kind = "Cadeau"` ; le client appelle `GiftIntent`
+  (ami choisi) avant `PromptProductPurchase`, le reçu reste chez l'acheteur.
 
 ## 4. Vérifier et publier
 

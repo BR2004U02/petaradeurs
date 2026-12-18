@@ -82,6 +82,15 @@ for i, g in groups do
 end
 check(math.abs(red - blue) <= 1, string.format("équipes équilibrées %d/%d", red, blue))
 check(MatchPlanner.splitTeams({ { size = 4 } })[1] ~= nil, "un groupe seul a une équipe")
+-- Puissance d'arsenal : à nombre égal, les deux joueurs Légendaires ne finissent pas ensemble
+local strong = {
+	{ size = 1, power = 0.16 },
+	{ size = 1, power = 0.16 },
+	{ size = 1, power = 0 },
+	{ size = 1, power = 0 },
+}
+local split = MatchPlanner.splitTeams(strong)
+check(split[1] ~= split[2] and split[3] ~= split[4], "puissance d'arsenal répartie entre les équipes")
 
 -- Choix de la carte : tirage au hasard, jamais deux fois de suite la même sur un serveur
 local seen = {}
