@@ -140,6 +140,13 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   Un skin est une fiche de `Config.WeaponSkins` ; un skin « Modele » se range dans
   `ReplicatedStorage.Assets.Armes.<Arme>.<Model>` et reste « bientôt » tant que ce
   modèle n'est pas importé.
+- **Arsenal (Armurerie)** : l'arme de chaque classe monte de Commune à Légendaire
+  (5 niveaux). Passer au niveau suivant coûte 3 plans du niveau actuel et des Pièces
+  (400, 1 200, 3 000, 7 000). Les plans s'achètent un par un en Sardines d'or (40, 80,
+  160, 300 : achat direct, rien d'aléatoire) ou se gagnent (10 % de chance à chaque
+  victoire ; plus tard arbres de récompenses et coffres). Chaque niveau change
+  l'apparence de l'arme et ajoute des dégâts, plafonnés à +16 % en Légendaire
+  (`DamageBonus` de `Config.WeaponRarities`, réglable dans l'Atelier ; `Config.Arsenal`).
 - **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).

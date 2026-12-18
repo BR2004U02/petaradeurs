@@ -360,6 +360,45 @@ check(friendData.sardines == theirs + 550, "reçu cadeau pas crédité deux fois
 decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G2" })
 check(data.sardines == mine + 550 and friendData.sardines == theirs + 550, "sans ami choisi : pour l'acheteur")
 
+-- Arsenal : plans achetés, amélioration, plan gagné à la victoire, bonus de dégâts
+local ArsenalService = H.load("server/Services", "ArsenalService")
+local rivets = Config.Classes.Bagarreur.Weapon
+data.weaponLevels[rivets] = nil
+data.plans = {}
+data.coins, data.sardines = 10000, 1000
+check(not ArsenalService.upgrade(player, rivets), "amélioration refusée sans plans")
+check(not ArsenalService.upgrade(player, "Inconnue"), "arme inconnue refusée")
+check(not ArsenalService.buyPlan(player, "Inconnue"), "plan d'arme inconnue refusé")
+for _ = 1, Config.Arsenal.PlansPerLevel do
+	ArsenalService.buyPlan(player, rivets)
+end
+check(ArsenalService.plans(data, rivets) == Config.Arsenal.PlansPerLevel, "plans achetés")
+check(data.sardines == 1000 - Config.Arsenal.PlansPerLevel * Config.Arsenal.PlanSardines[1], "plans payés en Sardines")
+local okUp = ArsenalService.upgrade(player, rivets)
+check(okUp and ArsenalService.level(data, rivets) == 2, "arme au niveau 2")
+check(data.coins == 10000 - Config.Arsenal.UpgradeCoins[1], "amélioration payée en Pièces")
+check(ArsenalService.plans(data, rivets) == 0 and data.plans[rivets .. "_1"] == nil, "plans du niveau 1 utilisés")
+check(ShopService.weaponRarity(player, "Bagarreur") == "PeuCommun", "niveau 2 = Peu commune")
+check(ArsenalService.winPlan(player, "Bagarreur", 0.99) == nil, "pas de plan au mauvais tirage")
+check(ArsenalService.winPlan(player, "Bagarreur", 0) == rivets, "plan gagné à la victoire")
+check(data.plans[rivets .. "_2"] == 1, "le plan gagné est du niveau actuel")
+data.weaponLevels[rivets] = 5
+check(
+	not ArsenalService.buyPlan(player, rivets) and not ArsenalService.upgrade(player, rivets),
+	"rien après Légendaire"
+)
+check(ArsenalService.winPlan(player, "Bagarreur", 0) == nil, "pas de plan pour une arme au maximum")
+data.weaponLevels[rivets] = nil
+data.plans = {}
+-- Bonus de dégâts : seulement l'arme de la classe, selon la rareté portée
+local WeaponMath = H.load("shared", "WeaponMath")
+local legend = 1 + Config.WeaponRarities.Legendaire.DamageBonus
+check(WeaponMath.rarityBonus("Bagarreur", "Legendaire", rivets) == legend, "bonus Légendaire")
+check(WeaponMath.rarityBonus("Bagarreur", "Legendaire", "Poele") == 1, "pas de bonus hors arme de classe")
+check(WeaponMath.rarityBonus(nil, "Legendaire", rivets) == 1, "pas de bonus sans classe (bot)")
+check(WeaponMath.rarityBonus("Bagarreur", "Commun", rivets) == 1, "pas de bonus en Commune")
+check(Config.WeaponRarities.Legendaire.DamageBonus <= 0.2, "écart de puissance plafonné à 20 %")
+
 -- Fin de partie
 ProgressionService.matchStarted()
 ProgressionService.joined(player)

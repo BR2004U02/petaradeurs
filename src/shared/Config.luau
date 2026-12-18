@@ -378,6 +378,7 @@ Config.WeaponRarities = {
 	Commun = {
 		Name = "Commune",
 		Order = 1,
+		DamageBonus = 0, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(170, 180, 190),
 		FlashColor = Color3.fromRGB(255, 220, 90),
 		FlashSize = 1,
@@ -385,6 +386,7 @@ Config.WeaponRarities = {
 	PeuCommun = {
 		Name = "Peu commune",
 		Order = 2,
+		DamageBonus = 0.04, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(80, 190, 90),
 		FlashColor = Color3.fromRGB(255, 220, 90),
 		FlashSize = 1,
@@ -392,6 +394,7 @@ Config.WeaponRarities = {
 	Rare = {
 		Name = "Rare",
 		Order = 3,
+		DamageBonus = 0.08, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(70, 150, 255),
 		FlashColor = Color3.fromRGB(255, 230, 120),
 		FlashSize = 1.1,
@@ -399,6 +402,7 @@ Config.WeaponRarities = {
 	Epique = {
 		Name = "Épique",
 		Order = 4,
+		DamageBonus = 0.12, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(180, 90, 240),
 		FlashColor = Color3.fromRGB(120, 230, 255),
 		FlashSize = 1.25,
@@ -406,6 +410,7 @@ Config.WeaponRarities = {
 	Legendaire = {
 		Name = "Légendaire",
 		Order = 5,
+		DamageBonus = 0.16, -- dégâts en plus de l'arme de classe à ce niveau
 		Color = Color3.fromRGB(255, 170, 30),
 		FlashColor = Color3.fromRGB(255, 90, 220),
 		FlashSize = 1.4,
@@ -413,6 +418,19 @@ Config.WeaponRarities = {
 	},
 }
 Config.DefaultWeaponRarity = "Commun"
+
+-- Arsenal : chaque arme de classe monte de Commune (niveau 1) à Légendaire (niveau 5).
+-- Passer au niveau suivant coûte PlansPerLevel plans du niveau actuel et des Pièces.
+-- Les plans se gagnent (petite chance à chaque victoire, plus tard arbres et coffres)
+-- ou s'achètent un par un en Sardines d'or (achat direct, rien d'aléatoire).
+-- Écart de puissance plafonné : DamageBonus de Config.WeaponRarities (16 % au plus).
+-- Rythme visé : arme principale Légendaire en 6 à 8 semaines pour un joueur gratuit (~1 h/jour).
+Config.Arsenal = {
+	PlansPerLevel = 3,
+	UpgradeCoins = { 400, 1200, 3000, 7000 }, -- Pièces pour passer du niveau i au niveau i + 1
+	PlanSardines = { 40, 80, 160, 300 }, -- prix d'un plan du niveau i en Sardines d'or
+	WinPlanChance = 0.1, -- chance de gagner un plan de son arme à chaque victoire comptée
+}
 
 ----------------------------------------------------------------------
 -- Skins des armes (onglet Armurerie du menu) : l'allure du modèle 3D, sans

@@ -21,6 +21,7 @@ local Economy = require(script.Parent.Economy)
 local MissionService = require(script.Parent.MissionService)
 local ShopService = require(script.Parent.ShopService)
 local CharacterService = require(script.Parent.CharacterService)
+local ArsenalService = require(script.Parent.ArsenalService)
 
 local MetaService = {}
 
@@ -42,6 +43,8 @@ local function buildProfile(player: Player)
 		owned = data.owned,
 		equipped = data.equipped,
 		weaponSkins = data.weaponSkins,
+		weaponLevels = data.weaponLevels,
+		plans = data.plans,
 		missions = data.missions,
 		login = data.login,
 		pass = {
@@ -124,6 +127,18 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	end,
 	BuyBoost = function(player: Player)
 		return ShopService.buyBoost(player)
+	end,
+	-- Arsenal : améliorer l'arme d'une classe, acheter un plan.
+	UpgradeWeapon = function(player: Player, weaponId: any)
+		local ok, message = ArsenalService.upgrade(player, weaponId)
+		local class = Config.Classes[player:GetAttribute("Class")]
+		if ok and not player:GetAttribute("InMatch") and class and class.Weapon == weaponId then
+			CharacterService.refreshLook(player) -- nouvelle rareté visible tout de suite
+		end
+		return ok, message
+	end,
+	BuyPlan = function(player: Player, weaponId: any)
+		return ArsenalService.buyPlan(player, weaponId)
 	end,
 	-- Cadeaux : objet de la boutique payé en Sardines, ou ami choisi avant un pack Robux.
 	GiftItem = function(player: Player, targetId: any, itemId: any)
@@ -214,6 +229,7 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 			MissionService.progress(player, "matches", 1, summary.class)
 			if summary.won then
 				MissionService.progress(player, "wins", 1, summary.class)
+				summary.plan = ArsenalService.winPlan(player, summary.class)
 			end
 			if Clock.seasonActive() then
 				local data = DataService.get(player)

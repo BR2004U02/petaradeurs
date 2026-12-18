@@ -189,6 +189,16 @@ for _, skin in { "Meshy", "AR15", "Cubique" } do
 	Menu._t.armPick("Rivets", skin)
 	run("Armurerie Rivets " .. skin, Menu._t.armurerie)
 end
+-- Arsenal : plans prêts pour l'amélioration, puis arme au niveau max
+local armWeapon = H.load("shared", "Config").Classes.Bagarreur.Weapon
+profile.plans = { [armWeapon .. "_1"] = 3 }
+local armScreen = run("Armurerie plans prêts", Menu._t.armurerie)
+check(armScreen:FindFirstChild("Ameliorer", true) ~= nil, "bouton Améliorer")
+check(armScreen:FindFirstChild("Plan", true) ~= nil, "bouton d'achat de plan")
+profile.weaponLevels = { [armWeapon] = 5 }
+armScreen = run("Armurerie arme Légendaire", Menu._t.armurerie)
+check(armScreen:FindFirstChild("Ameliorer", true) == nil, "plus de bouton au niveau max")
+profile.weaponLevels, profile.plans = nil, nil
 -- Coloris à l'Armurerie : porté, possédé, verrouillé, d'origine
 for _, classId in { "Pistonneur", "Bagarreur" } do
 	Menu._t.armClass(classId)

@@ -122,6 +122,16 @@ modifiables et sauvegardées, sans rien coder de plus.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 
+### 3.2 bis Niveaux d'arme et plans (Arsenal)
+
+Seule l'arme principale d'une classe monte de niveau (`ArsenalService`). Le niveau
+(1 à 5) est la rareté (`Config.WeaponRarities`, `Order`) : apparence et bonus de dégâts
+`DamageBonus` (appliqué par `Combatants.rarityBonus` → `WeaponMath.rarityBonus`, garder
+l'écart Commune/Légendaire sous 20 %). Coûts et chance de plan : `Config.Arsenal`.
+Les plans se rangent dans `data.plans["<Arme>_<niveau>"]` ; une nouvelle source de plans
+(arbre, coffre, mission) appelle `ArsenalService.givePlans(player, arme, n)`.
+Un bonus de puissance nouveau se règle d'abord au stand de tir (temps pour abattre).
+
 ### 3.3 Un effet de statut (ex. brûlure)
 
 1. Fiche de données (ex. `Config.StatusEffects.Brulure` : `DamagePerSecond`,

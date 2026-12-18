@@ -21,6 +21,17 @@ function WeaponMath.falloff(weapon, distance: number): number
 	return 1 + (weapon.FalloffMinMultiplier - 1) * alpha
 end
 
+-- Multiplicateur de dégâts de l'arme de classe selon sa rareté (Arsenal, Config.WeaponRarities).
+-- Seulement l'arme principale de la classe (pas le corps à corps ni les capacités).
+function WeaponMath.rarityBonus(className: any, rarityId: any, weaponId: string): number
+	local class = if typeof(className) == "string" then Config.Classes[className] else nil
+	local rarity = if typeof(rarityId) == "string" then Config.WeaponRarities[rarityId] else nil
+	if not class or not rarity or class.Weapon ~= weaponId then
+		return 1
+	end
+	return 1 + (rarity.DamageBonus or 0)
+end
+
 function WeaponMath.damage(weaponId: string, distance: number, headshot: boolean, charge: number?): number
 	local weapon = Config.Weapons[weaponId]
 	local base

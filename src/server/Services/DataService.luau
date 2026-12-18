@@ -63,6 +63,7 @@ export type Data = {
 	boosts: { stock: number, untilTime: number }, -- cafés en réserve, fin du café en cours (os.time)
 	bought: { [string]: boolean }, -- offres uniques déjà achetées (Trousse de l'apprenti)
 	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
+	plans: { [string]: number }, -- plans d'arme possédés, clé « <Arme>_<niveau> » (Arsenal)
 	club: { lastDay: number }, -- abonnement Club du Port : dernier jour où les Sardines ont été données
 	gifts: { day: number, count: number, received: number }, -- cadeaux faits aujourd'hui, reçus au total
 }
@@ -92,6 +93,7 @@ local function defaultData(): Data
 		boosts = { stock = 0, untilTime = 0 },
 		bought = {},
 		firstPacks = {},
+		plans = {},
 		club = { lastDay = 0 },
 		gifts = { day = 0, count = 0, received = 0 },
 	}
@@ -213,6 +215,10 @@ local function studioProfile(): Data
 	end
 	data.stats.matches = unlocks
 	data.boosts = { stock = 5, untilTime = 0 } -- de quoi essayer le Café du contremaître
+	-- De quoi essayer l'amélioration de chaque arme de classe à l'Armurerie.
+	for _, class in Config.Classes do
+		data.plans[class.Weapon .. "_1"] = Config.Arsenal.PlansPerLevel
+	end
 	-- Tous les cosmétiques du catalogue (boutique, passe, connexion, accueil).
 	for _, item in Catalog.Items do
 		data.owned[item.Id] = true

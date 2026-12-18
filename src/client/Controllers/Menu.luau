@@ -785,8 +785,19 @@ local function renderArmurerie()
 	end
 	local paintItem = Catalog.get(pickedPaint)
 	local wornPaintItem = Catalog.get(wornPaint)
-	-- Rareté connue seulement pour la classe jouée ; Commune pour les autres.
-	local rarity = if player:GetAttribute("Class") == classId then player:GetAttribute("WeaponRarity") else nil
+	-- Niveau de l'arme (Arsenal) : sa rareté. Pour la classe jouée, l'attribut du serveur
+	-- (qui tient compte du test Studio « TestRarete »).
+	local levels = profile.weaponLevels or {}
+	local level = math.clamp(tonumber(levels[weaponId]) or 1, 1, 5)
+	local rarity: string? = nil
+	for id, def in Config.WeaponRarities do
+		if def.Order == level then
+			rarity = id
+		end
+	end
+	if player:GetAttribute("Class") == classId and player:GetAttribute("WeaponRarity") then
+		rarity = player:GetAttribute("WeaponRarity") :: string
+	end
 	local function preview(skinId: string, paint: any?)
 		return { Kind = "Arme", Weapon = weaponId, Skin = skinId, WeaponRarity = rarity, Paint = paint }
 	end
@@ -846,20 +857,77 @@ local function renderArmurerie()
 		Size = UDim2.new(1, -8, 0, 50),
 	}, function() end)
 	weaponCard.AutoButtonColor = false
+	-- Niveau, plans, et boutons Améliorer (Pièces) / Plan (Sardines d'or).
+	local levelDef = Config.WeaponRarities[rarity or ""] or Config.WeaponRarities[Config.DefaultWeaponRarity]
+	local arsenal = Config.Arsenal
+	local plans = (profile.plans or {})[weaponId .. "_" .. level] or 0
+	local maxed = level >= 5
 	fixedText(weaponCard, {
 		Position = UDim2.fromOffset(12, 4),
-		Size = UDim2.new(1, -24, 0, 24),
+		Size = UDim2.new(1, -200, 0, 24),
 		Text = weapon.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = WHITE,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 18)
 	fixedText(weaponCard, {
 		Position = UDim2.fromOffset(12, 28),
-		Size = UDim2.new(1, -24, 0, 16),
-		Text = "D'autres armes arriveront bientôt.",
+		Size = UDim2.new(1, -200, 0, 16),
+		Text = if maxed
+			then string.format("%s · niveau max", levelDef.Name)
+			else string.format(
+				"%s · plans %d/%d · +%d %% dégâts",
+				levelDef.Name,
+				plans,
+				arsenal.PlansPerLevel,
+				math.floor((levelDef.DamageBonus or 0) * 100 + 0.5)
+			),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(200, 195, 205),
+		TextColor3 = levelDef.Color,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 12)
+	if not maxed then
+		local ready = plans >= arsenal.PlansPerLevel
+		local up = priceButton(weaponCard, arsenal.UpgradeCoins[level] or 0, "Coins", {
+			Name = "Ameliorer",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -6, 1, -4),
+			Size = UDim2.fromOffset(92, 28),
+		}, function()
+			if ready then
+				request("UpgradeWeapon", weaponId)
+			else
+				showToast(string.format("Il te faut %d plans", arsenal.PlansPerLevel), false)
+			end
+		end)
+		if not ready then
+			up.BackgroundColor3 = GREY
+		end
+		fixedText(weaponCard, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -6, 0, 3),
+			Size = UDim2.fromOffset(92, 13),
+			Text = "Améliorer",
+			TextColor3 = WHITE,
+		}, 11)
+		priceButton(weaponCard, arsenal.PlanSardines[level] or 0, "Sardines", {
+			Name = "Plan",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -104, 1, -4),
+			Size = UDim2.fromOffset(78, 28),
+		}, function()
+			request("BuyPlan", weaponId)
+		end)
+		fixedText(weaponCard, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -104, 0, 3),
+			Size = UDim2.fromOffset(78, 13),
+			Text = "+1 plan",
+			TextColor3 = WHITE,
+		}, 11)
+	end
 
 	-- Skins : un clic équipe directement le skin
 	heading("Skin", 76)

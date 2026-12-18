@@ -248,6 +248,7 @@ Schema.Types = {
 		Fields = {
 			{ Key = "Name", Type = "text", Label = "Nom", Group = "Général", MaxLength = 30, Required = true },
 			int("Order", "Niveau d'amélioration", "Général", 1, 5),
+			num("DamageBonus", "Dégâts en plus de l'arme de classe (0.1 = +10 %)", "Puissance", 0, 0.2),
 			{ Key = "Color", Type = "color", Label = "Couleur d'interface", Group = "Apparence" },
 			{ Key = "FlashColor", Type = "color", Label = "Couleur du flash au tir", Group = "Effets" },
 			num("FlashSize", "Taille du flash", "Effets", 0.5, 3, "×"),

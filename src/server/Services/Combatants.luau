@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Signal = require(Shared.Signal)
 local Net = require(Shared.Net)
+local WeaponMath = require(Shared.WeaponMath)
 
 export type HitInfo = {
 	attacker: any?, -- Info du tireur
@@ -159,6 +160,16 @@ function Combatants.models(): { Instance }
 	return list
 end
 
+-- Bonus de dégâts de l'arme de classe selon son niveau (Arsenal, WeaponMath.rarityBonus).
+function Combatants.rarityBonus(hit: HitInfo): number
+	local attacker = hit.attacker
+	local player = attacker and attacker.player
+	if not player or not hit.weaponId then
+		return 1
+	end
+	return WeaponMath.rarityBonus(player:GetAttribute("Class"), player:GetAttribute("WeaponRarity"), hit.weaponId)
+end
+
 -- Applique des dégâts décidés par le serveur. Retourne (dégâts appliqués, tué ?).
 function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number, boolean)
 	if not target.alive or amount <= 0 then
@@ -167,7 +178,7 @@ function Combatants.damage(target: Info, amount: number, hit: HitInfo): (number,
 	if now() < target.spawnProtectedUntil then
 		return 0, false
 	end
-	amount *= Combatants.damageMultiplier
+	amount *= Combatants.damageMultiplier * Combatants.rarityBonus(hit)
 	local humanoid = target.humanoid
 	local before = humanoid.Health
 	local applied = math.min(before, amount)
@@ -290,7 +301,6 @@ end
 local BODY_OFFSETS = { -2.2, -1, 0.3, 1.4 }
 
 function Combatants.closestToRay(target: Info, origin: Vector3, direction: Vector3, shotTime: number)
-	local WeaponMath = require(Shared.WeaponMath)
 	local tStart = math.max(shotTime, now() - Config.Combat.LagCompensation) - 0.12
 	local bestBody, bestHead, bestAlong = math.huge, math.huge, 0
 
