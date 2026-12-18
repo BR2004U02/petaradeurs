@@ -735,6 +735,9 @@ function Catalog.describe(reward: any): string
 	if reward.sardines then
 		table.insert(parts, reward.sardines .. " 🐟")
 	end
+	if reward.plans then
+		table.insert(parts, "+" .. reward.plans .. (if reward.plans > 1 then " plans d'arme" else " plan d'arme"))
+	end
 	if reward.passXp then
 		table.insert(parts, "+" .. reward.passXp .. " XP de passe")
 	end

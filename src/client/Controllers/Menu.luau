@@ -1929,6 +1929,41 @@ local function renderMissions()
 			missionRow(scroll, entry, nextOrder(), "class")
 		end
 	end
+	-- Arbres de récompenses : prochaine récompense du compte et de chaque classe.
+	local trees = profile.trees
+	if trees then
+		section(scroll, "Arbres de récompenses", nextOrder(), nil)
+		local function treeRow(title: string, info: any)
+			local row = card(scroll, { Size = UDim2.new(1, -10, 0, 40), LayoutOrder = nextOrder() })
+			row.Name = "Arbre"
+			fixedText(row, {
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(0.4, -10, 1, 0),
+				Text = string.format("%s · niveau %d", title, info.level),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 14)
+			fixedText(row, {
+				Position = UDim2.new(0.4, 0, 0, 0),
+				Size = UDim2.new(0.6, -10, 1, 0),
+				Text = if info.next
+					then string.format("Niveau %d : %s", info.next.Level, info.next.text)
+					else "Arbre terminé ✔",
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = if info.next then INK else GREEN_DARK,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, 13)
+		end
+		treeRow("Compte", trees.compte)
+		for _, id in classOrder() do
+			local info = trees.classes[id]
+			if info then
+				treeRow(Config.Classes[id].DisplayName, info)
+			end
+		end
+	end
 end
 
 ----------------------------------------------------------------------

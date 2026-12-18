@@ -419,6 +419,41 @@ Config.WeaponRarities = {
 }
 Config.DefaultWeaponRarity = "Commun"
 
+-- Arbres de récompenses : un pour le niveau de compte (repart à zéro à chaque prestige)
+-- et un par classe (niveaux de classe 2 à 20). Une récompense par niveau listé, donnée
+-- toute seule en arrivant au niveau (rattrapage compris). plans = plans de l'arme de la
+-- classe (compte : la classe jouée au moment du gain ; arme déjà Légendaire : 150 Pièces
+-- par plan à la place). Coffres : à ajouter quand ils existeront.
+local function accountTree()
+	local tree = {}
+	for level = 2, 100 do
+		if level % 25 == 0 then
+			table.insert(tree, { Level = level, Reward = { plans = 1, coins = 300, sardines = 50 } })
+		elseif level % 5 == 0 then
+			table.insert(tree, { Level = level, Reward = { plans = 1, coins = 200 } })
+		elseif level % 2 == 0 then
+			table.insert(tree, { Level = level, Reward = { coins = 100 } })
+		end
+	end
+	return tree
+end
+Config.RewardTrees = {
+	Compte = accountTree(),
+	Classe = {
+		{ Level = 2, Reward = { coins = 150 } },
+		{ Level = 4, Reward = { plans = 1 } },
+		{ Level = 6, Reward = { coins = 250 } },
+		{ Level = 8, Reward = { plans = 1 } },
+		{ Level = 10, Reward = { plans = 1, sardines = 50 } },
+		{ Level = 12, Reward = { coins = 400 } },
+		{ Level = 14, Reward = { plans = 1 } },
+		{ Level = 16, Reward = { coins = 600 } },
+		{ Level = 18, Reward = { plans = 1 } },
+		{ Level = 20, Reward = { plans = 2, sardines = 100 } },
+	},
+	MaxedPlanCoins = 150, -- Pièces données à la place d'un plan pour une arme déjà Légendaire
+}
+
 -- Arsenal : chaque arme de classe monte de Commune (niveau 1) à Légendaire (niveau 5).
 -- Passer au niveau suivant coûte PlansPerLevel plans du niveau actuel et des Pièces.
 -- Les plans se gagnent (petite chance à chaque victoire, plus tard arbres et coffres)

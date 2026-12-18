@@ -64,6 +64,7 @@ export type Data = {
 	bought: { [string]: boolean }, -- offres uniques déjà achetées (Trousse de l'apprenti)
 	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
 	plans: { [string]: number }, -- plans d'arme possédés, clé « <Arme>_<niveau> » (Arsenal)
+	trees: { prestige: number, compte: number, classes: { [string]: number } }, -- arbres : dernier niveau récompensé
 	club: { lastDay: number }, -- abonnement Club du Port : dernier jour où les Sardines ont été données
 	gifts: { day: number, count: number, received: number }, -- cadeaux faits aujourd'hui, reçus au total
 }
@@ -94,6 +95,7 @@ local function defaultData(): Data
 		bought = {},
 		firstPacks = {},
 		plans = {},
+		trees = { prestige = 0, compte = 1, classes = {} },
 		club = { lastDay = 0 },
 		gifts = { day = 0, count = 0, received = 0 },
 	}

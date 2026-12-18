@@ -131,6 +131,9 @@ l'écart Commune/Légendaire sous 20 %). Coûts et chance de plan : `Config.Arse
 Les plans se rangent dans `data.plans["<Arme>_<niveau>"]` ; une nouvelle source de plans
 (arbre, coffre, mission) appelle `ArsenalService.givePlans(player, arme, n)`.
 Un bonus de puissance nouveau se règle d'abord au stand de tir (temps pour abattre).
+Arbres de récompenses : `Config.RewardTrees` (récompenses chiffrées seulement : `coins`,
+`sardines`, `plans`, additionnées en rattrapage) ; une nouvelle sorte de récompense
+s'ajoute dans `give` d'`ArbreService` et dans `Catalog.describe`.
 
 ### 3.3 Un effet de statut (ex. brûlure)
 

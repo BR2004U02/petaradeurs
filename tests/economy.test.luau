@@ -399,6 +399,38 @@ check(WeaponMath.rarityBonus(nil, "Legendaire", rivets) == 1, "pas de bonus sans
 check(WeaponMath.rarityBonus("Bagarreur", "Commun", rivets) == 1, "pas de bonus en Commune")
 check(Config.WeaponRarities.Legendaire.DamageBonus <= 0.2, "écart de puissance plafonné à 20 %")
 
+-- Arbres de récompenses : compte (rattrapage en un message, prestige) et classe
+local ArbreService = H.load("server/Services", "ArbreService")
+local Progression = H.load("shared", "Progression")
+local weaponOf = Config.Classes.Bagarreur.Weapon
+data.plans, data.weaponLevels = {}, {}
+data.trees = { prestige = data.prestige, compte = 1, classes = {} }
+data.xp = Progression.totalXpForLevel(10)
+data.classXp = { Bagarreur = Progression.totalClassXpForLevel(4) }
+local coinsT = data.coins
+local notesBefore = #notes
+ArbreService.claim(player)
+-- Compte niveaux 2 à 10 : 4 x 100 Pièces (2, 4, 6, 8) + 2 x (1 plan, 200 Pièces) (5, 10) ; classe : 150 + 1 plan.
+check(data.coins == coinsT + 400 + 400 + 150, "Pièces des arbres : " .. tostring(data.coins - coinsT))
+check(data.plans[weaponOf .. "_1"] == 3, "plans des arbres pour l'arme de la classe")
+check(#notes - notesBefore == 2, "un message par arbre en rattrapage")
+local summary = ArbreService.summary(data)
+check(summary.compte.level == 10 and summary.compte.next.Level == 12, "prochaine récompense du compte")
+check(summary.classes.Bagarreur.next.Level == 6, "prochaine récompense de classe")
+coinsT = data.coins
+ArbreService.claim(player)
+check(data.coins == coinsT, "rien en double")
+data.prestige += 1
+data.xp = Progression.totalXpForLevel(2)
+ArbreService.claim(player)
+check(data.trees.compte == 2 and data.coins == coinsT + 100, "nouveau prestige : l'arbre du compte repart")
+data.weaponLevels[weaponOf] = 5
+data.classXp.Bagarreur = Progression.totalClassXpForLevel(8)
+coinsT = data.coins
+ArbreService.claim(player)
+check(data.coins == coinsT + 250 + Config.RewardTrees.MaxedPlanCoins, "arme Légendaire : Pièces à la place du plan")
+data.plans, data.weaponLevels = {}, {}
+
 -- Fin de partie
 ProgressionService.matchStarted()
 ProgressionService.joined(player)

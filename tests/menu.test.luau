@@ -140,7 +140,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, missions = function() renderMissions() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -226,6 +226,21 @@ others = { me }
 run("Boutique cadeau seul sur le serveur", Menu._t.boutique)
 Menu._t.gift(false, nil)
 run("Passe", Menu._t.passe)
+-- Missions avec les arbres de récompenses (en cours, puis arbre terminé)
+profile.login = { count = 2, lastDay = 0 }
+profile.missions = { daily = {}, weekly = {}, class = {} }
+profile.trees = {
+	compte = { level = 7, next = { Level = 8, text = "100 💰" } },
+	classes = { Pistonneur = { level = 20 }, Bagarreur = { level = 3, next = { Level = 4, text = "+1 plan d'arme" } } },
+}
+local missionsScreen = run("Missions et arbres", Menu._t.missions)
+local rows = 0
+for _, d in missionsScreen:GetDescendants() do
+	if d.Name == "Arbre" then
+		rows += 1
+	end
+end
+check(rows == 3, "arbres : compte et deux classes (" .. rows .. ")")
 check(built > 500, "aperçus 3D construits")
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 if H.failures > 0 then

@@ -22,6 +22,7 @@ local MissionService = require(script.Parent.MissionService)
 local ShopService = require(script.Parent.ShopService)
 local CharacterService = require(script.Parent.CharacterService)
 local ArsenalService = require(script.Parent.ArsenalService)
+local ArbreService = require(script.Parent.ArbreService)
 
 local MetaService = {}
 
@@ -45,6 +46,7 @@ local function buildProfile(player: Player)
 		weaponSkins = data.weaponSkins,
 		weaponLevels = data.weaponLevels,
 		plans = data.plans,
+		trees = ArbreService.summary(data),
 		missions = data.missions,
 		login = data.login,
 		pass = {
@@ -244,6 +246,7 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 				summary.passFracBefore = if summary.passTierBefore >= tiers then 1 else (passBefore % tierXp) / tierXp
 				summary.passFracAfter = if summary.passTierAfter >= tiers then 1 else (passAfter % tierXp) / tierXp
 			end
+			ArbreService.claim(player) -- niveaux de compte et de classe gagnés pendant la partie
 			MetaService.push(player) -- nombre de parties : de nouveaux onglets peuvent s'allumer
 		end
 	end
@@ -258,6 +261,7 @@ function MetaService.init()
 	DataService.Loaded:Connect(function(player: Player)
 		MissionService.refresh(player)
 		MissionService.login(player)
+		ArbreService.claim(player) -- rattrapage des arbres de récompenses
 		MetaService.push(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)

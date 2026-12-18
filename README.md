@@ -147,6 +147,10 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   victoire ; plus tard arbres de récompenses et coffres). Chaque niveau change
   l'apparence de l'arme et ajoute des dégâts, plafonnés à +16 % en Légendaire
   (`DamageBonus` de `Config.WeaponRarities`, réglable dans l'Atelier ; `Config.Arsenal`).
+- **Arbres de récompenses** (onglet Missions) : un arbre du compte (Pièces tous les 2
+  niveaux, un plan tous les 5, Sardines tous les 25 ; repart au prestige) et un arbre
+  par classe (niveaux 2 à 20, 7 plans en tout). Les récompenses arrivent toutes seules,
+  rattrapage compris (`Config.RewardTrees`, `ArbreService`).
 - **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).
