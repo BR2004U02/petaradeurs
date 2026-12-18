@@ -55,9 +55,13 @@ H.services.Players = {
 H.services.MarketplaceService = {}
 local notes = {}
 local profiles = {}
+local opened = {} -- coffres ouverts envoyés au client (animation)
 local function remote(name)
 	return {
-		FireClient = function(_, _p, payload)
+		FireClient = function(_, _p, payload, result)
+			if name == "ChestOpened" then
+				table.insert(opened, { id = payload, result = result })
+			end
 			if name == "Notify" then
 				table.insert(notes, payload)
 			end
@@ -459,50 +463,47 @@ check(
 	not ChestService.open(player, "Inconnu") and not ChestService.open(player, "Tresor") == false,
 	"coffre inconnu refusé"
 )
-local coinsC, xpC = data.coins, data.pass.xp
-local seq = { 0.01, 0.5, 0.01, 0.5 } -- deux tirages « Pièces » au milieu de la fourchette
-local idx = 0
-ChestService.random = function()
-	idx += 1
-	return seq[(idx - 1) % #seq + 1]
-end
-check(ChestService.open(player, "Petit"), "Petit coffre ouvert")
+-- Phase d'essai (18 déc.) : coffres gratuits en boutique -> Inventaire ; 1, 10, 100, 1 000 Pièces.
+local coinsC = data.coins
+local freshChest = ChestService
+check(freshChest.open(player, "Petit"), "Petit coffre ouvert")
 check(data.chests.Petit == nil, "coffre retiré du stock")
-check(data.coins == coinsC + 2 * 90, "Petit coffre : Pièces (" .. tostring(data.coins - coinsC) .. ")")
-check(not ChestService.open(player, "Petit"), "plus de Petit coffre")
-check(not ChestService.buy(player, "Petit"), "le Petit coffre ne s'achète pas")
+check(data.coins == coinsC + 1, "Petit coffre : 1 Pièce (" .. tostring(data.coins - coinsC) .. ")")
+check(not freshChest.open(player, "Petit"), "plus de Petit coffre")
+local sardC = data.sardines
+local okFree, msgFree = freshChest.buy(player, "Petit")
+check(
+	okFree and data.chests.Petit == 1 and data.sardines == sardC,
+	"coffre gratuit en boutique : " .. tostring(msgFree)
+)
+for _, id in { "Coffre", "Tresor", "Royal" } do
+	data.chests[id] = nil
+	check(freshChest.buy(player, id), id .. " pris en boutique")
+end
+local expected = { Petit = 1, Coffre = 10, Tresor = 100, Royal = 1000 }
+for _, id in Config.Chests.Order do
+	coinsC = data.coins
+	freshChest.open(player, id)
+	check(data.coins == coinsC + expected[id], id .. " : " .. expected[id] .. " Pièces")
+end
+check(
+	#opened >= 4 and opened[#opened].id == "Royal" and opened[#opened].result.coins == 1000,
+	"animation demandée au client"
+)
+data.chests.Coffre = Config.Chests.MaxStock
+check(not freshChest.buy(player, "Coffre"), "inventaire plein refusé")
+data.chests = {}
+-- Coffre payant (plus tard) : comptes restreints bloqués
+Config.Chests.Types.Coffre.Sardines = 100
 data.sardines = 1000
-check(ChestService.buy(player, "Coffre"), "Coffre acheté en Sardines")
-check(data.sardines == 1000 - Config.Chests.Types.Coffre.Sardines, "Coffre payé")
-check(not ChestService.buy(player, "Inconnu"), "coffre inconnu pas vendu")
+check(freshChest.buy(player, "Coffre") and data.sardines == 900, "Coffre payant : 100 Sardines")
 local restrictedPlayer = fakePlayer(1003)
 policyRestricted = true
-check(ChestService.isRestricted(restrictedPlayer), "compte restreint détecté")
+check(freshChest.isRestricted(restrictedPlayer), "compte restreint détecté")
 check(restrictedPlayer:GetAttribute("CoffresPayantsInterdits") == true, "le menu cache l'achat")
 policyRestricted = false
--- Tout en plans : pour l'arme de la classe
-data.weaponLevels, data.plans = {}, {}
-ChestService.random = function()
-	return 0.99 -- dernier de la table : Royal = Sardines ; Coffre = cosmétique Rare
-end
-local sardC = data.sardines
-data.chests.Royal = 1
-ChestService.open(player, "Royal")
-check(data.sardines == sardC + 5 * 150, "Trésor royal : 5 tirages de Sardines")
-local ownedBefore = 0
-for _ in data.owned do
-	ownedBefore += 1
-end
-ChestService.buy(player, "Coffre")
-local ownedAfter = 0
-for _ in data.owned do
-	ownedAfter += 1
-end
-check(ownedAfter == ownedBefore + 1, "cosmétique Rare gagné une seule fois par coffre")
-ChestService.random = function()
-	return 0.5
-end
-data.plans = {}
+Config.Chests.Types.Coffre.Sardines = 0
+data.chests = {}
 
 -- Fin de partie
 ProgressionService.matchStarted()

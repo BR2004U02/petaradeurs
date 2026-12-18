@@ -28,6 +28,7 @@ local RELIABLE = {
 	"ZoneCaptured",
 	"MatchResults",
 	"Notify",
+	"ChestOpened",
 	"Profile",
 	"QuickChat",
 	"QuickChatFx",

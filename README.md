@@ -156,6 +156,10 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   rapporte un coffre (50 / 25 / 5 / 0,1 %) ; les trois derniers s'achètent aussi en
   Sardines (100, 250, 600). La fenêtre du coffre affiche toutes les chances avant
   l'achat ; achat refusé aux comptes restreints (`Config.Chests`, `ChestService`).
+  **Phase d'essai (18 déc., BRU)** : les 4 coffres sont gratuits en boutique et
+  donnent 1, 10, 100 et 1 000 Pièces. Ils vont dans l'onglet **📦 Inventaire** du menu,
+  d'où on les ouvre avec une animation façon Clash Royale (`ChestOpening.luau` : chute,
+  tremblement, couvercle qui saute, pièce qui sort, compteur).
 - **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).

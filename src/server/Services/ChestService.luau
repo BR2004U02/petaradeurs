@@ -17,8 +17,11 @@ local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local ArsenalService = require(script.Parent.ArsenalService)
 local Analytics = require(script.Parent.Analytics)
+local Net = require(Shared.Net)
 
 local ChestService = {}
+
+local openedRemote = Net.get("ChestOpened") -- le client joue l'animation d'ouverture
 
 local rng = Random.new()
 ChestService.random = function(): number
@@ -175,9 +178,15 @@ function ChestService.openNow(player: Player, chestId: string): string
 	Analytics.custom(player, "CoffreOuvert", 1, {
 		[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = chestId,
 	})
-	local text = def.Name .. " : " .. table.concat(parts, " · ")
-	Economy.notify(player, text)
-	return text
+	-- Animation d'ouverture côté client (le contenu est déjà donné et sauvegardé ici).
+	openedRemote:FireClient(player, chestId, {
+		coins = reward.coins,
+		sardines = reward.sardines,
+		passXp = reward.passXp,
+		plans = plans,
+		items = items,
+	})
+	return def.Name .. " : " .. table.concat(parts, " · ")
 end
 
 -- Ouvre un coffre du stock.
@@ -201,24 +210,31 @@ function ChestService.open(player: Player, chestId: any): (boolean, string)
 	return true, ""
 end
 
--- Achète un coffre en Sardines d'or et l'ouvre tout de suite.
+-- Prend un coffre en boutique (gratuit pendant les essais, sinon payé en Sardines d'or) :
+-- il va dans l'Inventaire, d'où on l'ouvre.
 function ChestService.buy(player: Player, chestId: any): (boolean, string)
 	local def = if typeof(chestId) == "string" then Config.Chests.Types[chestId] else nil
-	if not def or not def.Sardines then
+	local data = DataService.get(player)
+	if not def or not def.Sardines or not data then
 		return false, "Coffre inconnu"
 	end
-	if ChestService.isRestricted(player) then
-		return false, "Les coffres payants ne sont pas disponibles sur ton compte"
+	if (data.chests[chestId] or 0) >= Config.Chests.MaxStock then
+		return false, "Inventaire plein pour ce coffre : ouvre-en d'abord"
 	end
-	if not Economy.spend(player, 0, def.Sardines, "Coffre_" .. chestId) then
-		return false, "Pas assez de Sardines d'or"
+	if def.Sardines > 0 then
+		if ChestService.isRestricted(player) then
+			return false, "Les coffres payants ne sont pas disponibles sur ton compte"
+		end
+		if not Economy.spend(player, 0, def.Sardines, "Coffre_" .. chestId) then
+			return false, "Pas assez de Sardines d'or"
+		end
+		Analytics.custom(player, "CoffreAchete", def.Sardines, {
+			[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = chestId,
+		})
 	end
-	Analytics.custom(player, "CoffreAchete", def.Sardines, {
-		[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = chestId,
-	})
-	ChestService.openNow(player, chestId)
+	ChestService.give(player, chestId, "Boutique")
 	task.spawn(DataService.saveNow, player)
-	return true, ""
+	return true, def.Name .. " ajouté à ton inventaire"
 end
 
 -- Victoire : un tirage pour un coffre (chances exclusives, du plus rare au plus courant).

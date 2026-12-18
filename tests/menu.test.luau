@@ -140,7 +140,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, missions = function() renderMissions() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end, chest = function(id) chestOpen = id end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, missions = function() renderMissions() end, inventaire = function() renderInventaire() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end, chest = function(id) chestOpen = id end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -235,10 +235,46 @@ for _, id in { "Petit", "Coffre", "Royal" } do
 	local box = screen:FindFirstChild("FenetreCoffre")
 	check(box ~= nil, id .. " : fenêtre ouverte")
 	if box then
-		check((box:FindFirstChild("Acheter") ~= nil) == (id ~= "Petit"), id .. " : bouton Acheter seulement si vendu")
+		local price = H.load("shared", "Config").Chests.Types[id].Sardines or 0
+		check((box:FindFirstChild("Acheter") ~= nil) == (price > 0), id .. " : bouton Acheter seulement si payant")
 	end
 end
 Menu._t.chest(nil)
+-- Inventaire : un coffre par sorte, bouton Ouvrir, aperçus 3D
+profile.chests = { Petit = 3, Royal = 1 }
+local inv = run("Inventaire", Menu._t.inventaire)
+local invGrid = inv:FindFirstChild("Coffres")
+check(invGrid ~= nil and #invGrid:GetChildren() >= 5, "inventaire : 4 coffres")
+check(
+	invGrid and invGrid:FindFirstChild("Royal") and invGrid.Royal:FindFirstChild("Ouvrir", true) ~= nil,
+	"bouton Ouvrir"
+)
+check(inv:FindFirstChild("Apercu", true) ~= nil, "aperçu 3D du coffre")
+-- Animation d'ouverture : scène construite, couvercle ouvert et compteur à la fin
+local ChestOpening = H.load("client/Controllers", "ChestOpening")
+local screen = Instance.new("Folder")
+ChestOpening.play("Royal", { coins = 1000, plans = 1 }, screen)
+local cur = ChestOpening.current
+check(cur ~= nil and screen:FindFirstChild("OuvertureCoffre") ~= nil, "fenêtre d'ouverture")
+if cur then
+	local okSteps, errSteps = pcall(function()
+		for t = 0, 3.6, 0.1 do
+			cur.step(t)
+		end
+	end)
+	check(okSteps, "animation pas à pas : " .. tostring(errSteps))
+	local gui = screen:FindFirstChild("OuvertureCoffre")
+	local amountText = gui:FindFirstChild("Montant", true).Text
+	check(amountText == "+1 000 💰", "compteur final : " .. amountText)
+	check(gui:FindFirstChild("Autres", true).Text:find("plan") ~= nil, "autres gains affichés")
+	local scene = gui:FindFirstChild("Scene")
+	local lid = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Couvercle")
+	local socle = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Socle")
+	check(lid.CFrame.Position.Y > socle.CFrame.Position.Y + 1.5, "couvercle ouvert")
+	check(gui:FindFirstChild("Gain", true).Transparency == 0, "la pièce est sortie")
+	ChestOpening.close()
+	check(screen:FindFirstChild("OuvertureCoffre") == nil, "fermée")
+end
 run("Passe", Menu._t.passe)
 -- Missions avec les arbres de récompenses (en cours, puis arbre terminé)
 profile.login = { count = 2, lastDay = 0 }

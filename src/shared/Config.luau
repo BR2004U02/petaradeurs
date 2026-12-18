@@ -466,31 +466,22 @@ Config.Chests = {
 	Order = { "Petit", "Coffre", "Tresor", "Royal" },
 	MaxStock = 20, -- coffres de chaque sorte gardés au plus (au-delà : ouverts tout de suite)
 	WinDrop = { Petit = 0.5, Coffre = 0.25, Tresor = 0.05, Royal = 0.001 },
+	-- 18 déc. (BRU, phase d'essai) : chaque coffre donne seulement des Pièces (1, 10, 100, 1 000)
+	-- et se prend GRATUITEMENT en boutique (Sardines = 0) ; il va dans l'Inventaire du menu.
+	-- Contenu prévu ensuite (rapport) : Pièces, XP de passe, plans, cosmétique, Sardines ;
+	-- prix prévus 100 / 250 / 600 Sardines, le Petit coffre ne se vend pas (Sardines = nil).
 	Types = {
-		Petit = { Name = "Petit coffre", Drops = 2, Color = Color3.fromRGB(190, 140, 90), Loot = {
-			{ Kind = "coins", Min = 60, Max = 120, Weight = 60 },
-			{ Kind = "passXp", Amount = 300, Weight = 30 },
-			{ Kind = "plans", Amount = 1, Weight = 8 },
-			{ Kind = "item", Rarity = "Commun", Weight = 2 },
+		Petit = { Name = "Petit coffre", Sardines = 0, Drops = 1, Color = Color3.fromRGB(190, 140, 90), Loot = {
+			{ Kind = "coins", Min = 1, Max = 1, Weight = 1 },
 		} },
-		Coffre = { Name = "Coffre", Sardines = 100, Drops = 3, Color = Color3.fromRGB(70, 150, 255), Loot = {
-			{ Kind = "coins", Min = 150, Max = 300, Weight = 50 },
-			{ Kind = "passXp", Amount = 600, Weight = 25 },
-			{ Kind = "plans", Amount = 1, Weight = 17 },
-			{ Kind = "item", Rarity = "Rare", Weight = 8 },
+		Coffre = { Name = "Coffre", Sardines = 0, Drops = 1, Color = Color3.fromRGB(70, 150, 255), Loot = {
+			{ Kind = "coins", Min = 10, Max = 10, Weight = 1 },
 		} },
-		Tresor = { Name = "Coffre aux trésors", Sardines = 250, Drops = 4, Color = Color3.fromRGB(180, 90, 240), Loot = {
-			{ Kind = "coins", Min = 400, Max = 700, Weight = 40 },
-			{ Kind = "passXp", Amount = 1200, Weight = 20 },
-			{ Kind = "plans", Amount = 1, Weight = 25 },
-			{ Kind = "item", Rarity = "Epique", Weight = 12 },
-			{ Kind = "sardines", Amount = 50, Weight = 3 },
+		Tresor = { Name = "Coffre aux trésors", Sardines = 0, Drops = 1, Color = Color3.fromRGB(180, 90, 240), Loot = {
+			{ Kind = "coins", Min = 100, Max = 100, Weight = 1 },
 		} },
-		Royal = { Name = "Trésor royal", Sardines = 600, Drops = 5, Color = Color3.fromRGB(255, 170, 30), Loot = {
-			{ Kind = "coins", Min = 1000, Max = 1500, Weight = 30 },
-			{ Kind = "plans", Amount = 2, Weight = 35 },
-			{ Kind = "item", Rarity = "Legendaire", Weight = 25 },
-			{ Kind = "sardines", Amount = 150, Weight = 10 },
+		Royal = { Name = "Trésor royal", Sardines = 0, Drops = 1, Color = Color3.fromRGB(255, 170, 30), Loot = {
+			{ Kind = "coins", Min = 1000, Max = 1000, Weight = 1 },
 		} },
 	},
 }
@@ -1553,7 +1544,16 @@ Config.Social = {
 ----------------------------------------------------------------------
 Config.Onboarding = {
 	-- Parties jouées avant qu'un onglet du menu s'allume (le Casier dès la première).
-	TabUnlocks = { Casier = 1, Armurerie = 1, Missions = 2, Boutique = 3, Passe = 4, Groupe = 0, Reglages = 0 },
+	TabUnlocks = {
+		Casier = 1,
+		Armurerie = 1,
+		Inventaire = 0,
+		Missions = 2,
+		Boutique = 3,
+		Passe = 4,
+		Groupe = 0,
+		Reglages = 0,
+	},
 }
 
 ----------------------------------------------------------------------

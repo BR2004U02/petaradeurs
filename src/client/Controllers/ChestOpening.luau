@@ -1,0 +1,458 @@
+--[[
+	ChestOpening : coffres en 3D (aperçu de l'Inventaire) et animation d'ouverture
+	façon Clash Royale, jouée quand le serveur envoie « ChestOpened » :
+	1. le coffre tombe et rebondit ;
+	2. il tremble de plus en plus fort ;
+	3. le couvercle saute, un éclair de lumière et des rayons apparaissent ;
+	4. l'objet gagné (pièce d'or pour les Pièces) sort du coffre en tournant ;
+	5. la carte du gain monte, avec le compteur qui défile. « Super ! » ferme.
+	Un clic pendant l'animation la fait passer à la fin. Le contenu est déjà donné
+	par le serveur : l'animation ne fait que le montrer.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Catalog = require(Shared.Catalog)
+local Net = require(Shared.Net)
+
+local ChestOpening = {}
+
+local GOLD = Color3.fromRGB(255, 200, 40)
+local GOLD_DARK = Color3.fromRGB(200, 140, 20)
+local INK = Color3.fromRGB(25, 22, 30)
+local WHITE = Color3.new(1, 1, 1)
+
+-- Moments de l'animation (secondes).
+local T_LAND = 0.45
+local T_SHAKE = 1.35
+local T_OPEN = 1.65
+local T_RISE = 2.55
+local T_CARD = 2.35
+local T_COUNT = 0.7
+local OPEN_ANGLE = math.rad(115)
+
+----------------------------------------------------------------------
+-- Modèle 3D du coffre : socle, couvercle articulé (charnière à l'arrière), ferrures dorées
+----------------------------------------------------------------------
+local HINGE = CFrame.new(0, 2.2, -1.4) -- arête arrière du haut du socle
+
+local function part(model: Model, name: string, size: Vector3, color: Color3): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+export type Chest = {
+	model: Model,
+	base: { { part: BasePart, offset: CFrame } }, -- position dans le repère du coffre
+	lid: { { part: BasePart, offset: CFrame } }, -- position dans le repère de la charnière
+}
+
+function ChestOpening.buildChest(chestId: string): Chest
+	local def = Config.Chests.Types[chestId] or Config.Chests.Types[Config.Chests.Order[1]]
+	local model = Instance.new("Model")
+	model.Name = "Coffre_" .. chestId
+	local chest: Chest = { model = model, base = {}, lid = {} }
+	local function add(list, p: BasePart, offset: CFrame)
+		table.insert(list, { part = p, offset = offset })
+	end
+	local wood = def.Color
+	-- Socle
+	add(chest.base, part(model, "Socle", Vector3.new(4, 2.2, 2.8), wood), CFrame.new(0, 1.1, 0))
+	add(chest.base, part(model, "Pied", Vector3.new(4.15, 0.3, 2.95), GOLD_DARK), CFrame.new(0, 0.15, 0))
+	for _, x in { -1.45, 1.45 } do
+		add(chest.base, part(model, "Ferrure", Vector3.new(0.35, 2.25, 2.9), GOLD), CFrame.new(x, 1.12, 0))
+	end
+	-- Couvercle (repère : charnière)
+	add(chest.lid, part(model, "Couvercle", Vector3.new(4, 1, 2.8), wood), CFrame.new(0, 0.5, 1.4))
+	add(chest.lid, part(model, "Bordure", Vector3.new(4.15, 0.25, 2.95), GOLD_DARK), CFrame.new(0, 0.12, 1.4))
+	for _, x in { -1.45, 1.45 } do
+		add(chest.lid, part(model, "Ferrure", Vector3.new(0.35, 1.05, 2.9), GOLD), CFrame.new(x, 0.52, 1.4))
+	end
+	add(chest.lid, part(model, "Serrure", Vector3.new(0.75, 0.8, 0.25), GOLD), CFrame.new(0, 0.05, 2.88))
+	-- Les plus beaux coffres ont une gemme sur le couvercle.
+	if def.Drops >= 3 or chestId == "Tresor" or chestId == "Royal" then
+		local gem = part(model, "Gemme", Vector3.new(0.6, 0.6, 0.6), Color3.fromRGB(120, 230, 255))
+		gem.Material = Enum.Material.Neon
+		add(chest.lid, gem, CFrame.new(0, 1.05, 1.4) * CFrame.Angles(0, math.rad(45), math.rad(45)))
+	end
+	return chest
+end
+
+-- Place le coffre : rootCF = position du coffre, angle = ouverture du couvercle (radians).
+function ChestOpening.pose(chest: Chest, rootCF: CFrame, angle: number)
+	for _, e in chest.base do
+		e.part.CFrame = rootCF * e.offset
+	end
+	local hinge = rootCF * HINGE * CFrame.Angles(-angle, 0, 0)
+	for _, e in chest.lid do
+		e.part.CFrame = hinge * e.offset
+	end
+end
+
+local function viewport(parent: Instance, props: { [string]: any }): (ViewportFrame, Camera)
+	local vp = Instance.new("ViewportFrame")
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(170, 170, 170)
+	vp.LightColor = Color3.fromRGB(255, 245, 230)
+	vp.LightDirection = Vector3.new(-1, -2, -1.5)
+	for k, v in props do
+		(vp :: any)[k] = v
+	end
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.Parent = vp
+	vp.CurrentCamera = camera
+	vp.Parent = parent
+	return vp, camera
+end
+
+-- Aperçu fixe d'un coffre (cartes de l'Inventaire).
+function ChestOpening.mountPreview(parent: Instance, chestId: string): ViewportFrame
+	local vp, camera = viewport(parent, { Name = "Apercu", Size = UDim2.fromScale(1, 1) })
+	local chest = ChestOpening.buildChest(chestId)
+	ChestOpening.pose(chest, CFrame.Angles(0, math.rad(-25), 0), 0)
+	chest.model.Parent = vp
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 4.6, 8.6), Vector3.new(0, 1.5, 0))
+	return vp
+end
+
+----------------------------------------------------------------------
+-- Animation d'ouverture
+----------------------------------------------------------------------
+local function easeOutBack(x: number): number
+	local c1, c3 = 1.7, 2.7
+	return 1 + c3 * (x - 1) ^ 3 + c1 * (x - 1) ^ 2
+end
+
+local function easeOutBounce(x: number): number
+	local n, d = 7.5625, 2.75
+	if x < 1 / d then
+		return n * x * x
+	elseif x < 2 / d then
+		x -= 1.5 / d
+		return n * x * x + 0.75
+	elseif x < 2.5 / d then
+		x -= 2.25 / d
+		return n * x * x + 0.9375
+	end
+	x -= 2.625 / d
+	return n * x * x + 0.984375
+end
+
+local function clamp01(x: number): number
+	return math.clamp(x, 0, 1)
+end
+
+-- Texte d'un nombre avec espaces (1 000).
+local function grouped(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	return (out:gsub("^ ", ""))
+end
+
+-- Lignes du gain autres que les Pièces (plans, Sardines, XP, cosmétiques).
+local function extraLines(result: { [string]: any }): { string }
+	local lines = {}
+	if (result.sardines or 0) > 0 then
+		table.insert(lines, Catalog.describe({ sardines = result.sardines }))
+	end
+	if (result.passXp or 0) > 0 then
+		table.insert(lines, Catalog.describe({ passXp = result.passXp }))
+	end
+	if (result.plans or 0) > 0 then
+		table.insert(lines, Catalog.describe({ plans = result.plans }))
+	end
+	for _, id in result.items or {} do
+		table.insert(lines, Catalog.describe({ item = id }))
+	end
+	return lines
+end
+
+ChestOpening.current = nil :: any -- animation en cours (tests : ChestOpening.current.step(t))
+
+function ChestOpening.close()
+	local cur = ChestOpening.current
+	if cur then
+		ChestOpening.current = nil
+		if cur.connection then
+			cur.connection:Disconnect()
+		end
+		cur.gui:Destroy()
+	end
+end
+
+-- Joue l'animation dans playerGui (par défaut celui du joueur local).
+function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui: Instance?)
+	ChestOpening.close()
+	local def = Config.Chests.Types[chestId]
+	if not def then
+		return
+	end
+	local parent = playerGui or Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "OuvertureCoffre"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	local backdrop = Instance.new("TextButton")
+	backdrop.Name = "Fond"
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.BackgroundColor3 = Color3.fromRGB(10, 8, 20)
+	backdrop.BackgroundTransparency = 0.25
+	backdrop.AutoButtonColor = false
+	backdrop.Text = ""
+	backdrop.Modal = true
+	backdrop.Parent = gui
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Titre"
+	title.AnchorPoint = Vector2.new(0.5, 0)
+	title.Position = UDim2.fromScale(0.5, 0.06)
+	title.Size = UDim2.fromOffset(600, 50)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.FredokaOne
+	title.TextSize = 40
+	title.TextColor3 = WHITE
+	title.TextStrokeTransparency = 0
+	title.Text = def.Name
+	title.Parent = gui
+
+	-- Lumière derrière le coffre : disque qui grandit et rayons qui tournent.
+	local center = UDim2.fromScale(0.5, 0.45)
+	local glow = Instance.new("Frame")
+	glow.Name = "Eclat"
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	glow.Position = center
+	glow.Size = UDim2.fromOffset(0, 0)
+	glow.BackgroundColor3 = def.Color:Lerp(WHITE, 0.55)
+	glow.BackgroundTransparency = 1
+	glow.BorderSizePixel = 0
+	glow.Parent = gui
+	local glowCorner = Instance.new("UICorner")
+	glowCorner.CornerRadius = UDim.new(0.5, 0)
+	glowCorner.Parent = glow
+	local rays = Instance.new("Frame")
+	rays.Name = "Rayons"
+	rays.AnchorPoint = Vector2.new(0.5, 0.5)
+	rays.Position = center
+	rays.Size = UDim2.fromOffset(10, 10)
+	rays.BackgroundTransparency = 1
+	rays.Parent = gui
+	local rayList = {}
+	for i = 1, 10 do
+		local ray = Instance.new("Frame")
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.5)
+		ray.Size = UDim2.fromOffset(26, 0)
+		ray.Rotation = i * 18
+		ray.BackgroundColor3 = GOLD:Lerp(WHITE, 0.4)
+		ray.BackgroundTransparency = 1
+		ray.BorderSizePixel = 0
+		ray.Parent = rays
+		table.insert(rayList, ray)
+	end
+
+	local vp, camera = viewport(gui, {
+		Name = "Scene",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = center,
+		Size = UDim2.fromOffset(460, 460),
+	})
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 5.2, 10.5), Vector3.new(0, 2.2, 0))
+	local chest = ChestOpening.buildChest(chestId)
+	chest.model.Parent = vp
+	-- L'objet qui sort : une pièce d'or (Pièces) ou une étoile dorée (autre gain).
+	local coins = result.coins or 0
+	local prize = Instance.new("Part")
+	prize.Name = "Gain"
+	prize.Anchored = true
+	prize.CanCollide = false
+	prize.Shape = if coins > 0 then Enum.PartType.Cylinder else Enum.PartType.Ball
+	prize.Size = if coins > 0 then Vector3.new(0.35, 2, 2) else Vector3.new(1.6, 1.6, 1.6)
+	prize.Color = GOLD
+	prize.Material = Enum.Material.SmoothPlastic
+	prize.Transparency = 1
+	prize.Parent = vp
+	local rim = Instance.new("Part")
+	rim.Name = "Lisere"
+	rim.Anchored = true
+	rim.CanCollide = false
+	rim.Shape = Enum.PartType.Cylinder
+	rim.Size = Vector3.new(0.4, 1.45, 1.45)
+	rim.Color = GOLD_DARK
+	rim.Transparency = 1
+	rim.Parent = vp
+
+	-- Carte du gain (monte depuis le bas).
+	local cardFrame = Instance.new("Frame")
+	cardFrame.Name = "Carte"
+	cardFrame.AnchorPoint = Vector2.new(0.5, 0)
+	cardFrame.Position = UDim2.new(0.5, 0, 1, 20)
+	cardFrame.Size = UDim2.fromOffset(380, 150)
+	cardFrame.BackgroundColor3 = Color3.fromRGB(250, 244, 230)
+	cardFrame.Parent = gui
+	local cardCorner = Instance.new("UICorner")
+	cardCorner.CornerRadius = UDim.new(0, 14)
+	cardCorner.Parent = cardFrame
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.Thickness = 3
+	cardStroke.Color = INK
+	cardStroke.Parent = cardFrame
+	local amountLabel = Instance.new("TextLabel")
+	amountLabel.Name = "Montant"
+	amountLabel.Position = UDim2.fromOffset(10, 8)
+	amountLabel.Size = UDim2.new(1, -20, 0, 50)
+	amountLabel.BackgroundTransparency = 1
+	amountLabel.Font = Enum.Font.FredokaOne
+	amountLabel.TextSize = 42
+	amountLabel.TextColor3 = INK
+	amountLabel.Text = if coins > 0 then "+0 💰" else ""
+	amountLabel.Parent = cardFrame
+	local lines = extraLines(result)
+	local extra = Instance.new("TextLabel")
+	extra.Name = "Autres"
+	extra.Position = UDim2.fromOffset(10, if coins > 0 then 58 else 14)
+	extra.Size = UDim2.new(1, -20, 0, 36)
+	extra.BackgroundTransparency = 1
+	extra.Font = Enum.Font.GothamBold
+	extra.TextSize = 18
+	extra.TextWrapped = true
+	extra.TextColor3 = INK
+	extra.Text = table.concat(lines, " · ")
+	extra.Parent = cardFrame
+	local ok = Instance.new("TextButton")
+	ok.Name = "Super"
+	ok.AnchorPoint = Vector2.new(0.5, 1)
+	ok.Position = UDim2.new(0.5, 0, 1, -10)
+	ok.Size = UDim2.fromOffset(170, 42)
+	ok.BackgroundColor3 = Color3.fromRGB(120, 220, 110)
+	ok.Font = Enum.Font.FredokaOne
+	ok.TextSize = 24
+	ok.TextColor3 = INK
+	ok.Text = "Super !"
+	ok.Parent = cardFrame
+	local okCorner = Instance.new("UICorner")
+	okCorner.CornerRadius = UDim.new(0, 10)
+	okCorner.Parent = ok
+	local okStroke = Instance.new("UIStroke")
+	okStroke.Thickness = 2
+	okStroke.Color = INK
+	okStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	okStroke.Parent = ok
+
+	local endTime = T_RISE + T_COUNT
+	local cur: any = { gui = gui, t = 0 }
+
+	-- Pose de toute la scène à l'instant t (secondes depuis le début).
+	function cur.step(t: number)
+		cur.t = t
+		-- 1. Chute avec rebond
+		local fall = easeOutBounce(clamp01(t / T_LAND))
+		local y = (1 - fall) * 9
+		-- 2. Tremblement qui grandit, 3. petit saut à l'ouverture
+		local wobble = 0
+		if t > T_LAND and t < T_OPEN then
+			local k = clamp01((t - T_LAND) / (T_SHAKE - T_LAND))
+			wobble = math.sin(t * 38) * math.rad(3 + 9 * k)
+		end
+		local hop = 0
+		if t >= T_SHAKE and t < T_OPEN + 0.25 then
+			hop = math.sin(clamp01((t - T_SHAKE) / (T_OPEN + 0.25 - T_SHAKE)) * math.pi) * 0.6
+		end
+		local squash = if t > T_SHAKE and t < T_OPEN then 1 - 0.08 * math.sin((t - T_SHAKE) * 20) else 1
+		local root = CFrame.new(0, y + hop, 0) * CFrame.Angles(0, math.rad(-18), wobble)
+		local angle = OPEN_ANGLE * easeOutBack(clamp01((t - T_SHAKE) / (T_OPEN - T_SHAKE)))
+		if t < T_SHAKE then
+			angle = 0
+		end
+		ChestOpening.pose(chest, root, angle)
+		vp.Size = UDim2.fromOffset(460, 460 * squash)
+		-- Lumière : éclair à l'ouverture, puis halo qui reste
+		local burst = clamp01((t - T_SHAKE) / 0.35)
+		glow.Size = UDim2.fromOffset(520 * burst, 520 * burst)
+		glow.BackgroundTransparency = if t < T_SHAKE then 1 else 0.35 + 0.35 * clamp01((t - T_OPEN) / 0.6)
+		rays.Rotation = t * 25
+		for _, ray in rayList do
+			ray.Size = UDim2.fromOffset(26, 640 * burst)
+			ray.BackgroundTransparency = if t < T_SHAKE then 1 else 0.65
+		end
+		-- 4. L'objet sort du coffre en tournant
+		local rise = clamp01((t - T_OPEN + 0.15) / (T_RISE - T_OPEN))
+		local visible = t > T_OPEN - 0.15
+		local py = 1.6 + 3.6 * easeOutBack(rise)
+		local spin = t * 6
+		local prizeCF = CFrame.new(0, py, 0.4) * CFrame.Angles(0, spin, 0)
+		if coins > 0 then
+			prizeCF *= CFrame.Angles(0, math.rad(90), 0) -- face plate vers la caméra au départ
+		end
+		local scale = 0.4 + 0.6 * rise
+		prize.Size = if coins > 0 then Vector3.new(0.35, 2 * scale, 2 * scale) else Vector3.new(1.6, 1.6, 1.6) * scale
+		prize.CFrame = prizeCF
+		prize.Transparency = if visible then 0 else 1
+		rim.CFrame = prizeCF
+		rim.Size = Vector3.new(0.4, 1.45 * scale, 1.45 * scale)
+		rim.Transparency = if visible and coins > 0 then 0 else 1
+		-- 5. Carte du gain et compteur
+		local slide = clamp01((t - T_CARD) / 0.35)
+		cardFrame.Position = UDim2.new(0.5, 0, 1, 20 - (190 * easeOutBack(slide)))
+		if coins > 0 then
+			local shown = coins * clamp01((t - T_CARD) / T_COUNT)
+			amountLabel.Text = "+" .. grouped(shown) .. " 💰"
+		end
+	end
+
+	-- Clic pendant l'animation : directement à la fin ; après : fermer.
+	local function skipOrClose()
+		if cur.t < endTime then
+			cur.skip = true
+		else
+			ChestOpening.close()
+		end
+	end
+	-- (pcall : les tests Lune construisent la scène sans événements d'interface)
+	pcall(function()
+		backdrop.MouseButton1Click:Connect(skipOrClose)
+		ok.MouseButton1Click:Connect(ChestOpening.close)
+	end)
+
+	cur.step(0)
+	gui.Parent = parent
+	ChestOpening.current = cur
+	local started = os.clock()
+	cur.connection = RunService.RenderStepped:Connect(function()
+		if ChestOpening.current ~= cur then
+			return
+		end
+		local t = if cur.skip then math.max(endTime, os.clock() - started) else os.clock() - started
+		if cur.skip and cur.t < endTime then
+			started = os.clock() - endTime
+		end
+		cur.step(t)
+	end)
+end
+
+function ChestOpening.init()
+	Net.get("ChestOpened").OnClientEvent:Connect(function(chestId: string, result: any)
+		if typeof(chestId) == "string" and typeof(result) == "table" then
+			ChestOpening.play(chestId, result)
+		end
+	end)
+end
+
+return ChestOpening

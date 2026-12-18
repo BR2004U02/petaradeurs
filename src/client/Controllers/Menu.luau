@@ -3,6 +3,7 @@
 	- Casier : chapeaux, équipés classe par classe.
 	- Armurerie : l'arme de chaque classe, son skin (Config.WeaponSkins) et son
 	  coloris (peintures du Catalog, qui ne sont plus au Casier).
+	- Inventaire : mes coffres, ouverts avec l'animation de ChestOpening.
 	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or,
 	  offres (Trousse, Café, Carte du Port, abonnement Club du Port) et cadeaux.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
@@ -35,6 +36,7 @@ local Input = require(script.Parent.Input)
 local Controls = require(Shared.Controls)
 local ItemPreview = require(script.Parent.ItemPreview)
 local WeaponModels = require(Shared.WeaponModels)
+local ChestOpening = require(script.Parent.ChestOpening)
 
 local Menu = {}
 
@@ -52,10 +54,11 @@ local GREEN_DARK = Color3.fromRGB(40, 150, 60)
 local GREY_TEXT = Color3.fromRGB(107, 101, 112)
 local SARDINE_BLUE = Color3.fromRGB(168, 211, 255)
 
-local TABS = { "Casier", "Armurerie", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
+local TABS = { "Casier", "Armurerie", "Inventaire", "Boutique", "Missions", "Passe", "Groupe", "Reglages" }
 local TAB_LABELS = {
 	Casier = "🎒 Casier",
 	Armurerie = "🔧 Armurerie",
+	Inventaire = "📦 Inventaire",
 	Boutique = "🛒 Boutique",
 	Missions = "📋 Missions",
 	Passe = "🎟️ Passe",
@@ -1522,7 +1525,7 @@ local function renderChest(chestId: string)
 		end
 	end)
 	open.Name = "Ouvrir"
-	if def.Sardines and not player:GetAttribute("CoffresPayantsInterdits") then
+	if def.Sardines and def.Sardines > 0 and not player:GetAttribute("CoffresPayantsInterdits") then
 		local buy = priceButton(box, def.Sardines, "Sardines", {
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -14, 1, -12),
@@ -1531,6 +1534,77 @@ local function renderChest(chestId: string)
 			request("BuyChest", chestId)
 		end)
 		buy.Name = "Acheter"
+	end
+end
+
+----------------------------------------------------------------------
+-- Onglet Inventaire : mes coffres, à ouvrir (animation ChestOpening)
+----------------------------------------------------------------------
+local function renderInventaire()
+	fixedText(content, {
+		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(1, -12, 0, 26),
+		Text = "Mes coffres",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 20)
+	fixedText(content, {
+		Position = UDim2.fromOffset(6, 26),
+		Size = UDim2.new(1, -12, 0, 18),
+		Text = "Gagne des coffres en remportant des parties, ou prends-en en boutique.",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 13)
+	local grid = ui.frame(content, {
+		Name = "Coffres",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 1, -52),
+		BackgroundTransparency = 1,
+	})
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.Parent = grid
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.25, -12, 0, 250)
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local chests = profile.chests or {}
+	for i, chestId in Config.Chests.Order do
+		local def = Config.Chests.Types[chestId]
+		local stock = chests[chestId] or 0
+		local c = card(grid, { LayoutOrder = i, BackgroundColor3 = if stock > 0 then WHITE else PAPER })
+		c.Name = chestId
+		local stage = ui.frame(c, {
+			Position = UDim2.fromOffset(8, 8),
+			Size = UDim2.new(1, -16, 0, 130),
+			BackgroundColor3 = tint(def.Color, 0.6),
+		})
+		ui.corner(stage, 8)
+		ChestOpening.mountPreview(stage, chestId)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 142),
+			Size = UDim2.new(1, -12, 0, 22),
+			Text = def.Name,
+		}, 16)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 164),
+			Size = UDim2.new(1, -12, 0, 18),
+			Text = if stock > 0 then string.format("x%d", stock) else "aucun",
+			TextColor3 = if stock > 0 then GREEN_DARK else GREY_TEXT,
+		}, 15)
+		local open = smallButton(c, "Ouvrir", if stock > 0 then GREEN else GREY, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -24, 0, 40),
+		}, function()
+			if stock > 0 then
+				request("OpenChest", chestId)
+			else
+				showToast("Gagne ce coffre en remportant des parties", false)
+			end
+		end)
+		open.Name = "Ouvrir"
 	end
 end
 
@@ -1915,14 +1989,14 @@ local function renderBoutique()
 			)
 		end
 	end
-	-- Coffres : gagnés à la victoire, ou achetés (chances montrées avant l'achat).
+	-- Coffres (en tête de liste) : gratuits pendant les essais, ils vont dans l'Inventaire ;
+	-- payants plus tard (fenêtre des chances avant l'achat).
 	local chests = profile.chests or {}
-	for _, chestId in Config.Chests.Order do
+	for i, chestId in Config.Chests.Order do
 		local def = Config.Chests.Types[chestId]
-		order += 1
 		local stock = chests[chestId] or 0
 		local c = offerCard(
-			order,
+			i - 300,
 			if stock > 0 then string.format("%s · %d en réserve", def.Name, stock) else def.Name,
 			def.Drops
 				.. " tirages · "
@@ -1930,10 +2004,16 @@ local function renderBoutique()
 				.. " % par victoire"
 		)
 		c.Name = "Coffre_" .. chestId
-		buyButton(c, if stock > 0 then "Ouvrir" else "Voir", if stock > 0 then GREEN else YELLOW, function()
-			chestOpen = chestId
-			Menu.render()
-		end)
+		if def.Sardines == 0 then
+			buyButton(c, "Gratuit", GREEN, function()
+				request("BuyChest", chestId)
+			end)
+		else
+			buyButton(c, "Voir", YELLOW, function()
+				chestOpen = chestId
+				Menu.render()
+			end)
+		end
 	end
 	if giftOpen then
 		renderGift(item, isFeatured)
@@ -2729,6 +2809,7 @@ local RENDERERS = {
 	Reglages = renderReglages,
 	Casier = renderCasier,
 	Armurerie = renderArmurerie,
+	Inventaire = renderInventaire,
 	Boutique = renderBoutique,
 	Missions = renderMissions,
 	Passe = renderPasse,
@@ -2879,8 +2960,8 @@ function Menu.init()
 
 	for i, name in TABS do
 		tabButtons[name] = smallButton(panel, TAB_LABELS[name], WHITE, {
-			Position = UDim2.fromOffset(16 + (i - 1) * 88, 14),
-			Size = UDim2.fromOffset(85, 44),
+			Position = UDim2.fromOffset(16 + (i - 1) * 79, 14),
+			Size = UDim2.fromOffset(76, 44),
 		}, function()
 			currentTab = name
 			Menu.render()
