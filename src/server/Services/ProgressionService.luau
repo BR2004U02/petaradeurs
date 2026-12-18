@@ -117,6 +117,13 @@ function ProgressionService.kill(player: Player)
 	addXp(player, P.Xp.Kill)
 end
 
+-- XP en bonus d'un moment fort (double élimination, série, revanche).
+function ProgressionService.bonusXp(player: Player, amount: number)
+	if amount > 0 then
+		addXp(player, amount)
+	end
+end
+
 function ProgressionService.capture(player: Player)
 	tally(player).captures += 1
 	addXp(player, P.Xp.Capture)
@@ -171,13 +178,16 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 			end
 
 			local before, after
+			local fracBefore, fracAfter = 0, 0
 			DataService.update(player, function(data)
 				if won and data.lastFirstWinDay ~= today then
 					data.lastFirstWinDay = today
 					xp += P.Xp.FirstWinOfDay
 					table.insert(bonuses, "Première victoire du jour")
 				end
-				before = Progression.levelFromXp(data.xp)
+				local intoBefore, needBefore
+				before, intoBefore, needBefore = Progression.levelFromXp(data.xp)
+				fracBefore = if needBefore > 0 then intoBefore / needBefore else 1
 				data.xp += xp
 				-- XP de classe : la part gagnée avec chaque classe, plus la participation pour la dernière jouée
 				local scaled = math.floor(t.xp * factor)
@@ -187,7 +197,9 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 					data.classXp[className] = (data.classXp[className] or 0) + math.floor(amount * factor)
 				end
 				data.classXp[last] = (data.classXp[last] or 0) + extra
-				after = Progression.levelFromXp(data.xp)
+				local intoAfter, needAfter
+				after, intoAfter, needAfter = Progression.levelFromXp(data.xp)
+				fracAfter = if needAfter > 0 then intoAfter / needAfter else 1
 				-- Prestige après le niveau 100 : retour au niveau 1 avec un badge.
 				if after >= P.MaxLevel then
 					data.prestige += 1
@@ -220,6 +232,8 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 				coins = coins,
 				levelBefore = before,
 				levelAfter = after,
+				levelFracBefore = fracBefore, -- barre d'XP de l'écran de fin
+				levelFracAfter = fracAfter,
 				bonuses = bonuses,
 				unlocked = unlocked,
 				counted = played >= P.MinMatchTimeForReward,

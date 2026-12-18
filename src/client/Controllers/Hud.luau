@@ -453,27 +453,92 @@ local function buildClassPicker()
 	refs.picker = panel
 end
 
+local RESULTS_W, RESULTS_H = 760, 600
+
+-- Barre de progression de l'écran de fin : un libellé au-dessus, un remplissage animé.
+local function resultBar(panel: Instance, x: number, y: number, color: Color3)
+	local label = text(panel, {
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(350, 22),
+		TextScaled = false,
+		TextSize = 18,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+		ZIndex = 6,
+	})
+	local track = frame(panel, {
+		Position = UDim2.fromOffset(x, y + 24),
+		Size = UDim2.fromOffset(350, 16),
+		BackgroundColor3 = Color3.fromRGB(60, 56, 70),
+		ZIndex = 6,
+	})
+	corner(track, 8)
+	local fill = frame(track, {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = color,
+		ZIndex = 7,
+	})
+	corner(fill, 8)
+	return { label = label, track = track, fill = fill }
+end
+
 local function buildResults()
 	local panel = frame(gui, {
 		Name = "Resultats",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(620, 470),
+		Size = UDim2.fromOffset(RESULTS_W, RESULTS_H),
 		BackgroundTransparency = 0.1,
 		Visible = false,
 		ZIndex = 5,
 	})
 	corner(panel, 18)
 	stroke(panel, 4)
+	-- Tient dans les petits écrans (téléphone à l'horizontale).
+	local scale = Instance.new("UIScale")
+	scale.Parent = panel
+	local function fit()
+		local viewport = workspace.CurrentCamera.ViewportSize
+		scale.Scale = math.min(1, (viewport.X - 20) / RESULTS_W, (viewport.Y - 20) / RESULTS_H)
+	end
+	fit()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+
 	refs.resultTitle =
-		text(panel, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 56), Text = "", ZIndex = 6 })
+		text(panel, { Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -40, 0, 50), Text = "", ZIndex = 6 })
 	refs.resultScore =
-		text(panel, { Position = UDim2.fromOffset(20, 68), Size = UDim2.new(1, -40, 0, 30), Text = "", ZIndex = 6 })
+		text(panel, { Position = UDim2.fromOffset(20, 60), Size = UDim2.new(1, -40, 0, 28), Text = "", ZIndex = 6 })
+
+	-- Podium : les personnages de l'équipe gagnante, avec leur équipement.
+	local podium = Instance.new("ViewportFrame")
+	podium.Name = "Podium"
+	podium.Position = UDim2.fromOffset(20, 94)
+	podium.Size = UDim2.fromOffset(RESULTS_W - 40, 190)
+	podium.BackgroundColor3 = Color3.fromRGB(70, 140, 200)
+	podium.BorderSizePixel = 0
+	podium.Ambient = Color3.fromRGB(170, 170, 170)
+	podium.LightColor = Color3.new(1, 1, 1)
+	podium.LightDirection = Vector3.new(-0.4, -1, -0.6)
+	podium.ZIndex = 6
+	podium.Parent = panel
+	corner(podium, 12)
+	refs.podium = podium
+	refs.podiumNames = {}
+	for i, xScale in { 0.5, 0.3, 0.7 } do
+		refs.podiumNames[i] = text(podium, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(xScale, 0, 1, -4),
+			Size = UDim2.fromOffset(200, 24),
+			Text = "",
+			ZIndex = 8,
+		})
+	end
+
 	refs.resultRed = text(panel, {
-		Position = UDim2.fromOffset(20, 108),
-		Size = UDim2.fromOffset(280, 120),
+		Position = UDim2.fromOffset(20, 292),
+		Size = UDim2.fromOffset(350, 96),
 		TextScaled = false,
-		TextSize = 20,
+		TextSize = 18,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Config.Teams.Rouge.Color,
@@ -481,10 +546,10 @@ local function buildResults()
 		ZIndex = 6,
 	})
 	refs.resultBlue = text(panel, {
-		Position = UDim2.fromOffset(320, 108),
-		Size = UDim2.fromOffset(280, 120),
+		Position = UDim2.fromOffset(390, 292),
+		Size = UDim2.fromOffset(350, 96),
 		TextScaled = false,
-		TextSize = 20,
+		TextSize = 18,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Config.Teams.Bleu.Color,
@@ -492,36 +557,38 @@ local function buildResults()
 		ZIndex = 6,
 	})
 	refs.resultTitles = text(panel, {
-		Position = UDim2.fromOffset(20, 236),
-		Size = UDim2.new(1, -40, 0, 100),
+		Position = UDim2.fromOffset(20, 390),
+		Size = UDim2.new(1, -40, 0, 26),
 		TextScaled = false,
-		TextSize = 20,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		TextSize = 17,
+		TextWrapped = true,
 		TextColor3 = YELLOW,
 		Text = "",
 		ZIndex = 6,
 	})
+	refs.levelBar = resultBar(panel, 20, 420, YELLOW)
+	refs.passBar = resultBar(panel, 390, 420, Color3.fromRGB(90, 200, 255))
 	refs.resultMe = text(panel, {
-		Position = UDim2.fromOffset(20, 340),
-		Size = UDim2.new(1, -40, 0, 46),
+		Position = UDim2.fromOffset(20, 468),
+		Size = UDim2.new(1, -40, 0, 50),
 		TextScaled = false,
-		TextSize = 22,
+		TextSize = 18,
 		TextWrapped = true,
 		TextColor3 = Color3.fromRGB(140, 240, 140),
 		Text = "",
 		ZIndex = 6,
 	})
 	local replay = button(panel, "Rejouer", YELLOW, {
-		Position = UDim2.new(0.5, -250, 1, -76),
-		Size = UDim2.fromOffset(240, 60),
+		Position = UDim2.new(0.5, -250, 1, -72),
+		Size = UDim2.fromOffset(240, 56),
 		Modal = true,
 		ZIndex = 6,
 	}, function()
 		callbacks.onReady(true)
 	end)
 	local lobby = button(panel, "Retour au lobby", WHITE, {
-		Position = UDim2.new(0.5, 10, 1, -76),
-		Size = UDim2.fromOffset(240, 60),
+		Position = UDim2.new(0.5, 10, 1, -72),
+		Size = UDim2.fromOffset(240, 56),
 		ZIndex = 6,
 	}, function()
 		callbacks.onReady(false)
@@ -529,6 +596,33 @@ local function buildResults()
 	refs.replayButton = replay
 	refs.lobbyButton = lobby
 	refs.results = panel
+end
+
+-- Moments forts : « +10 XP » sous le viseur et grande annonce (double élimination, série…).
+local function buildHighlights()
+	refs.xpPopup = text(gui, {
+		Name = "XpGagnee",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 46),
+		Size = UDim2.fromOffset(160, 30),
+		Text = "",
+		TextColor3 = Color3.fromRGB(140, 240, 140),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	refs.announce = text(gui, {
+		Name = "Annonce",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.3),
+		Size = UDim2.fromOffset(520, 54),
+		Text = "",
+		TextColor3 = YELLOW,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	local scale = Instance.new("UIScale")
+	scale.Parent = refs.announce
+	refs.announceScale = scale
 end
 
 -- Outil de playtest : FPS, ping et mémoire (F3, ou bouton FPS sur mobile).
@@ -812,6 +906,7 @@ function Hud.init(cb: { [string]: (...any) -> () })
 	buildLobbyPanel()
 	buildClassPicker()
 	buildResults()
+	buildHighlights()
 	buildBand()
 	buildPerfOverlay()
 	buildTouchControls()
@@ -1106,6 +1201,198 @@ local function localTeam(): string?
 	return if typeof(team) == "string" then team else nil
 end
 
+local MULTI_NAMES = {
+	[2] = "Double élimination !",
+	[3] = "Triple élimination !",
+	[4] = "Quadruple élimination !",
+}
+
+-- Élimination confirmée par le serveur : XP gagnée et moment fort éventuel.
+-- reward = { xp, multi, streak?, revenge, shutdown, headshot }
+function Hud.killReward(reward: { [string]: any })
+	local popup = refs.xpPopup
+	popup.Text = string.format("+%d XP", reward.xp or 0)
+	popup.Position = UDim2.new(0.5, 0, 0.5, 46)
+	popup.TextTransparency = 0
+	popup.TextStrokeTransparency = 0.2
+	local rise = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(popup, rise, {
+		Position = UDim2.new(0.5, 0, 0.5, 20),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+
+	local message
+	if reward.multi and reward.multi >= 2 then
+		message = MULTI_NAMES[reward.multi] or "Pétarade générale !"
+	elseif reward.streak then
+		message = string.format("Série de %d !", reward.streak)
+	elseif reward.revenge then
+		message = "Revanche !"
+	elseif reward.shutdown then
+		message = "Série stoppée !"
+	end
+	if not message then
+		return
+	end
+	local label = refs.announce
+	label.Text = message
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0.2
+	refs.announceScale.Scale = 1.6
+	TweenService
+		:Create(refs.announceScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	local token = (refs.announceToken or 0) + 1
+	refs.announceToken = token
+	task.delay(1.6, function()
+		if refs.announceToken == token then
+			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+
+-- Copie d'un personnage pour le podium : sans scripts ni effets, articulations
+-- remises en place s'il était à terre (ragdoll), racine ancrée.
+local function podiumFigure(model: Model): Model?
+	local wasArchivable = model.Archivable
+	model.Archivable = true
+	local ok, copy = pcall(function()
+		return model:Clone()
+	end)
+	model.Archivable = wasArchivable
+	if not ok or not copy then
+		return nil
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BallSocketConstraint") and d.Attachment0 and d.Attachment1 then
+			-- Ragdoll : on remet le Motor6D d'origine (ses C0 et C1 sont dans les attaches).
+			local motor = Instance.new("Motor6D")
+			motor.Part0 = d.Attachment0.Parent :: BasePart
+			motor.Part1 = d.Attachment1.Parent :: BasePart
+			motor.C0 = d.Attachment0.CFrame
+			motor.C1 = d.Attachment1.CFrame
+			motor.Parent = d.Attachment1.Parent
+			d:Destroy()
+		end
+	end
+	for _, d in copy:GetDescendants() do
+		if
+			d:IsA("LuaSourceContainer")
+			or d:IsA("Sound")
+			or d:IsA("ParticleEmitter")
+			or d:IsA("Trail")
+			or d:IsA("Beam")
+			or d:IsA("BillboardGui")
+			or d:IsA("Highlight")
+			or d:IsA("Constraint")
+			or d:IsA("BodyMover")
+		then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.AssemblyLinearVelocity = Vector3.zero
+			d.AssemblyAngularVelocity = Vector3.zero
+		elseif d:IsA("Humanoid") then
+			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			d.PlatformStand = true
+		end
+	end
+	local root = copy:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		copy:Destroy()
+		return nil
+	end
+	root.Anchored = true
+	copy.PrimaryPart = root
+	return copy
+end
+
+-- Remplit le podium 3D : 1er au centre (plus haut), 2e à gauche, 3e à droite.
+local function showPodium(entries: { any }?, color: Color3?)
+	local viewport = refs.podium
+	for _, child in viewport:GetChildren() do
+		if child:IsA("WorldModel") or child:IsA("Camera") then
+			child:Destroy()
+		end
+	end
+	for _, label in refs.podiumNames do
+		label.Text = ""
+	end
+	if not entries or #entries == 0 then
+		viewport.Visible = false
+		return
+	end
+	viewport.Visible = true
+	viewport.BackgroundColor3 = (color or YELLOW):Lerp(Color3.new(1, 1, 1), 0.45)
+	local world = Instance.new("WorldModel")
+	world.Parent = viewport
+	local slots = {
+		{ x = 0, h = 3 },
+		{ x = -6, h = 2 },
+		{ x = 6, h = 1.2 },
+	}
+	for i, slot in slots do
+		local entry = entries[i]
+		if not entry then
+			continue
+		end
+		local block = Instance.new("Part")
+		block.Anchored = true
+		block.Size = Vector3.new(5, slot.h, 5)
+		block.Position = Vector3.new(slot.x, slot.h / 2, 0)
+		block.Color = color or YELLOW
+		block.Material = Enum.Material.SmoothPlastic
+		block.Parent = world
+		refs.podiumNames[i].Text = string.format("%d. %s", i, entry.name or "?")
+		local model = entry.model
+		local figure = if typeof(model) == "Instance" and model:IsA("Model") then podiumFigure(model) else nil
+		if figure then
+			figure.Parent = world
+			-- Debout, face à la caméra, les pieds sur le bloc.
+			local base = Vector3.new(slot.x, slot.h, 0)
+			figure:PivotTo(CFrame.lookAt(base + Vector3.new(0, 3, 0), base + Vector3.new(0, 3, 1)))
+			local box, size = figure:GetBoundingBox()
+			local bottom = box.Position.Y - size.Y / 2
+			figure:PivotTo(figure:GetPivot() + Vector3.new(0, slot.h - bottom, 0))
+		end
+	end
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 6, 19), Vector3.new(0, 3.6, 0))
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+end
+
+-- Anime une barre de l'écran de fin : de fromFrac à toFrac, en passant par la barre
+-- pleine à chaque niveau (ou palier) gagné. label(step) donne le texte affiché.
+local function animateBar(bar: any, fromFrac: number, toFrac: number, gained: number, label: (number) -> string)
+	local token = (bar.token or 0) + 1
+	bar.token = token
+	bar.fill.Size = UDim2.fromScale(math.clamp(fromFrac, 0, 1), 1)
+	bar.label.Text = label(0)
+	task.spawn(function()
+		task.wait(0.6)
+		for step = 1, math.min(gained, 5) do
+			if bar.token ~= token then
+				return
+			end
+			TweenService:Create(bar.fill, TweenInfo.new(0.45), { Size = UDim2.fromScale(1, 1) }):Play()
+			task.wait(0.5)
+			bar.fill.Size = UDim2.fromScale(0, 1)
+			bar.label.Text = label(step)
+		end
+		if bar.token == token then
+			TweenService:Create(
+				bar.fill,
+				TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromScale(math.clamp(toFrac, 0, 1), 1) }
+			):Play()
+		end
+	end)
+end
+
 function Hud.showResults(results: { [string]: any })
 	local winner = results.winner
 	if winner and Config.Teams[winner] then
@@ -1136,6 +1423,11 @@ function Hud.showResults(results: { [string]: any })
 	end
 	refs.resultRed.Text = Config.Teams.Rouge.Name .. "\n" .. podium(results.podium and results.podium.Rouge)
 	refs.resultBlue.Text = Config.Teams.Bleu.Name .. "\n" .. podium(results.podium and results.podium.Bleu)
+	local winners = winner and results.podium and results.podium[winner]
+	showPodium(
+		if winners then { table.unpack(winners, 1, math.min(#winners, Config.Highlights.PodiumSize)) } else nil,
+		if winner and Config.Teams[winner] then Config.Teams[winner].Color else nil
+	)
 	if results.ranking then
 		-- Mêlée générale : un gagnant et un classement, pas d'équipes
 		local lines, myRank = {}, nil
@@ -1164,21 +1456,23 @@ function Hud.showResults(results: { [string]: any })
 		refs.resultScore.Text = if myRank then string.format("Tu finis %de sur %d", myRank, #results.ranking) else ""
 		refs.resultRed.Text = "Classement\n" .. table.concat(lines, "\n")
 		refs.resultBlue.Text = ""
+		showPodium(
+			{ table.unpack(results.ranking, 1, math.min(#results.ranking, Config.Highlights.PodiumSize)) },
+			YELLOW
+		)
 	end
 	local titleLines = {}
 	for _, entry in results.titles or {} do
 		table.insert(titleLines, string.format("« %s » : %s", entry.title, entry.name))
 	end
-	refs.resultTitles.Text = table.concat(titleLines, "\n")
+	refs.resultTitles.Text = table.concat(titleLines, " · ")
 	local me = results.me
+	refs.levelBar.track.Visible = me ~= nil
+	refs.passBar.track.Visible = me ~= nil and me.passTierBefore ~= nil
+	refs.levelBar.label.Text = ""
+	refs.passBar.label.Text = ""
 	if me then
 		local parts = { string.format("+%d XP", me.xp), string.format("+%d Pièces", me.coins) }
-		if me.levelAfter and me.levelBefore and me.levelAfter > me.levelBefore then
-			table.insert(parts, string.format("Niveau %d → %d", me.levelBefore, me.levelAfter))
-		end
-		if me.passXp and me.passXp > 0 then
-			table.insert(parts, string.format("+%d XP de passe", me.passXp))
-		end
 		for _, bonus in me.bonuses or {} do
 			table.insert(parts, bonus)
 		end
@@ -1186,6 +1480,24 @@ function Hud.showResults(results: { [string]: any })
 			table.insert(parts, "Débloqué : " .. name)
 		end
 		refs.resultMe.Text = table.concat(parts, " · ")
+		-- Barres qui se remplissent : niveau du joueur, puis palier du passe.
+		local levelBefore = me.levelBefore or 1
+		local gained = math.max(0, (me.levelAfter or levelBefore) - levelBefore)
+		animateBar(refs.levelBar, me.levelFracBefore or 0, me.levelFracAfter or 0, gained, function(step)
+			return string.format("Niveau %d", levelBefore + step)
+		end)
+		if me.passTierBefore then
+			local tierBefore = me.passTierBefore
+			animateBar(
+				refs.passBar,
+				me.passFracBefore or 0,
+				me.passFracAfter or 0,
+				math.max(0, (me.passTierAfter or tierBefore) - tierBefore),
+				function(step)
+					return string.format("Passe : palier %d", tierBefore + step)
+				end
+			)
+		end
 	else
 		refs.resultMe.Text = ""
 	end

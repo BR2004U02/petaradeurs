@@ -12,7 +12,7 @@ Sound.masterVolume = 1 -- onglet Réglages (côté client)
 local MAX_SIMULTANEOUS = 16
 local playing = 0
 
-function Sound.play(name: string, parent: Instance?, pitchJitter: number?)
+function Sound.play(name: string, parent: Instance?, pitchJitter: number?, pitchScale: number?)
 	local def = Config.Sounds[name]
 	if not def or def.Id == "" or playing >= MAX_SIMULTANEOUS or Sound.masterVolume <= 0 then
 		return
@@ -21,7 +21,7 @@ function Sound.play(name: string, parent: Instance?, pitchJitter: number?)
 	sound.SoundId = def.Id
 	sound.Volume = def.Volume * Sound.masterVolume
 	local jitter = pitchJitter or 0
-	sound.PlaybackSpeed = def.Pitch * (1 + (math.random() * 2 - 1) * jitter)
+	sound.PlaybackSpeed = def.Pitch * (pitchScale or 1) * (1 + (math.random() * 2 - 1) * jitter)
 	sound.RollOffMaxDistance = 250
 	sound.Parent = parent or SoundService
 	playing += 1

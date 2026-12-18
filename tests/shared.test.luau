@@ -195,5 +195,17 @@ do
 	check((Config.Debug.StudioCoins or 0) > 0 and (Config.Debug.StudioSardines or 0) > 0, "monnaies du profil Studio")
 end
 
+-- Moments forts (rapport attractivité, étape 1)
+do
+	local Hl = Config.Highlights
+	check(Hl.MultiKillWindow > 0 and Hl.PodiumSize >= 1 and Hl.PodiumSize <= 3, "réglages des moments forts")
+	for i = 2, #Hl.Streaks do
+		check(Hl.Streaks[i] > Hl.Streaks[i - 1], "séries annoncées dans l'ordre")
+	end
+	local Xp = Config.Progression.Xp
+	check(Xp.MultiKill > 0 and Xp.Streak > 0 and Xp.Revenge > 0, "XP des moments forts")
+	check(Config.Matchmaking.MinWait <= 20, "attente avant les bots de 20 s au plus")
+end
+
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))
 require("@lune/process").exit(if H.failures == 0 then 0 else 1)

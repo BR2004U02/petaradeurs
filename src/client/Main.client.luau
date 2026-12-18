@@ -175,6 +175,13 @@ end)
 -- Événements serveur
 ----------------------------------------------------------------------
 Net.get("KillFeed").OnClientEvent:Connect(Hud.killFeed)
+Net.get("KillReward").OnClientEvent:Connect(function(reward: { [string]: any })
+	Hud.killReward(reward)
+	-- Un son qui monte avec la série : double, triple…
+	if (reward.multi or 1) >= 2 or reward.streak or reward.revenge then
+		Sound.play("Kill", nil, 0.05, 1 + 0.12 * math.min((reward.multi or 1) - 1, 4))
+	end
+end)
 Net.get("Notify").OnClientEvent:Connect(Hud.notify)
 Net.get("MatchResults").OnClientEvent:Connect(Hud.showResults)
 

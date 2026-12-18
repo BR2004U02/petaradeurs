@@ -264,6 +264,17 @@ marqueur), le serveur décide. Il vérifie la cadence (seau de jetons), l'origin
 du tir, la portée, la ligne de vue et la position passée de la cible (historique
 de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
+## Moments forts et écran de fin
+
+- **À chaque élimination** : « +10 XP » sous le viseur. Annonces et XP en bonus
+  (`Config.Highlights`, `Config.Progression.Xp`) : double, triple, quadruple
+  élimination (moins de 4 s entre deux), séries de 3, 5, 8 et 12 sans mourir,
+  revanche sur celui qui vient de nous éliminer, série stoppée.
+- **Écran de fin** : podium 3D avec les personnages de l'équipe gagnante (ou du
+  trio de tête en Mêlée générale) et leur équipement, puis les barres de niveau et
+  du passe qui se remplissent. « Rejouer » reste choisi par défaut.
+- **Attente avant les bots** : 20 s (`Config.Matchmaking.MinWait`).
+
 ## Outils de playtest
 
 - **Profil de test dans Studio** (`Config.Debug.StudioMaxLevel = true`) : en lançant

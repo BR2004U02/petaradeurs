@@ -620,6 +620,9 @@ Config.Progression = {
 		Capture = 15,
 		Title = 25,
 		FirstWinOfDay = 200,
+		MultiKill = 5, -- par élimination en plus dans une série rapide (Config.Highlights)
+		Streak = 10, -- à chaque palier de série annoncé
+		Revenge = 10, -- éliminer celui qui vient de nous éliminer
 	},
 	Coins = {
 		MatchComplete = 40,
@@ -672,6 +675,13 @@ Config.Debug = {
 ----------------------------------------------------------------------
 -- Mode Prise de chantier
 ----------------------------------------------------------------------
+-- Moments forts (étape 1 du rapport attractivité) : annonces et XP en bonus à chaque élimination.
+Config.Highlights = {
+	MultiKillWindow = 4, -- secondes entre deux éliminations pour une double, triple…
+	Streaks = { 3, 5, 8, 12 }, -- séries annoncées (éliminations sans mourir)
+	PodiumSize = 3, -- personnages de l'équipe gagnante sur le podium de fin
+}
+
 Config.Match = {
 	TeamSize = 4, -- 4 contre 4 pour le prototype (bots en complément)
 	ScoreToWin = 300,
@@ -1322,7 +1332,7 @@ Config.Atelier = {
 Config.Matchmaking = {
 	MaxPlayers = 8, -- humains par partie, = 2 x Match.TeamSize (les bots complètent)
 	MaxPartySize = 4, -- passera à 6 avec le 6 contre 6 (un groupe tient toujours dans une équipe)
-	MinWait = 45, -- secondes avant de lancer une partie incomplète avec des bots (design doc)
+	MinWait = 20, -- secondes avant de lancer une partie incomplète avec des bots (rapport attractivité)
 	PollInterval = 2,
 	QueueTtl = 60, -- une entrée de file non rafraîchie disparaît
 	AssignmentTtl = 60,

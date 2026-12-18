@@ -178,8 +178,17 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 				MissionService.progress(player, "wins", 1, summary.class)
 			end
 			if Clock.seasonActive() then
+				local data = DataService.get(player)
+				local passBefore = if data and data.pass.season == Config.Season.Id then data.pass.xp else 0
 				Economy.addPassXp(player, summary.xp)
 				summary.passXp = summary.xp
+				-- Barre du passe de l'écran de fin : palier et avancée avant / après.
+				local passAfter = if data then data.pass.xp else passBefore + summary.xp
+				local tierXp, tiers = Config.Season.TierXp, Config.Season.Tiers
+				summary.passTierBefore = math.min(tiers, math.floor(passBefore / tierXp))
+				summary.passTierAfter = math.min(tiers, math.floor(passAfter / tierXp))
+				summary.passFracBefore = if summary.passTierBefore >= tiers then 1 else (passBefore % tierXp) / tierXp
+				summary.passFracAfter = if summary.passTierAfter >= tiers then 1 else (passAfter % tierXp) / tierXp
 			end
 			MetaService.push(player) -- nombre de parties : de nouveaux onglets peuvent s'allumer
 		end

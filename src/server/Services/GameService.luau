@@ -44,6 +44,7 @@ local remotes = {
 	ChooseClass = Net.get("ChooseClass"),
 	SetReady = Net.get("SetReady"),
 	KillFeed = Net.get("KillFeed"),
+	KillReward = Net.get("KillReward"),
 	DeathFx = Net.get("DeathFx"),
 	MatchResults = Net.get("MatchResults"),
 	Notify = Net.get("Notify"),
@@ -77,6 +78,7 @@ local state = {
 	stats = {} :: { [string]: Stat },
 	respawns = {} :: { [Player]: number },
 	deaths = {} :: { [Player]: { number } },
+	highlights = {} :: { [string]: { streak: number, multi: number, lastKill: number, nemesis: string? } }, -- moments forts, par nom
 	onPad = {} :: { [Player]: boolean },
 }
 
@@ -334,6 +336,7 @@ local function startMatch(ready: { Player })
 	gameState:SetAttribute("Winner", nil)
 	state.stats = {}
 	state.deaths = {}
+	state.highlights = {}
 	CaptureMode.reset()
 	ProgressionService.matchStarted()
 	state.matchEnd = now() + mode.Duration
@@ -417,6 +420,16 @@ local function startMatch(ready: { Player })
 	end
 end
 
+-- Personnage (vivant ou à terre) d'un combattant, par son nom, pour le podium de fin.
+local function modelOf(name: string): Model?
+	for _, info in Combatants.all() do
+		if info.name == name and info.model and info.model.Parent then
+			return info.model
+		end
+	end
+	return nil
+end
+
 local function computeResults(winner: string?)
 	local byTeam = { Rouge = {}, Bleu = {} }
 	local all = {}
@@ -428,6 +441,7 @@ local function computeResults(winner: string?)
 			deaths = stat.deaths,
 			captures = stat.captures,
 			score = stat.kills * 10 + stat.captures * 15,
+			model = modelOf(stat.name), -- pour le podium 3D de l'écran de fin (peut manquer)
 		}
 		if byTeam[stat.team] then
 			table.insert(byTeam[stat.team], entry)
@@ -479,10 +493,13 @@ local function computeResults(winner: string?)
 		local ranking = {}
 		for _, stat in state.stats do
 			if stat.team == "Melee" then
-				table.insert(
-					ranking,
-					{ name = stat.name, kills = stat.kills, deaths = stat.deaths, isBot = stat.isBot }
-				)
+				table.insert(ranking, {
+					name = stat.name,
+					kills = stat.kills,
+					deaths = stat.deaths,
+					isBot = stat.isBot,
+					model = modelOf(stat.name),
+				})
 			end
 		end
 		table.sort(ranking, function(a, b)
@@ -613,6 +630,46 @@ local function respawnDelay(player: Player): number
 	)
 end
 
+-- Moments forts d'une élimination (rapport attractivité, étape 1) : double élimination,
+-- série sans mourir, revanche. Retourne ce qu'on annonce au tireur et l'XP en bonus.
+local function highlightFor(killer: Combatants.Info, victim: Combatants.Info): { [string]: any }
+	local H, Xp = Config.Highlights, Config.Progression.Xp
+	local function track(name: string)
+		local h = state.highlights[name]
+		if not h then
+			h = { streak = 0, multi = 0, lastKill = -math.huge, nemesis = nil }
+			state.highlights[name] = h
+		end
+		return h
+	end
+	local mine, theirs = track(killer.name), track(victim.name)
+	local t = now()
+	mine.multi = if t - mine.lastKill <= H.MultiKillWindow then mine.multi + 1 else 1
+	mine.lastKill = t
+	mine.streak += 1
+	local revenge = mine.nemesis == victim.name
+	if revenge then
+		mine.nemesis = nil
+	end
+	-- La victime : sa série s'arrête, et elle pourra prendre sa revanche.
+	local endedStreak = theirs.streak
+	theirs.streak = 0
+	theirs.multi = 0
+	theirs.nemesis = killer.name
+	local announced = table.find(H.Streaks, mine.streak) ~= nil
+	local bonus = (if mine.multi > 1 then Xp.MultiKill else 0)
+		+ (if announced then Xp.Streak else 0)
+		+ (if revenge then Xp.Revenge else 0)
+	return {
+		xp = Xp.Kill + bonus,
+		bonus = bonus,
+		multi = mine.multi,
+		streak = if announced then mine.streak else nil,
+		revenge = revenge,
+		shutdown = endedStreak >= H.Streaks[1],
+	}
+end
+
 local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 	local killer = hit and hit.attacker
 	local direction = if hit and hit.direction then hit.direction else Vector3.yAxis
@@ -654,8 +711,12 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 					gameState:SetAttribute("FfaLeader", stat.name)
 				end
 			end
+			local highlight = highlightFor(killer, victim)
 			if killer.player then
 				ProgressionService.kill(killer.player)
+				ProgressionService.bonusXp(killer.player, highlight.bonus)
+				highlight.headshot = hit and hit.headshot or false
+				remotes.KillReward:FireClient(killer.player, highlight)
 				MetaService.stat(killer.player, "kills", 1, killer.class)
 				if hit and hit.headshot then
 					MetaService.stat(killer.player, "headshots", 1, killer.class)

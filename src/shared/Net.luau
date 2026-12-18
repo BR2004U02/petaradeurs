@@ -22,6 +22,7 @@ local RELIABLE = {
 	"HitConfirm",
 	"Damaged",
 	"KillFeed",
+	"KillReward",
 	"DeathFx",
 	"AbilityFx",
 	"ZoneCaptured",
