@@ -123,11 +123,15 @@ end
 
 -- Profil de test choisi dans Studio : attribut « ProfilTest » de Workspace, sinon Config.
 -- Hors Studio : toujours "Reel".
-function DataService.studioProfile(): string
+function DataService.studioProfile(player: Player?): string
 	if not RunService:IsStudio() then
 		return "Reel"
 	end
-	local chosen = workspace:GetAttribute("ProfilTest")
+	-- Choix du menu admin (F5), puis attribut de Workspace, puis Config.
+	local chosen = player and player:GetAttribute("ProfilChoisi")
+	if typeof(chosen) ~= "string" or chosen == "" then
+		chosen = workspace:GetAttribute("ProfilTest")
+	end
 	if typeof(chosen) ~= "string" or chosen == "" then
 		chosen = Config.Debug.StudioProfile
 	end
@@ -226,10 +230,30 @@ local function studioProfile(): Data
 	return data
 end
 
+-- Choix du profil de test Studio (menu admin F5), gardé d'une session Studio à l'autre.
+local function choiceKey(player: Player): string
+	return "u_" .. player.UserId .. "_studio_choix"
+end
+
+local function readStudioChoice(player: Player): string?
+	if not store or not DataService.available then
+		return nil
+	end
+	local ds = store :: DataStore
+	local ok, value = pcall(function()
+		return ds:GetAsync(choiceKey(player))
+	end)
+	return if ok and typeof(value) == "string" then value else nil
+end
+
 function DataService.load(player: Player): Data
 	local data: Data? = nil
-	local mode = DataService.studioProfile()
-	local fresh = mode == "NouveauZero"
+	if RunService:IsStudio() and player:GetAttribute("ProfilChoisi") == nil then
+		player:SetAttribute("ProfilChoisi", readStudioChoice(player))
+	end
+	local mode = DataService.studioProfile(player)
+	local fresh = mode == "NouveauZero" or player:GetAttribute("ProfilRemiseAZero") == true
+	player:SetAttribute("ProfilRemiseAZero", nil)
 	if mode == "Nouveau" or fresh then
 		player:SetAttribute("SaveSuffix", "_studio_nouveau")
 		player:SetAttribute("StudioNewPlayer", true)
@@ -320,6 +344,37 @@ end
 -- Sauvegarde immédiate (après un achat, par exemple).
 function DataService.saveNow(player: Player): boolean
 	return save(player, false)
+end
+
+-- Studio seulement (menu admin F5) : change de profil de test sans relancer.
+-- mode : "Nouveau", "Complet" ou "NouveauZero" (remise à zéro du profil Nouveau).
+function DataService.switchStudioProfile(player: Player, mode: string): (boolean, string)
+	if not RunService:IsStudio() then
+		return false, "Seulement dans Studio"
+	end
+	if mode ~= "Nouveau" and mode ~= "Complet" and mode ~= "NouveauZero" then
+		return false, "Profil inconnu"
+	end
+	save(player, true) -- garde la progression du profil quitté (rien pour Complet, en mémoire)
+	profiles[player] = nil
+	dirty[player] = nil
+	for _, name in { "SaveSuffix", "StudioNewPlayer", "StudioTestProfile", "DataInMemory" } do
+		player:SetAttribute(name, nil)
+	end
+	local chosen = if mode == "NouveauZero" then "Nouveau" else mode
+	player:SetAttribute("ProfilChoisi", chosen)
+	player:SetAttribute("ProfilRemiseAZero", mode == "NouveauZero")
+	if store and DataService.available then
+		local ds = store :: DataStore
+		task.spawn(pcall, function()
+			ds:SetAsync(choiceKey(player), chosen)
+		end)
+	end
+	DataService.load(player)
+	if mode == "NouveauZero" then
+		return true, "Profil nouveau joueur remis à zéro"
+	end
+	return true, if chosen == "Complet" then "Profil tout débloqué" else "Profil nouveau joueur"
 end
 
 function DataService.init()

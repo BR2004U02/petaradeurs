@@ -312,6 +312,8 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
   - `NouveauZero` : efface cette sauvegarde à part et repart de zéro (remettre ensuite
     `Nouveau`, sinon chaque lancement repart de zéro) ;
   - `Reel` : sa vraie sauvegarde.
+  **F5** ouvre un petit menu admin (Studio seulement) pour basculer en jeu entre
+  Nouveau joueur et Tout débloqué, ou remettre Nouveau à zéro ; le choix est retenu.
   Sans effet sur les vrais serveurs. Les achats Robux dans Studio sont des achats de test
   (gratuits) : on peut essayer packs et Trousse sans payer.
 

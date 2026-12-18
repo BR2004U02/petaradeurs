@@ -75,6 +75,7 @@ Controls.Actions = {
 	{ Id = "QuickChat", Name = "Messages rapides", Category = "Interface", Keys = { "T" }, Gamepad = "DPadLeft" },
 	{ Id = "Ping", Name = "Signaler un endroit", Category = "Interface", Keys = { "G" }, Gamepad = "DPadRight" },
 	{ Id = "Perf", Name = "Afficher FPS et ping", Category = "Interface", Keys = { "F3" } },
+	{ Id = "Admin", Name = "Menu admin (Studio)", Category = "Interface", Keys = { "F5" } },
 } :: { Action }
 
 -- Touches que le joueur ne peut pas prendre : déplacements, chiffres des classes

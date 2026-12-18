@@ -40,6 +40,7 @@ local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
 local Cursor = require(Controllers.Cursor)
 local LobbyCamera = require(Controllers.LobbyCamera)
+local AdminMenu = require(Controllers.AdminMenu)
 
 local player = Players.LocalPlayer
 
@@ -114,6 +115,7 @@ Ability.init()
 Projectiles.init()
 Cursor.init()
 LobbyCamera.init()
+AdminMenu.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
@@ -161,6 +163,7 @@ Input.init({
 	end),
 	Ping = onPress(Social.ping),
 	Perf = onPress(Hud.togglePerf),
+	Admin = onPress(AdminMenu.toggle),
 })
 
 -- Chiffres 1 à 6 (fixes) : classe, ou message rapide quand la roue est ouverte.
