@@ -148,6 +148,9 @@ local game = {
 					assert(n == "Shared")
 					return sharedFolder
 				end,
+				FindFirstChild = function()
+					return nil -- pas de modèles importés (Assets) hors des tests qui en posent
+				end,
 			}
 		end
 		return setmetatable({}, {

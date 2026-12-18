@@ -123,7 +123,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -145,6 +145,7 @@ local function run(name, fn)
 	check(ok2, name .. " : " .. tostring(err))
 	check(#content:GetDescendants() > 20, name .. " : écran vide")
 end
+-- Les peintures ont quitté le Casier (coloris à l'Armurerie) : le Casier retombe sur les chapeaux.
 for _, kind in { "Chapeau", "Peinture" } do
 	Menu._t.kind(kind)
 	run("Casier " .. kind .. " (porté)", Menu._t.casier)
@@ -168,6 +169,15 @@ for _, skin in { "Meshy", "AR15", "Cubique" } do
 	Menu._t.armPick("Rivets", skin)
 	run("Armurerie Rivets " .. skin, Menu._t.armurerie)
 end
+-- Coloris à l'Armurerie : porté, possédé, verrouillé, d'origine
+for _, classId in { "Pistonneur", "Bagarreur" } do
+	Menu._t.armClass(classId)
+	for _, paint in { "Lave", "Abysses", "NoirMat", "" } do
+		Menu._t.armPaint(classId, paint, "Coloris")
+		run("Armurerie " .. classId .. " coloris " .. paint, Menu._t.armurerie)
+	end
+end
+Menu._t.armPaint("Bagarreur", "", "Skin")
 run("Boutique", Menu._t.boutique)
 Menu._t.shopPick("NoirMat")
 run("Boutique NoirMat", Menu._t.boutique)

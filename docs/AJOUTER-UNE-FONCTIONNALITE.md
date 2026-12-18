@@ -111,6 +111,14 @@ modifiables et sauvegardées, sans rien coder de plus.
    que les raretés : poignée à l'origine, canon vers -Z, attributs `Muzzle`/`Sight`),
    puis régler sa prise à l'écran dans `Config.WeaponHolds["<Arme>_<Skin>"]`
    (sinon celle de l'arme). Tant que le modèle manque, la tuile reste « bientôt ».
+   **Peintures du Casier sur un modèle importé** : il n'a pas de pièce `Peinture` ;
+   lister les pièces (Materiau) qui prennent la peinture dans
+   `Config.WeaponPaints["<Arme>_<Skin>"]` (ou `["<Arme>"]`), champ `Parts`, sinon
+   les peintures n'y changent rien. `tests/weapons.test.luau` vérifie l'AR15.
+   Les peintures (coloris) se choisissent à l'Armurerie, plus au Casier. Skin par
+   défaut d'une arme : champ `DefaultSkin` ; `NoMeshy = true` retire le skin Meshy IA
+   (modèle Commun qui n'est pas un Meshy). Un skin `Modele` n'apparaît que pour les
+   armes qui ont ce modèle dans `Assets.Armes.<Arme>.<Model>`.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 

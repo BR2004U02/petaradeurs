@@ -1,7 +1,8 @@
 --[[
 	Menu : le grand menu à onglets (touche B ou bouton « Menu » du bandeau).
-	- Casier : chapeaux et peintures, équipés classe par classe.
-	- Armurerie : l'arme de chaque classe et son skin (Config.WeaponSkins).
+	- Casier : chapeaux, équipés classe par classe.
+	- Armurerie : l'arme de chaque classe, son skin (Config.WeaponSkins) et son
+	  coloris (peintures du Catalog, qui ne sont plus au Casier).
 	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
@@ -80,6 +81,8 @@ local casierKind = "Chapeau" -- Casier : sorte d'objet affichée dans la grille
 local casierPick: { [string]: string } = {} -- Casier : objet choisi par sorte ("" = d'origine)
 local armurerieClass: string? = nil
 local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par arme
+local armureriePaint: { [string]: string } = {} -- Armurerie : coloris montré, par classe ("" = d'origine)
+local armurerieFocus = "Skin" -- Armurerie : la fiche montre le skin ou le coloris choisi
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
 local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
@@ -345,6 +348,12 @@ local function addTimer(target: TextLabel, fn: () -> string)
 	table.insert(timers, { label = target, fn = fn })
 end
 
+-- Skin porté : celui choisi s'il est encore disponible, sinon celui par défaut de l'arme.
+local function wornSkin(weaponId: string): string
+	local chosen = profile and profile.weaponSkins and profile.weaponSkins[weaponId]
+	return WeaponModels.resolveSkin(weaponId, if typeof(chosen) == "string" then chosen else nil)
+end
+
 -- Grande fiche d'un objet : modèle 3D qui tourne, nom, rareté, phrase.
 -- Renvoie la fiche et la hauteur déjà occupée (pour placer les boutons dessous).
 local function detailCard(
@@ -374,7 +383,13 @@ local function detailCard(
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.52),
 			Size = UDim2.new(1, -20, 1, -30),
-		}, { spin = true, drag = true, weaponId = weaponId })
+		}, {
+			spin = true,
+			drag = true,
+			weaponId = weaponId,
+			-- la peinture s'essaie sur le skin porté (AR15 : crosse et boîtier peints)
+			skin = if weaponId then wornSkin(weaponId) else nil,
+		})
 		fixedText(stage, {
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -10, 1, -6),
@@ -450,10 +465,21 @@ local function itemsOf(kind: string): { any }
 	return items
 end
 
+-- Sortes d'objets du Casier : les peintures (coloris) se choisissent à l'Armurerie.
+local CASIER_KINDS = {}
+for _, k in Catalog.Kinds do
+	if k ~= "Peinture" then
+		table.insert(CASIER_KINDS, k)
+	end
+end
+
 local function renderCasier()
 	local classes = classOrder()
 	casierClass = casierClass or (player:GetAttribute("Class") :: string?) or Config.DefaultClass
 	local classId = casierClass :: string
+	if not table.find(CASIER_KINDS, casierKind) then
+		casierKind = CASIER_KINDS[1]
+	end
 	local kind = casierKind
 	local loadout = profile.equipped[classId] or {}
 	local weaponId = Config.Classes[classId].Weapon
@@ -492,12 +518,13 @@ local function renderCasier()
 		Size = UDim2.new(0, 400, 1, 0),
 		BackgroundTransparency = 1,
 	})
-	for k, slotKind in Catalog.Kinds do
+	local share = 1 / #CASIER_KINDS
+	for k, slotKind in CASIER_KINDS do
 		local on = slotKind == kind
 		local current = Catalog.get(loadout[slotKind])
 		local slot = smallButton(mid, "", if on then INK else WHITE, {
-			Position = UDim2.new((k - 1) * 0.5, if k == 1 then 3 else 5, 0, 3),
-			Size = UDim2.new(0.5, -8, 0, 60),
+			Position = UDim2.new((k - 1) * share, if k == 1 then 3 else 5, 0, 3),
+			Size = UDim2.new(share, -8, 0, 60),
 		}, function()
 			casierKind = slotKind
 			Menu.render()
@@ -691,12 +718,13 @@ local function renderCasier()
 end
 
 ----------------------------------------------------------------------
--- Onglet Armurerie : l'arme de la classe, puis son skin (gratuits pour l'instant)
+-- Onglet Armurerie : l'arme de la classe, son skin (gratuits pour l'instant) et
+-- son coloris (les peintures du Catalog, équipées classe par classe)
 ----------------------------------------------------------------------
 local function skinsOf(weaponId: string): { string }
 	local list = {}
 	for id, skin in Config.WeaponSkins do
-		if skin.Weapon == nil or skin.Weapon == weaponId then
+		if WeaponModels.skinAvailable(weaponId, id, skin) then
 			table.insert(list, id)
 		end
 	end
@@ -706,30 +734,30 @@ local function skinsOf(weaponId: string): { string }
 	return list
 end
 
--- Skin porté : celui choisi s'il est encore disponible, sinon celui par défaut.
-local function wornSkin(weaponId: string): string
-	local chosen = profile.weaponSkins and profile.weaponSkins[weaponId]
-	if typeof(chosen) == "string" and WeaponModels.skinAvailable(weaponId, chosen) then
-		return chosen
-	end
-	return Config.DefaultWeaponSkin
-end
-
 local function renderArmurerie()
 	local classes = classOrder()
 	armurerieClass = armurerieClass or (player:GetAttribute("Class") :: string?) or Config.DefaultClass
 	local classId = armurerieClass :: string
 	local weaponId = Config.Classes[classId].Weapon
 	local weapon = Config.Weapons[weaponId]
+	local loadout = profile.equipped[classId] or {}
 	local worn = wornSkin(weaponId)
 	local picked = armureriePick[weaponId]
 	if not picked or not Config.WeaponSkins[picked] then
 		picked = worn
 	end
+	-- Coloris : celui choisi dans la grille, sinon celui porté ("" = d'origine).
+	local wornPaint = loadout.Peinture or ""
+	local pickedPaint = armureriePaint[classId]
+	if pickedPaint == nil or (pickedPaint ~= "" and not Catalog.get(pickedPaint)) then
+		pickedPaint = wornPaint
+	end
+	local paintItem = Catalog.get(pickedPaint)
+	local wornPaintItem = Catalog.get(wornPaint)
 	-- Rareté connue seulement pour la classe jouée ; Commune pour les autres.
 	local rarity = if player:GetAttribute("Class") == classId then player:GetAttribute("WeaponRarity") else nil
-	local function preview(skinId: string)
-		return { Kind = "Arme", Weapon = weaponId, Skin = skinId, WeaponRarity = rarity }
+	local function preview(skinId: string, paint: any?)
+		return { Kind = "Arme", Weapon = weaponId, Skin = skinId, WeaponRarity = rarity, Paint = paint }
 	end
 
 	-- Classes (à gauche)
@@ -753,60 +781,115 @@ local function renderArmurerie()
 		b.Name = id
 	end
 
-	-- Colonne du milieu : l'arme, puis les skins
+	-- Colonne du milieu : l'arme, ses skins, puis ses coloris
 	local mid = ui.frame(content, {
 		Position = UDim2.fromOffset(158, 0),
 		Size = UDim2.new(0, 400, 1, 0),
 		BackgroundTransparency = 1,
 	})
-	fixedText(mid, {
-		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.new(1, -8, 0, 18),
-		Text = "Arme",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = GREY_TEXT,
-	}, 13)
+	local function heading(text: string, y: number)
+		fixedText(mid, {
+			Position = UDim2.fromOffset(4, y),
+			Size = UDim2.new(1, -8, 0, 18),
+			Text = text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = GREY_TEXT,
+		}, 13)
+	end
+	local function check(tile: GuiObject)
+		setRing(tile, GREEN_DARK, 3)
+		local mark = ui.frame(tile, {
+			Position = UDim2.fromOffset(-2, -4),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = GREEN,
+		})
+		ui.corner(mark, 9)
+		ui.stroke(mark, 2)
+		fixedText(mark, { Size = UDim2.fromScale(1, 1), Text = "✔" }, 11)
+	end
+
+	heading("Arme", 0)
 	local weaponCard = smallButton(mid, "", INK, {
 		Name = "Arme",
 		Position = UDim2.fromOffset(3, 20),
-		Size = UDim2.new(1, -8, 0, 66),
+		Size = UDim2.new(1, -8, 0, 50),
 	}, function() end)
 	weaponCard.AutoButtonColor = false
-	local thumb = ui.frame(weaponCard, {
-		Position = UDim2.fromOffset(6, 5),
-		Size = UDim2.fromOffset(84, 56),
-		BackgroundColor3 = PAPER,
-	})
-	ui.corner(thumb, 8)
-	ui.stroke(thumb, 2)
-	ItemPreview.mount(thumb, preview(worn), { Size = UDim2.fromScale(1, 1) })
 	fixedText(weaponCard, {
-		Position = UDim2.fromOffset(100, 8),
-		Size = UDim2.new(1, -108, 0, 24),
+		Position = UDim2.fromOffset(12, 4),
+		Size = UDim2.new(1, -24, 0, 24),
 		Text = weapon.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = WHITE,
 	}, 18)
 	fixedText(weaponCard, {
-		Position = UDim2.fromOffset(100, 34),
-		Size = UDim2.new(1, -108, 0, 26),
+		Position = UDim2.fromOffset(12, 28),
+		Size = UDim2.new(1, -24, 0, 16),
 		Text = "D'autres armes arriveront bientôt.",
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Color3.fromRGB(200, 195, 205),
 	}, 12)
 
-	fixedText(mid, {
-		Position = UDim2.fromOffset(4, 94),
-		Size = UDim2.new(1, -8, 0, 18),
-		Text = "Skin",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = GREY_TEXT,
-	}, 13)
+	-- Skins : un clic équipe directement le skin
+	heading("Skin", 76)
+	local skinRow = ui.frame(mid, {
+		Name = "Skins",
+		Position = UDim2.fromOffset(0, 94),
+		Size = UDim2.new(1, 0, 0, 94),
+		BackgroundTransparency = 1,
+	})
+	local rowPad = Instance.new("UIPadding")
+	rowPad.PaddingTop = UDim.new(0, 4)
+	rowPad.PaddingLeft = UDim.new(0, 6)
+	rowPad.Parent = skinRow
+	local rowGrid = Instance.new("UIGridLayout")
+	rowGrid.CellSize = UDim2.fromOffset(118, 86)
+	rowGrid.CellPadding = UDim2.fromOffset(9, 9)
+	rowGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	rowGrid.Parent = skinRow
+	for i, skinId in skinsOf(weaponId) do
+		local skin = Config.WeaponSkins[skinId]
+		local tile = smallButton(skinRow, "", WHITE, { LayoutOrder = i }, function()
+			armureriePick[weaponId] = skinId
+			armurerieFocus = "Skin"
+			if skinId ~= worn then
+				request("EquipSkin", weaponId, skinId)
+			else
+				Menu.render()
+			end
+		end)
+		tile.Name = skinId
+		local stage = ui.frame(tile, {
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.new(1, -8, 1, -28),
+			BackgroundColor3 = PAPER,
+		})
+		ui.corner(stage, 8)
+		ItemPreview.mount(stage, preview(skinId, wornPaintItem), { Size = UDim2.fromScale(1, 1) })
+		fixedText(tile, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 6, 1, -3),
+			Size = UDim2.new(1, -12, 0, 20),
+			Text = skin.Name,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 14)
+		if skinId == worn then
+			check(tile)
+		end
+		if armurerieFocus == "Skin" and skinId == picked then
+			setRing(tile, GOLD, 4)
+		end
+	end
+
+	-- Coloris (peintures du Catalog) : un clic sur un coloris possédé l'équipe
+	-- directement sur l'arme de la classe ; sinon la fiche dit comment l'obtenir.
+	local takesPaint = WeaponModels.takesPaint(weaponId, worn)
+	heading(if takesPaint then "Coloris" else "Coloris (ce skin garde ses couleurs)", 192)
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "Skins"
-	scroll.Position = UDim2.fromOffset(0, 112)
-	scroll.Size = UDim2.new(1, 0, 1, -112)
+	scroll.Name = "Coloris"
+	scroll.Position = UDim2.fromOffset(0, 210)
+	scroll.Size = UDim2.new(1, 0, 1, -210)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
@@ -823,93 +906,158 @@ local function renderArmurerie()
 	inner.PaddingRight = UDim.new(0, 4)
 	inner.Parent = scroll
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(118, 104)
+	grid.CellSize = UDim2.fromOffset(66, 66)
 	grid.CellPadding = UDim2.fromOffset(9, 9)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = scroll
 
-	for i, skinId in skinsOf(weaponId) do
-		local skin = Config.WeaponSkins[skinId]
-		local available = WeaponModels.skinAvailable(weaponId, skinId, skin)
-		local tile = smallButton(scroll, "", WHITE, { LayoutOrder = i }, function()
-			armureriePick[weaponId] = skinId
+	local function pickPaint(id: string, owned: boolean)
+		armureriePaint[classId] = id
+		armurerieFocus = "Coloris"
+		if owned and id ~= wornPaint then
+			request("Equip", classId, "Peinture", if id == "" then nil else id)
+		else
 			Menu.render()
+		end
+	end
+	local none = smallButton(scroll, "", PAPER, { LayoutOrder = 0, Name = "Origine" }, function()
+		pickPaint("", true)
+	end)
+	fixedText(none, { Size = UDim2.fromScale(1, 1), Text = "D'origine" }, 12)
+	if wornPaint == "" then
+		check(none)
+	end
+	if armurerieFocus == "Coloris" and pickedPaint == "" then
+		setRing(none, GOLD, 4)
+	end
+	for i, item in itemsOf("Peinture") do
+		local owned = profile.owned[item.Id] == true
+		local tile = smallButton(scroll, "", WHITE, { LayoutOrder = i }, function()
+			pickPaint(item.Id, owned)
 		end)
-		tile.Name = skinId
-		local stage = ui.frame(tile, {
-			Position = UDim2.fromOffset(4, 4),
-			Size = UDim2.new(1, -8, 1, -30),
-			BackgroundColor3 = PAPER,
-		})
-		ui.corner(stage, 8)
-		local view = ItemPreview.mount(stage, preview(skinId), { Size = UDim2.fromScale(1, 1) })
-		if not available then
+		tile.Name = item.Id
+		rarityBackdrop(tile, item)
+		local view = ItemPreview.mount(tile, preview(worn, item), { Size = UDim2.fromScale(1, 1) })
+		if not owned then
 			view.ImageTransparency = 0.45
 			view.ImageColor3 = Color3.fromRGB(150, 150, 160)
 			fixedText(tile, {
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -2, 0, 2),
-				Size = UDim2.fromOffset(18, 18),
+				Position = UDim2.new(1, 2, 0, -4),
+				Size = UDim2.fromOffset(16, 16),
 				Text = "🔒",
-			}, 12)
+			}, 11)
 		end
-		fixedText(tile, {
+		local bar = ui.frame(tile, {
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 6, 1, -4),
-			Size = UDim2.new(1, -12, 0, 20),
-			Text = skin.Name,
-			TextWrapped = false,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, 14)
-		if skinId == worn then
-			setRing(tile, GREEN_DARK, 3)
-			local check = ui.frame(tile, {
-				Position = UDim2.fromOffset(-2, -4),
-				Size = UDim2.fromOffset(18, 18),
-				BackgroundColor3 = GREEN,
-			})
-			ui.corner(check, 9)
-			ui.stroke(check, 2)
-			fixedText(check, { Size = UDim2.fromScale(1, 1), Text = "✔" }, 11)
+			Position = UDim2.new(0, 2, 1, 4),
+			Size = UDim2.new(1, -4, 0, 4),
+			BackgroundColor3 = Catalog.RarityColors[item.Rarity],
+		})
+		ui.corner(bar, 2)
+		if wornPaint == item.Id then
+			check(tile)
 		end
-		if skinId == picked then
+		if armurerieFocus == "Coloris" and pickedPaint == item.Id then
 			setRing(tile, GOLD, 4)
 		end
 	end
 
-	-- Fiche du skin choisi (à droite)
+	-- Fiche à droite : l'arme telle qu'elle sera (skin choisi + coloris choisi)
 	local skin = Config.WeaponSkins[picked]
-	local available = WeaponModels.skinAvailable(weaponId, picked, skin)
 	local detail = detailCard(content, nil, {
 		Position = UDim2.fromOffset(568, 3),
 		Size = UDim2.new(1, -571, 1, -6),
 	}, 206)
-	ItemPreview.mount(detail:FindFirstChild("Scene") :: Instance, preview(picked), {
+	ItemPreview.mount(detail:FindFirstChild("Scene") :: Instance, preview(picked, paintItem), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.new(1, -20, 1, -30),
 	}, { spin = true, drag = true })
-	detailTexts(detail, 214, skin.Name, "Skin · " .. weapon.Name, GREY_TEXT, skin.Description or "")
-	local equipped = picked == worn
-	fixedText(detail, {
-		Position = UDim2.fromOffset(12, 308),
-		Size = UDim2.new(1, -24, 0, 34),
-		Text = if equipped
-			then "✔ Porté par " .. Config.Classes[classId].DisplayName
-			elseif available then "Gratuit pour l'instant"
-			else "🔒 Modèle 3D bientôt disponible",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = if equipped then GREEN_DARK else GREY_TEXT,
-	}, 13)
 	local cta = {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		Size = UDim2.new(1, -20, 0, 42),
 	}
-	if equipped then
+	local function status(text: string, good: boolean)
+		fixedText(detail, {
+			Position = UDim2.fromOffset(12, 308),
+			Size = UDim2.new(1, -24, 0, 34),
+			Text = text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextColor3 = if good then GREEN_DARK else GREY_TEXT,
+		}, 13)
+	end
+	local function done()
 		local b = smallButton(detail, "✔ Équipé", GREEN, cta, function() end)
 		b.AutoButtonColor = false
+	end
+
+	if armurerieFocus == "Coloris" and paintItem then
+		local item = paintItem :: any
+		local owned = profile.owned[item.Id] == true
+		local equipped = wornPaint == item.Id
+		detailTexts(detail, 214, item.Name, kindLine(item), rarityInk(item), item.Description or "")
+		status(
+			if equipped
+				then "✔ Porté par " .. Config.Classes[classId].DisplayName
+				elseif owned then "Dans ton Casier"
+				else "🔒 " .. sourceText(item),
+			equipped
+		)
+		if equipped then
+			done()
+		elseif owned then
+			smallButton(detail, "Équiper", YELLOW, cta, function()
+				request("Equip", classId, "Peinture", item.Id)
+			end)
+		elseif inShopToday(item.Id) then
+			smallButton(detail, "Voir en boutique", YELLOW, cta, function()
+				shopPick = item.Id
+				currentTab = "Boutique"
+				Menu.render()
+			end)
+		else
+			local b = smallButton(detail, "Pas encore à toi", Color3.fromRGB(225, 220, 210), cta, function() end)
+			b.AutoButtonColor = false
+			b.TextColor3 = GREY_TEXT
+		end
+		return
+	end
+
+	if armurerieFocus == "Coloris" then
+		detailTexts(
+			detail,
+			214,
+			"D'origine",
+			"Coloris · " .. weapon.Name,
+			GREY_TEXT,
+			"L'arme prend la couleur de ton équipe."
+		)
+		status(if wornPaint == "" then "✔ Porté par " .. Config.Classes[classId].DisplayName else "", true)
+		if wornPaint == "" then
+			done()
+		else
+			smallButton(detail, "Remettre", YELLOW, cta, function()
+				request("Equip", classId, "Peinture", nil)
+			end)
+		end
+		return
+	end
+
+	local available = WeaponModels.skinAvailable(weaponId, picked, skin)
+	detailTexts(detail, 214, skin.Name, "Skin · " .. weapon.Name, GREY_TEXT, skin.Description or "")
+	local equipped = picked == worn
+	status(
+		if equipped
+			then "✔ Porté par " .. Config.Classes[classId].DisplayName
+			elseif available then "Gratuit pour l'instant"
+			else "🔒 Modèle 3D bientôt disponible",
+		equipped
+	)
+	if equipped then
+		done()
 	elseif available then
 		smallButton(detail, "Équiper", YELLOW, cta, function()
 			request("EquipSkin", weaponId, picked)

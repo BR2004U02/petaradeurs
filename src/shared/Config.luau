@@ -211,6 +211,11 @@ Config.Weapons = {
 			EjectPort = Vector3.new(-0.17, 0.26, -0.05), -- fenêtre d'éjection, côté gauche (repère de l'arme)
 		},
 		Color = Color3.fromRGB(60, 62, 68),
+		-- Armurerie : deux skins, AR15 (par défaut) et Cubique, tous deux à colorier.
+		-- Assets.Armes.Fusil.Commun n'est pas un modèle Meshy (c'est l'AR15, gardé
+		-- pour le lieu d'essai FPS) : pas de skin Meshy IA.
+		DefaultSkin = "AR15",
+		NoMeshy = true,
 	},
 	Piston = {
 		Name = "Canon à piston",
@@ -415,8 +420,9 @@ Config.DefaultWeaponRarity = "Commun"
 -- - « Pieces » : le modèle en blocs Roblox (WeaponModels), toujours disponible ;
 -- - « Meshy » : les modèles Meshy par rareté (Assets.Armes.<Arme>.<Rareté>) ;
 -- - « Modele » : un modèle importé unique, Assets.Armes.<Arme>.<Model>.
--- Weapon (facultatif) : réservé à une seule arme. Un skin dont le modèle n'est pas
--- encore importé s'affiche « bientôt » et ne peut pas être équipé.
+-- Weapon (facultatif) : réservé à une seule arme. Un skin « Modele » n'est proposé
+-- qu'aux armes qui ont ce modèle (AR15 : Rivets et Fusil). Skin par défaut d'une
+-- arme : son champ DefaultSkin, sinon DefaultWeaponSkin, sinon Cubique.
 ----------------------------------------------------------------------
 Config.WeaponSkins = {
 	Cubique = {
@@ -436,11 +442,21 @@ Config.WeaponSkins = {
 		Order = 3,
 		Source = "Modele",
 		Model = "AR15",
-		Weapon = "Rivets",
 		Description = "Fusil d'assaut en pièces séparées : culasse qui recule, chargeur amovible.",
 	},
 }
 Config.DefaultWeaponSkin = "Meshy"
+
+-- Peinture du Casier sur les modèles importés : les blocs (skin Cubique) ont leur
+-- pièce « Peinture », mais un modèle importé (AR15…) n'en a pas. Cette table dit
+-- quelles pièces (Materiau) prennent la peinture choisie au Casier. Clé :
+-- « <Arme>_<Skin> » (ex. Rivets_AR15), sinon « <Arme> » pour tous ses skins importés.
+-- Sans peinture équipée, ces pièces gardent leur couleur d'origine (pas celle de l'équipe).
+-- Parts : matériaux séparés par des virgules (Schema.Materials).
+Config.WeaponPaints = {
+	Rivets_AR15 = { Parts = "Polymere, Corps" }, -- crosse, poignée, garde-main et boîtier
+	Fusil_AR15 = { Parts = "Polymere, Corps" }, -- le Fusil d'assaut du Bagarreur
+}
 
 ----------------------------------------------------------------------
 -- Classes du prototype
