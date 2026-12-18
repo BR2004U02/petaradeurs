@@ -454,6 +454,48 @@ Config.RewardTrees = {
 	MaxedPlanCoins = 150, -- Pièces données à la place d'un plan pour une arme déjà Légendaire
 }
 
+-- Coffres (4 niveaux, façon Clash Royale). Gagnés à la victoire (WinDrop : un seul tirage,
+-- chances exclusives) ou achetés en Sardines d'or (sauf le Petit coffre, sans prix). Achat aléatoire payant : TOUTES les
+-- chances sont affichées avant l'achat (règle Roblox) et l'achat est refusé aux comptes
+-- pour qui PolicyService interdit les objets aléatoires payants (ils peuvent les gagner).
+-- Contenu : Drops tirages dans Loot (poids). Kind : "coins" (Min-Max), "passXp", "plans"
+-- (arme de la classe jouée ; Pièces si elle est Légendaire), "item" (cosmétique de boutique
+-- pas encore possédé de cette rareté ; Pièces s'il n'y en a plus), "sardines".
+-- stylua: ignore start
+Config.Chests = {
+	Order = { "Petit", "Coffre", "Tresor", "Royal" },
+	MaxStock = 20, -- coffres de chaque sorte gardés au plus (au-delà : ouverts tout de suite)
+	WinDrop = { Petit = 0.5, Coffre = 0.25, Tresor = 0.05, Royal = 0.001 },
+	Types = {
+		Petit = { Name = "Petit coffre", Drops = 2, Color = Color3.fromRGB(190, 140, 90), Loot = {
+			{ Kind = "coins", Min = 60, Max = 120, Weight = 60 },
+			{ Kind = "passXp", Amount = 300, Weight = 30 },
+			{ Kind = "plans", Amount = 1, Weight = 8 },
+			{ Kind = "item", Rarity = "Commun", Weight = 2 },
+		} },
+		Coffre = { Name = "Coffre", Sardines = 100, Drops = 3, Color = Color3.fromRGB(70, 150, 255), Loot = {
+			{ Kind = "coins", Min = 150, Max = 300, Weight = 50 },
+			{ Kind = "passXp", Amount = 600, Weight = 25 },
+			{ Kind = "plans", Amount = 1, Weight = 17 },
+			{ Kind = "item", Rarity = "Rare", Weight = 8 },
+		} },
+		Tresor = { Name = "Coffre aux trésors", Sardines = 250, Drops = 4, Color = Color3.fromRGB(180, 90, 240), Loot = {
+			{ Kind = "coins", Min = 400, Max = 700, Weight = 40 },
+			{ Kind = "passXp", Amount = 1200, Weight = 20 },
+			{ Kind = "plans", Amount = 1, Weight = 25 },
+			{ Kind = "item", Rarity = "Epique", Weight = 12 },
+			{ Kind = "sardines", Amount = 50, Weight = 3 },
+		} },
+		Royal = { Name = "Trésor royal", Sardines = 600, Drops = 5, Color = Color3.fromRGB(255, 170, 30), Loot = {
+			{ Kind = "coins", Min = 1000, Max = 1500, Weight = 30 },
+			{ Kind = "plans", Amount = 2, Weight = 35 },
+			{ Kind = "item", Rarity = "Legendaire", Weight = 25 },
+			{ Kind = "sardines", Amount = 150, Weight = 10 },
+		} },
+	},
+}
+-- stylua: ignore end
+
 -- Arsenal : chaque arme de classe monte de Commune (niveau 1) à Légendaire (niveau 5).
 -- Passer au niveau suivant coûte PlansPerLevel plans du niveau actuel et des Pièces.
 -- Les plans se gagnent (petite chance à chaque victoire, plus tard arbres et coffres)
@@ -839,8 +881,8 @@ Config.Sounds = {
 
 ----------------------------------------------------------------------
 -- Économie (jalon M4) : boutique, missions, passe, achats Robux
--- Règle du design doc : on vend du style et du confort, jamais de puissance,
--- et aucune caisse aléatoire payante.
+-- Modèle semi pay-to-win choisi par BRU (16-18 déc. 2026) : tout se gagne en jouant,
+-- payer fait gagner du temps (plans, coffres). Coffres payants : chances toujours affichées.
 ----------------------------------------------------------------------
 Config.Economy = {
 	-- Prix par rareté. Une rareté sans prix en Pièces ne s'achète qu'en Sardines d'or.

@@ -431,6 +431,79 @@ ArbreService.claim(player)
 check(data.coins == coinsT + 250 + Config.RewardTrees.MaxedPlanCoins, "arme Légendaire : Pièces à la place du plan")
 data.plans, data.weaponLevels = {}, {}
 
+-- Coffres : chances, victoire, ouverture, achat (sauf Petit coffre), comptes restreints
+local policyRestricted = false
+H.services.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function()
+		return { ArePaidRandomItemsRestricted = policyRestricted }
+	end,
+}
+local ChestService = H.load("server/Services", "ChestService")
+ChestService.refreshPolicy(player)
+check(not ChestService.isRestricted(player), "compte autorisé")
+for _, id in Config.Chests.Order do
+	local sum = 0
+	for _, o in ChestService.odds(id) do
+		sum += o.chance
+	end
+	check(math.abs(sum - 1) < 1e-9, id .. " : chances qui font 100 %")
+end
+data.chests = {}
+check(ChestService.winDrop(player, 0.9) == nil, "pas de coffre au-delà de 80,1 %")
+check(ChestService.winDrop(player, 0.0005) == "Royal", "Trésor royal à 0,1 %")
+check(ChestService.winDrop(player, 0.03) == "Tresor", "Coffre aux trésors à 5 %")
+check(ChestService.winDrop(player, 0.2) == "Coffre", "Coffre à 25 %")
+check(ChestService.winDrop(player, 0.6) == "Petit", "Petit coffre à 50 %")
+check(data.chests.Petit == 1 and data.chests.Royal == 1, "coffres gardés")
+check(
+	not ChestService.open(player, "Inconnu") and not ChestService.open(player, "Tresor") == false,
+	"coffre inconnu refusé"
+)
+local coinsC, xpC = data.coins, data.pass.xp
+local seq = { 0.01, 0.5, 0.01, 0.5 } -- deux tirages « Pièces » au milieu de la fourchette
+local idx = 0
+ChestService.random = function()
+	idx += 1
+	return seq[(idx - 1) % #seq + 1]
+end
+check(ChestService.open(player, "Petit"), "Petit coffre ouvert")
+check(data.chests.Petit == nil, "coffre retiré du stock")
+check(data.coins == coinsC + 2 * 90, "Petit coffre : Pièces (" .. tostring(data.coins - coinsC) .. ")")
+check(not ChestService.open(player, "Petit"), "plus de Petit coffre")
+check(not ChestService.buy(player, "Petit"), "le Petit coffre ne s'achète pas")
+data.sardines = 1000
+check(ChestService.buy(player, "Coffre"), "Coffre acheté en Sardines")
+check(data.sardines == 1000 - Config.Chests.Types.Coffre.Sardines, "Coffre payé")
+check(not ChestService.buy(player, "Inconnu"), "coffre inconnu pas vendu")
+local restrictedPlayer = fakePlayer(1003)
+policyRestricted = true
+check(ChestService.isRestricted(restrictedPlayer), "compte restreint détecté")
+check(restrictedPlayer:GetAttribute("CoffresPayantsInterdits") == true, "le menu cache l'achat")
+policyRestricted = false
+-- Tout en plans : pour l'arme de la classe
+data.weaponLevels, data.plans = {}, {}
+ChestService.random = function()
+	return 0.99 -- dernier de la table : Royal = Sardines ; Coffre = cosmétique Rare
+end
+local sardC = data.sardines
+data.chests.Royal = 1
+ChestService.open(player, "Royal")
+check(data.sardines == sardC + 5 * 150, "Trésor royal : 5 tirages de Sardines")
+local ownedBefore = 0
+for _ in data.owned do
+	ownedBefore += 1
+end
+ChestService.buy(player, "Coffre")
+local ownedAfter = 0
+for _ in data.owned do
+	ownedAfter += 1
+end
+check(ownedAfter == ownedBefore + 1, "cosmétique Rare gagné une seule fois par coffre")
+ChestService.random = function()
+	return 0.5
+end
+data.plans = {}
+
 -- Fin de partie
 ProgressionService.matchStarted()
 ProgressionService.joined(player)

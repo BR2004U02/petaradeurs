@@ -23,6 +23,7 @@ local ShopService = require(script.Parent.ShopService)
 local CharacterService = require(script.Parent.CharacterService)
 local ArsenalService = require(script.Parent.ArsenalService)
 local ArbreService = require(script.Parent.ArbreService)
+local ChestService = require(script.Parent.ChestService)
 
 local MetaService = {}
 
@@ -47,6 +48,7 @@ local function buildProfile(player: Player)
 		weaponLevels = data.weaponLevels,
 		plans = data.plans,
 		trees = ArbreService.summary(data),
+		chests = data.chests,
 		missions = data.missions,
 		login = data.login,
 		pass = {
@@ -142,6 +144,13 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	BuyPlan = function(player: Player, weaponId: any)
 		return ArsenalService.buyPlan(player, weaponId)
 	end,
+	-- Coffres : ouvrir un coffre gardé, en acheter un en Sardines (ouvert tout de suite).
+	OpenChest = function(player: Player, chestId: any)
+		return ChestService.open(player, chestId)
+	end,
+	BuyChest = function(player: Player, chestId: any)
+		return ChestService.buy(player, chestId)
+	end,
 	-- Cadeaux : objet de la boutique payé en Sardines, ou ami choisi avant un pack Robux.
 	GiftItem = function(player: Player, targetId: any, itemId: any)
 		return ShopService.giftItem(player, targetId, itemId)
@@ -232,6 +241,7 @@ function MetaService.matchEnded(summaries: { [Player]: any })
 			if summary.won then
 				MissionService.progress(player, "wins", 1, summary.class)
 				summary.plan = ArsenalService.winPlan(player, summary.class)
+				summary.chest = ChestService.winDrop(player)
 			end
 			if Clock.seasonActive() then
 				local data = DataService.get(player)
@@ -255,6 +265,7 @@ end
 function MetaService.init()
 	Economy.onChanged = MetaService.push
 	ShopService.init()
+	ChestService.init()
 	CharacterService.setLookProvider(ShopService.lookFor)
 	metaRemote.OnServerInvoke = onInvoke
 

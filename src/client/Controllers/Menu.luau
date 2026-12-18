@@ -88,6 +88,7 @@ local armureriePaint: { [string]: string } = {} -- Armurerie : coloris montré, 
 local armurerieFocus = "Skin" -- Armurerie : la fiche montre le skin ou le coloris choisi
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
 local giftOpen = false -- Boutique : fenêtre « Offrir » ouverte
+local chestOpen: string? = nil -- Boutique : coffre dont la fenêtre (chances, ouvrir, acheter) est ouverte
 local giftTarget: number? = nil -- Boutique : UserId de l'ami choisi pour le cadeau
 local trackedTab: string? = nil -- onglet déjà signalé pour les statistiques (ouverture de la boutique)
 local timers: { { label: TextLabel, fn: () -> string } } = {}
@@ -1421,6 +1422,118 @@ local function renderGift(item: any, featured: boolean)
 	end
 end
 
+-- Fenêtre d'un coffre : toutes les chances (affichées avant tout achat), Ouvrir, Acheter.
+local LOOT_NAMES = {
+	coins = "Pièces",
+	passXp = "XP de passe",
+	plans = "Plan d'arme",
+	sardines = "Sardines d'or",
+	item = "Cosmétique",
+}
+local function renderChest(chestId: string)
+	local def = Config.Chests.Types[chestId]
+	local box = card(content, {
+		Name = "FenetreCoffre",
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(1, -6, 1, -6),
+		BackgroundColor3 = PAPER,
+		Active = true,
+	})
+	local badge = ui.frame(box, {
+		Position = UDim2.fromOffset(14, 10),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = def.Color,
+	})
+	ui.corner(badge, 6)
+	ui.stroke(badge, 2)
+	fixedText(box, {
+		Position = UDim2.fromOffset(50, 8),
+		Size = UDim2.new(1, -110, 0, 30),
+		Text = def.Name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 22)
+	smallButton(box, "✕", WHITE, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(36, 30),
+	}, function()
+		chestOpen = nil
+		Menu.render()
+	end)
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 44),
+		Size = UDim2.new(1, -28, 0, 20),
+		Text = string.format("Contenu : %d tirages. Chances de chaque tirage :", def.Drops),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 14)
+	local total = 0
+	for _, entry in def.Loot do
+		total += entry.Weight
+	end
+	for i, entry in def.Loot do
+		local what = LOOT_NAMES[entry.Kind] or entry.Kind
+		if entry.Kind == "coins" then
+			what = string.format("%d à %d Pièces", entry.Min, entry.Max)
+		elseif entry.Kind == "item" then
+			what = "Cosmétique " .. (Catalog.RarityNames[entry.Rarity] or entry.Rarity)
+		elseif entry.Amount then
+			what = string.format("%d %s", entry.Amount, what)
+		end
+		local row = card(box, {
+			Position = UDim2.fromOffset(14, 68 + (i - 1) * 34),
+			Size = UDim2.new(1, -28, 0, 30),
+			BackgroundColor3 = WHITE,
+		})
+		fixedText(row, {
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -100, 1, 0),
+			Text = what,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, 14)
+		fixedText(row, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 0),
+			Size = UDim2.fromOffset(90, 30),
+			Text = string.format("%.1f %%", entry.Weight / total * 100),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, 14)
+	end
+	fixedText(box, {
+		Position = UDim2.new(0, 14, 1, -84),
+		Size = UDim2.new(1, -28, 0, 18),
+		Text = string.format(
+			"Gagné à la victoire : %s %% de chances. Un cosmétique déjà à toi devient des Pièces.",
+			math.floor(Config.Chests.WinDrop[chestId] * 1000 + 0.5) / 10
+		),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+	}, 12)
+	local stock = (profile.chests or {})[chestId] or 0
+	local open = smallButton(box, string.format("Ouvrir (%d)", stock), if stock > 0 then GREEN else GREY, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 14, 1, -12),
+		Size = UDim2.fromOffset(160, 44),
+	}, function()
+		if stock > 0 then
+			request("OpenChest", chestId)
+		else
+			showToast("Gagne ce coffre en remportant des parties", false)
+		end
+	end)
+	open.Name = "Ouvrir"
+	if def.Sardines and not player:GetAttribute("CoffresPayantsInterdits") then
+		local buy = priceButton(box, def.Sardines, "Sardines", {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -14, 1, -12),
+			Size = UDim2.fromOffset(160, 44),
+		}, function()
+			request("BuyChest", chestId)
+		end)
+		buy.Name = "Acheter"
+	end
+end
+
 local function renderBoutique()
 	local shop = profile.shop
 	local list = { shop.featured }
@@ -1598,7 +1711,7 @@ local function renderBoutique()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 314),
 		Size = UDim2.new(0.5, 0, 0, 20),
-		Text = "aucune caisse aléatoire",
+		Text = "chances des coffres affichées",
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = GREY_TEXT,
 	}, 12)
@@ -1802,8 +1915,30 @@ local function renderBoutique()
 			)
 		end
 	end
+	-- Coffres : gagnés à la victoire, ou achetés (chances montrées avant l'achat).
+	local chests = profile.chests or {}
+	for _, chestId in Config.Chests.Order do
+		local def = Config.Chests.Types[chestId]
+		order += 1
+		local stock = chests[chestId] or 0
+		local c = offerCard(
+			order,
+			if stock > 0 then string.format("%s · %d en réserve", def.Name, stock) else def.Name,
+			def.Drops
+				.. " tirages · "
+				.. (math.floor(Config.Chests.WinDrop[chestId] * 1000 + 0.5) / 10)
+				.. " % par victoire"
+		)
+		c.Name = "Coffre_" .. chestId
+		buyButton(c, if stock > 0 then "Ouvrir" else "Voir", if stock > 0 then GREEN else YELLOW, function()
+			chestOpen = chestId
+			Menu.render()
+		end)
+	end
 	if giftOpen then
 		renderGift(item, isFeatured)
+	elseif chestOpen and Config.Chests.Types[chestOpen] then
+		renderChest(chestOpen)
 	end
 end
 
@@ -2673,6 +2808,7 @@ function Menu.setOpen(open: boolean)
 	if not open then
 		trackedTab = nil -- prochaine ouverture de la boutique = nouvelle visite
 		giftOpen = false
+		chestOpen = nil
 	end
 	if open then
 		if not profile then

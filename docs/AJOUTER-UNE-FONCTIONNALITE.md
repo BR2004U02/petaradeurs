@@ -231,8 +231,10 @@ Produit développeur créé dans le Creator Hub (prix choisi par BRU), ID dans
 dans `Lang.EN`. Un nouveau cosmétique (chapeau ou peinture) reçoit sa phrase dans
 `DESCRIPTIONS` de `Catalog.luau` (traduite dans `Lang.EN`) ; son aperçu 3D du Casier
 et de la Boutique (`ItemPreview.luau`) se construit tout seul à partir de ses pièces.
-Jamais de caisse aléatoire payante : la progression donne de la
-variété, pas de la puissance.
+Coffres aléatoires (`Config.Chests`, `ChestService`, choix de BRU le 18 déc. 2026) : un
+coffre vendu affiche **toutes** ses chances avant l'achat (fenêtre du coffre), et l'achat
+est refusé aux comptes que `PolicyService` restreint (`ArePaidRandomItemsRestricted`) ;
+ils peuvent toujours les gagner. Toute nouvelle chose aléatoire payante suit la même règle.
 
 - **Statistiques** : tout achat Robux passe par `logPurchase` (`ShopService`) ; une
   nouvelle offre affichée au menu signale l'ouverture de sa fenêtre d'achat avec

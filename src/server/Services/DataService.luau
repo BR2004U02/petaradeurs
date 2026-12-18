@@ -65,6 +65,7 @@ export type Data = {
 	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
 	plans: { [string]: number }, -- plans d'arme possédés, clé « <Arme>_<niveau> » (Arsenal)
 	trees: { prestige: number, compte: number, classes: { [string]: number } }, -- arbres : dernier niveau récompensé
+	chests: { [string]: number }, -- coffres gardés, par sorte (Config.Chests)
 	club: { lastDay: number }, -- abonnement Club du Port : dernier jour où les Sardines ont été données
 	gifts: { day: number, count: number, received: number }, -- cadeaux faits aujourd'hui, reçus au total
 }
@@ -96,6 +97,7 @@ local function defaultData(): Data
 		firstPacks = {},
 		plans = {},
 		trees = { prestige = 0, compte = 1, classes = {} },
+		chests = {},
 		club = { lastDay = 0 },
 		gifts = { day = 0, count = 0, received = 0 },
 	}
@@ -217,6 +219,7 @@ local function studioProfile(): Data
 	end
 	data.stats.matches = unlocks
 	data.boosts = { stock = 5, untilTime = 0 } -- de quoi essayer le Café du contremaître
+	data.chests = { Petit = 2, Coffre = 1, Tresor = 1, Royal = 1 } -- de quoi essayer les coffres
 	-- De quoi essayer l'amélioration de chaque arme de classe à l'Armurerie.
 	for _, class in Config.Classes do
 		data.plans[class.Weapon .. "_1"] = Config.Arsenal.PlansPerLevel
