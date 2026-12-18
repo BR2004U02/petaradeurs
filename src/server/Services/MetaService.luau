@@ -55,6 +55,10 @@ local function buildProfile(player: Player)
 		settings = data.settings,
 		matches = data.stats.matches, -- les onglets du menu s'allument au fil des parties
 		tutorialDone = data.tutorialDone,
+		boosts = { stock = data.boosts.stock, left = math.max(0, data.boosts.untilTime - os.time()) },
+		bought = data.bought,
+		firstPacks = data.firstPacks,
+		passes = ShopService.passesOf(player),
 	}
 end
 
@@ -111,6 +115,12 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	end,
 	BuyPremium = function(player: Player)
 		return ShopService.buyPremium(player)
+	end,
+	UseBoost = function(player: Player)
+		return ShopService.useBoost(player)
+	end,
+	BuyBoost = function(player: Player)
+		return ShopService.buyBoost(player)
 	end,
 	-- Onglet Réglages : valeurs bornées, appliquées par le client, gardées dans la sauvegarde.
 	SaveSettings = function(player: Player, settings: any)

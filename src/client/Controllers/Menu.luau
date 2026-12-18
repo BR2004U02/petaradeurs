@@ -65,6 +65,7 @@ local SOURCE_LABELS = {
 	pass = "Passe de combat",
 	login = "Connexion 7 jours",
 	onboarding = "Offert au premier pas",
+	trousse = "Trousse de l'apprenti",
 }
 
 local profile: any = nil
@@ -164,19 +165,23 @@ local function request(action: string, ...: any)
 	end)
 end
 
-local function priceOf(productId: number): string
-	local price = productPrices[productId]
+local function priceOf(productId: number, isPass: boolean?): string
+	local key = if isPass then -productId else productId -- passes et produits dans le même cache
+	local price = productPrices[key]
 	if price then
 		return "R$ " .. price
 	end
-	if productPrices[productId] == nil then
-		productPrices[productId] = false :: any
+	if productPrices[key] == nil then
+		productPrices[key] = false :: any
 		task.spawn(function()
 			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfo(productId, Enum.InfoType.Product)
+				return MarketplaceService:GetProductInfo(
+					productId,
+					if isPass then Enum.InfoType.GamePass else Enum.InfoType.Product
+				)
 			end)
 			if ok and info and info.PriceInRobux then
-				productPrices[productId] = info.PriceInRobux
+				productPrices[key] = info.PriceInRobux
 				Menu.render()
 			end
 		end)
@@ -1120,11 +1125,11 @@ local function renderBoutique()
 		end
 	end
 
-	-- Packs de Sardines d'or
+	-- Packs de Sardines d'or et offres (Trousse, Café, Carte du Port)
 	fixedText(right, {
 		Position = UDim2.fromOffset(0, 314),
 		Size = UDim2.new(0.5, 0, 0, 20),
-		Text = "Sardines d'or",
+		Text = "Sardines d'or et offres",
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, 16)
 	fixedText(right, {
@@ -1135,48 +1140,158 @@ local function renderBoutique()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = GREY_TEXT,
 	}, 12)
-	local packs = ui.frame(right, {
-		Position = UDim2.fromOffset(3, 338),
-		Size = UDim2.new(1, -6, 1, -340),
-		BackgroundTransparency = 1,
-	})
+	local packs = Instance.new("ScrollingFrame")
+	packs.Name = "Packs"
+	packs.Position = UDim2.fromOffset(0, 336)
+	packs.Size = UDim2.new(1, 0, 1, -336)
+	packs.BackgroundTransparency = 1
+	packs.BorderSizePixel = 0
+	packs.ScrollBarThickness = 6
+	packs.ScrollBarImageColor3 = INK
+	packs.ScrollingDirection = Enum.ScrollingDirection.Y
+	packs.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	packs.CanvasSize = UDim2.new()
+	packs.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	packs.Parent = right
+	local packsPad = Instance.new("UIPadding")
+	packsPad.PaddingTop = UDim.new(0, 3)
+	packsPad.PaddingBottom = UDim.new(0, 3)
+	packsPad.PaddingLeft = UDim.new(0, 3)
+	packsPad.PaddingRight = UDim.new(0, 3)
+	packsPad.Parent = packs
 	local packGrid = Instance.new("UIGridLayout")
 	packGrid.CellSize = UDim2.new(0.5, -4, 0, 40)
 	packGrid.CellPadding = UDim2.fromOffset(8, 8)
 	packGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	packGrid.Parent = packs
-	for i, product in Config.Products do
-		local c = card(packs, { LayoutOrder = i, BackgroundColor3 = Color3.fromRGB(225, 240, 255) })
-		amount(c, product.Sardines, "Sardines", 17, {
-			Position = UDim2.fromOffset(8, 0),
-			Size = UDim2.new(0, 70, 1, 0),
-			HorizontalAlignment = Enum.HorizontalAlignment.Left,
-		})
-		fixedText(c, {
-			Position = UDim2.fromOffset(84, 0),
-			Size = UDim2.new(1, -176, 1, 0),
-			Text = product.Name,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = GREY_TEXT,
-		}, 12)
-		local configured = product.ProductId ~= 0
-		smallButton(
+
+	local BLUE_CARD = Color3.fromRGB(225, 240, 255)
+	local OFFER_CARD = Color3.fromRGB(255, 240, 205)
+	local function buyButton(c: Instance, text: string, color: Color3, onClick: () -> ())
+		smallButton(c, text, color, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -5, 0.5, 0),
+			Size = UDim2.fromOffset(82, 30),
+		}, onClick)
+	end
+	local function robuxButton(c: Instance, id: number, isPass: boolean?)
+		local configured = id ~= 0
+		buyButton(
 			c,
-			if configured then priceOf(product.ProductId) else "Bientôt",
+			if configured then priceOf(id, isPass) else "Bientôt",
 			if configured then GREEN else GREY,
-			{
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -5, 0.5, 0),
-				Size = UDim2.fromOffset(82, 30),
-			},
 			function()
-				if configured then
-					MarketplaceService:PromptProductPurchase(player, product.ProductId)
+				if not configured then
+					showToast("Cette offre arrive bientôt", false)
+				elseif isPass then
+					MarketplaceService:PromptGamePassPurchase(player, id)
 				else
-					showToast("Les packs arrivent bientôt", false)
+					MarketplaceService:PromptProductPurchase(player, id)
 				end
 			end
 		)
+	end
+	-- Carte d'offre : titre, ligne grise (ou minuteur), bouton à droite.
+	local function offerCard(order: number, title: string, sub: string | () -> string): Frame
+		local c = card(packs, { LayoutOrder = order, BackgroundColor3 = OFFER_CARD })
+		fixedText(c, {
+			Position = UDim2.fromOffset(8, 2),
+			Size = UDim2.new(1, -100, 0, 20),
+			Text = title,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 13)
+		local line = fixedText(c, {
+			Position = UDim2.fromOffset(8, 20),
+			Size = UDim2.new(1, -100, 0, 16),
+			Text = "",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = GREY_TEXT,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, 11)
+		if typeof(sub) == "function" then
+			addTimer(line, sub)
+		else
+			line.Text = sub
+		end
+		return c
+	end
+
+	local firstPacks = profile.firstPacks or {}
+	local bought = profile.bought or {}
+	local boosts = profile.boosts or { stock = 0, left = 0 }
+	local passes = profile.passes or {}
+	local order = 0
+	for _, product in Config.Products do
+		order += 1
+		local kind = product.Kind or "Sardines"
+		if kind == "Sardines" then
+			local double = Config.Economy.FirstPurchaseBonus and not firstPacks[product.Key]
+			local c = card(packs, { LayoutOrder = order, BackgroundColor3 = BLUE_CARD })
+			amount(c, if double then product.Sardines * 2 else product.Sardines, "Sardines", 17, {
+				Position = UDim2.fromOffset(8, 0),
+				Size = UDim2.new(0, 70, 1, 0),
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			})
+			fixedText(c, {
+				Position = UDim2.fromOffset(84, 0),
+				Size = UDim2.new(1, -176, 1, 0),
+				Text = if double then "x2 au 1er achat !" else product.Name,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = if double then GREEN_DARK else GREY_TEXT,
+			}, 12)
+			robuxButton(c, product.ProductId)
+		elseif kind == "Trousse" and not (product.OncePerAccount and bought[product.Key]) then
+			local c = offerCard(
+				order - 100, -- l'offre de bienvenue passe en premier
+				product.Name,
+				string.format("%d Sardines + casquette + %d cafés", product.Sardines or 0, product.Boosts or 0)
+			)
+			robuxButton(c, product.ProductId)
+		elseif kind == "Boost" then
+			local c = offerCard(
+				order,
+				product.Name,
+				string.format("XP x%d pendant %d min", Config.Boosts.XpMultiplier, Config.Boosts.Minutes)
+			)
+			robuxButton(c, product.ProductId)
+		end
+	end
+	-- Café payé en Sardines d'or, et réserve de cafés.
+	order += 1
+	local cafe = offerCard(order, "Café en Sardines", "XP x" .. Config.Boosts.XpMultiplier .. " tout de suite")
+	buyButton(cafe, "🐟 " .. Config.Boosts.SardinePrice, YELLOW, function()
+		request("BuyBoost")
+	end)
+	order += 1
+	local boostEnd = profile.boostEnd or 0
+	local reserve = offerCard(order, string.format("Mes cafés : %d", boosts.stock), function()
+		local left = boostEnd - os.clock()
+		if left > 0 then
+			return "En cours : encore " .. Clock.format(left)
+		end
+		return "Aucun café en cours"
+	end)
+	if boosts.stock > 0 then
+		buyButton(reserve, "Boire", GREEN, function()
+			request("UseBoost")
+		end)
+	end
+	for _, pass in Config.GamePasses do
+		order += 1
+		local owned = passes[pass.Key] == true
+		local c = offerCard(
+			order,
+			pass.Name,
+			if owned
+				then "Active à vie ✔"
+				else "+" .. math.floor(pass.CoinBonus * 100 + 0.5) .. " % de Pièces, à vie"
+		)
+		if not owned then
+			robuxButton(c, pass.GamePassId, true)
+		end
 	end
 end
 
@@ -2110,6 +2225,7 @@ function Menu.init()
 	Net.get("Profile").OnClientEvent:Connect(function(newProfile: any)
 		local before = profile
 		profile = newProfile
+		newProfile.boostEnd = os.clock() + (if newProfile.boosts then newProfile.boosts.left else 0)
 		if newProfile.settings then
 			Settings.apply(newProfile.settings)
 		end

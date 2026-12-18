@@ -60,6 +60,9 @@ export type Data = {
 	lock: { job: string, time: number }?,
 	weaponLevels: { [string]: number }, -- niveau 1 à 5 de chaque arme (= sa rareté)
 	weaponSkins: { [string]: string }, -- skin choisi à l'Armurerie, par arme
+	boosts: { stock: number, untilTime: number }, -- cafés en réserve, fin du café en cours (os.time)
+	bought: { [string]: boolean }, -- offres uniques déjà achetées (Trousse de l'apprenti)
+	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
 }
 
 local function defaultData(): Data
@@ -84,6 +87,9 @@ local function defaultData(): Data
 		lock = nil,
 		weaponLevels = {},
 		weaponSkins = {},
+		boosts = { stock = 0, untilTime = 0 },
+		bought = {},
+		firstPacks = {},
 	}
 end
 
@@ -180,6 +186,7 @@ local function studioProfile(): Data
 		unlocks = math.max(unlocks, matches)
 	end
 	data.stats.matches = unlocks
+	data.boosts = { stock = 5, untilTime = 0 } -- de quoi essayer le Café du contremaître
 	-- Tous les cosmétiques du catalogue (boutique, passe, connexion, accueil).
 	for _, item in Catalog.Items do
 		data.owned[item.Id] = true

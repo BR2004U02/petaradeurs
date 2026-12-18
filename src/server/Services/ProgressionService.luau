@@ -99,6 +99,12 @@ ProgressionService.xpBonus = function(_player: Player): (number, string?)
 	return 0, nil
 end
 
+-- Bonus de boutique (fractions d'XP et de Pièces, noms affichés), branché par ShopService :
+-- Café du contremaître et Carte du Port VIP.
+ProgressionService.shopBonus = function(_player: Player): (number, number, { string })
+	return 0, 0, {}
+end
+
 function ProgressionService.matchStarted()
 	tallies = {}
 end
@@ -169,6 +175,16 @@ function ProgressionService.matchEnded(winner: string?, titled: { [string]: numb
 			if bonus > 0 then
 				xp = math.floor(xp * (1 + bonus))
 				table.insert(bonuses, bonusName or ("+" .. math.floor(bonus * 100) .. " % d'XP"))
+			end
+			local shopXp, shopCoins, shopNames = ProgressionService.shopBonus(player)
+			if shopXp > 0 then
+				xp = math.floor(xp * (1 + shopXp))
+			end
+			if shopCoins > 0 then
+				coins = math.floor(coins * (1 + shopCoins))
+			end
+			for _, name in shopNames do
+				table.insert(bonuses, name)
 			end
 
 			local factor = ProgressionService.rewardMultiplier

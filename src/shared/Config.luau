@@ -788,6 +788,21 @@ Config.Economy = {
 		ClassReward = { coins = 300, classXp = 600 },
 	},
 	MaxReceipts = 200, -- reçus d'achat gardés pour ne jamais créditer deux fois
+	FirstPurchaseBonus = true, -- chaque pack de Sardines rapporte le double à son premier achat
+}
+
+-- Café du contremaître : XP de fin de partie multipliée pendant quelques minutes.
+-- S'achète en Robux (produit « Cafe ») ou en Sardines d'or ; la Trousse en donne aussi.
+Config.Boosts = {
+	Minutes = 30,
+	XpMultiplier = 2,
+	SardinePrice = 100,
+}
+
+-- Passes de jeu (achat unique, à vie). GamePassId = 0 : le bouton affiche « Bientôt ».
+-- À créer dans le Creator Dashboard (Monétisation > Passes) au prix indiqué.
+Config.GamePasses = {
+	{ Key = "CarteDuPort", Name = "Carte du Port VIP", Robux = 399, GamePassId = 0, CoinBonus = 0.1 },
 }
 
 -- Saison et passe de combat. À mettre à jour à chaque saison.
@@ -806,10 +821,16 @@ Config.Season = {
 Config.Products = {
 	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
 	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
-	{ Key = "Sardines100", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
-	{ Key = "Sardines550", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
-	{ Key = "Sardines1200", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 3743612161 },
-	{ Key = "Sardines2500", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
+	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte) ou "Boost" (café).
+	-- Les deux derniers produits sont à créer dans le Creator Dashboard (ProductId à remplir).
+	-- stylua: ignore start
+	{ Key = "Sardines100", Kind = "Sardines", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
+	{ Key = "Sardines550", Kind = "Sardines", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
+	{ Key = "Sardines1200", Kind = "Sardines", Name = "Chalutier de sardines", Sardines = 1200, Robux = 500, ProductId = 3743612161 },
+	{ Key = "Sardines2500", Kind = "Sardines", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
+	{ Key = "Trousse", Kind = "Trousse", Name = "Trousse de l'apprenti", Sardines = 400, Item = "CasquetteContremaitre", Boosts = 3, OncePerAccount = true, Robux = 99, ProductId = 0 },
+	{ Key = "Cafe", Kind = "Boost", Name = "Café du contremaître", Sardines = 0, Boosts = 1, Robux = 49, ProductId = 0 },
+	-- stylua: ignore end
 }
 
 ----------------------------------------------------------------------

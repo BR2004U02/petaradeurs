@@ -98,6 +98,13 @@ end
 -- Chargement ---------------------------------------------------------
 local Config = H.load("shared", "Config")
 Config.Products[1].ProductId = 123
+for _, product in Config.Products do
+	if product.Key == "Trousse" then
+		product.ProductId = 456
+	elseif product.Key == "Cafe" then
+		product.ProductId = 789
+	end
+end
 Config.Progression.MinMatchTimeForReward = 0
 local Catalog = H.load("shared", "Catalog")
 local Season = H.load("shared", "Season")
@@ -237,21 +244,21 @@ local receipt = { PlayerId = 1001, ProductId = 123, PurchaseId = "R1" }
 local sardines0 = data.sardines
 local decision = H.services.MarketplaceService.ProcessReceipt(receipt)
 check(decision == Enum.ProductPurchaseDecision.PurchaseGranted, "reçu accordé")
-check(data.sardines == sardines0 + 100, "Sardines créditées")
+check(data.sardines == sardines0 + 200, "Sardines créditées, doublées au premier achat du pack")
 decision = H.services.MarketplaceService.ProcessReceipt(receipt)
 check(
-	decision == Enum.ProductPurchaseDecision.PurchaseGranted and data.sardines == sardines0 + 100,
+	decision == Enum.ProductPurchaseDecision.PurchaseGranted and data.sardines == sardines0 + 200,
 	"reçu crédité une seule fois"
 )
 storeFails = true
 local receipt2 = { PlayerId = 1001, ProductId = 123, PurchaseId = "R2" }
 decision = H.services.MarketplaceService.ProcessReceipt(receipt2)
 check(decision == Enum.ProductPurchaseDecision.NotProcessedYet, "pas accordé si la sauvegarde échoue")
-check(data.sardines == sardines0 + 200, "crédité une fois en mémoire")
+check(data.sardines == sardines0 + 300, "crédité une fois en mémoire, sans bonus la deuxième fois")
 storeFails = false
 decision = H.services.MarketplaceService.ProcessReceipt(receipt2)
 check(
-	decision == Enum.ProductPurchaseDecision.PurchaseGranted and data.sardines == sardines0 + 200,
+	decision == Enum.ProductPurchaseDecision.PurchaseGranted and data.sardines == sardines0 + 300,
 	"accordé au nouvel essai sans double crédit"
 )
 check(storeData["u_1001"].receipts.R2 ~= nil, "reçu sauvegardé")
@@ -260,6 +267,27 @@ check(
 		== Enum.ProductPurchaseDecision.NotProcessedYet,
 	"produit inconnu pas accordé"
 )
+
+-- Trousse de l'apprenti et Café du contremaître
+local sardines1 = data.sardines
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 456, PurchaseId = "T1" })
+check(decision == Enum.ProductPurchaseDecision.PurchaseGranted, "Trousse accordée")
+check(data.sardines == sardines1 + 400, "Trousse : Sardines")
+check(data.owned.CasquetteContremaitre and data.bought.Trousse, "Trousse : casquette et achat unique noté")
+check(data.boosts.stock == 3, "Trousse : 3 cafés en réserve")
+check(not ShopService.boostActive(player), "pas de café en cours")
+local okBoost = ShopService.useBoost(player)
+check(okBoost and ShopService.boostActive(player) and data.boosts.stock == 2, "café bu depuis la réserve")
+local until1 = data.boosts.untilTime
+H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 789, PurchaseId = "C1" })
+check(data.boosts.stock == 2, "café acheté en Robux bu tout de suite")
+check(data.boosts.untilTime == until1 + Config.Boosts.Minutes * 60, "le temps s'ajoute au café en cours")
+local sardines2 = data.sardines
+check(ShopService.buyBoost(player), "café acheté en Sardines")
+check(data.sardines == sardines2 - Config.Boosts.SardinePrice, "café payé en Sardines")
+local xpBonus, coinBonus, names = ProgressionService.shopBonus(player)
+check(xpBonus == Config.Boosts.XpMultiplier - 1 and coinBonus == 0 and #names == 1, "bonus du café en fin de partie")
+data.boosts.untilTime = 0
 
 -- Fin de partie
 ProgressionService.matchStarted()

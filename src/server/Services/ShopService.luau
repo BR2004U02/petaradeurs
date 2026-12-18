@@ -221,6 +221,34 @@ local function pruneReceipts(receipts: { [string]: number })
 	end
 end
 
+-- Ce qu'un produit rapporte, appliqué dans la sauvegarde. Renvoie les Sardines créditées
+-- et le message de remerciement.
+local function grant(d: any, product: any): (number, string)
+	local kind = product.Kind or "Sardines"
+	if kind == "Sardines" then
+		local amount = product.Sardines
+		if Config.Economy.FirstPurchaseBonus and not d.firstPacks[product.Key] then
+			amount *= 2
+		end
+		d.firstPacks[product.Key] = true
+		d.sardines += amount
+		return amount, "Merci ! +" .. amount .. " 🐟 Sardines d'or"
+	end
+	local sardines = product.Sardines or 0
+	d.sardines += sardines
+	d.boosts.stock += product.Boosts or 0
+	if product.Item and Catalog.get(product.Item) then
+		d.owned[product.Item] = true
+	end
+	if product.OncePerAccount then
+		d.bought[product.Key] = true
+	end
+	if kind == "Trousse" then
+		return sardines, "Bienvenue sur le chantier ! Ta Trousse de l'apprenti est dans ton Casier"
+	end
+	return sardines, "Merci ! Le café est servi"
+end
+
 local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	local product = productsById[receipt.ProductId]
@@ -246,14 +274,20 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	if not data.receipts[purchaseId] then
+		local credited, message = 0, ""
 		DataService.update(player, function(d)
-			d.sardines += product.Sardines
+			credited, message = grant(d, product)
 			d.receipts[purchaseId] = os.time()
 			pruneReceipts(d.receipts)
 		end)
 		pendingSave[purchaseId] = true
-		Economy.logGain(player, data, data.coins, data.sardines - product.Sardines, "IAP", tostring(receipt.ProductId))
-		Economy.notify(player, "Merci ! +" .. product.Sardines .. " 🐟 Sardines d'or")
+		if credited > 0 then
+			Economy.logGain(player, data, data.coins, data.sardines - credited, "IAP", tostring(receipt.ProductId))
+		end
+		if product.Kind == "Boost" then
+			ShopService.useBoost(player) -- le café acheté se boit tout de suite (ou s'ajoute au temps restant)
+		end
+		Economy.notify(player, message)
 		ProgressionService.publish(player)
 		Economy.onChanged(player)
 	end
@@ -268,6 +302,101 @@ function ShopService.products()
 	return Config.Products
 end
 
+----------------------------------------------------------------------
+-- Café du contremaître (XP x2 pendant Config.Boosts.Minutes)
+----------------------------------------------------------------------
+function ShopService.boostActive(player: Player): boolean
+	local data = DataService.get(player)
+	return data ~= nil and data.boosts.untilTime > os.time()
+end
+
+-- Boit un café de la réserve : le temps s'ajoute à celui du café en cours.
+function ShopService.useBoost(player: Player): (boolean, string)
+	local data = DataService.get(player)
+	if not data then
+		return false, "Données pas encore chargées"
+	end
+	if data.boosts.stock <= 0 then
+		return false, "Plus de café en réserve"
+	end
+	DataService.update(player, function(d)
+		d.boosts.stock -= 1
+		d.boosts.untilTime = math.max(os.time(), d.boosts.untilTime) + Config.Boosts.Minutes * 60
+	end)
+	Economy.onChanged(player)
+	return true, string.format("Café bu : XP x%d pendant %d min !", Config.Boosts.XpMultiplier, Config.Boosts.Minutes)
+end
+
+-- Achète un café avec des Sardines d'or et le boit.
+function ShopService.buyBoost(player: Player): (boolean, string)
+	local data = DataService.get(player)
+	if not data then
+		return false, "Données pas encore chargées"
+	end
+	if not Economy.spend(player, 0, Config.Boosts.SardinePrice, "Cafe") then
+		return false, "Pas assez de Sardines d'or"
+	end
+	DataService.update(player, function(d)
+		d.boosts.stock += 1
+	end)
+	local ok, message = ShopService.useBoost(player)
+	task.spawn(DataService.saveNow, player)
+	return ok, message
+end
+
+----------------------------------------------------------------------
+-- Passes de jeu (Carte du Port VIP)
+----------------------------------------------------------------------
+local passOwned: { [Player]: { [string]: boolean } } = {}
+
+local function setPass(player: Player, key: string, owned: boolean)
+	passOwned[player] = passOwned[player] or {}
+	passOwned[player][key] = owned
+	player:SetAttribute("Pass_" .. key, owned)
+end
+
+function ShopService.ownsPass(player: Player, key: string): boolean
+	local owned = passOwned[player]
+	return owned ~= nil and owned[key] == true
+end
+
+-- { [Key] = true } des passes possédés, pour le menu.
+function ShopService.passesOf(player: Player): { [string]: boolean }
+	return passOwned[player] or {}
+end
+
+local function checkPasses(player: Player)
+	for _, pass in Config.GamePasses do
+		if player:GetAttribute("StudioTestProfile") then
+			setPass(player, pass.Key, true) -- profil de test : tout est débloqué
+		elseif pass.GamePassId ~= 0 then
+			local ok, owned = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.GamePassId)
+			end)
+			if ok then
+				setPass(player, pass.Key, owned == true)
+			end
+		end
+	end
+	Economy.onChanged(player)
+end
+
+-- Bonus de boutique en fin de partie : café (XP) et Carte du Port (Pièces).
+local function shopBonus(player: Player): (number, number, { string })
+	local xp, coins, names = 0, 0, {}
+	if ShopService.boostActive(player) then
+		xp += Config.Boosts.XpMultiplier - 1
+		table.insert(names, "Café du contremaître : XP x" .. Config.Boosts.XpMultiplier)
+	end
+	for _, pass in Config.GamePasses do
+		if pass.CoinBonus and ShopService.ownsPass(player, pass.Key) then
+			coins += pass.CoinBonus
+			table.insert(names, pass.Name .. " : +" .. math.floor(pass.CoinBonus * 100 + 0.5) .. " % de Pièces")
+		end
+	end
+	return xp, coins, names
+end
+
 function ShopService.init()
 	for _, product in Config.Products do
 		if product.ProductId and product.ProductId ~= 0 then
@@ -275,6 +404,29 @@ function ShopService.init()
 		end
 	end
 	MarketplaceService.ProcessReceipt = processReceipt
+	ProgressionService.shopBonus = shopBonus
+	DataService.Loaded:Connect(function(player: Player)
+		task.spawn(checkPasses, player)
+	end)
+	if MarketplaceService.PromptGamePassPurchaseFinished then
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(
+			function(player: Player, gamePassId: number, purchased: boolean)
+				if not purchased then
+					return
+				end
+				for _, pass in Config.GamePasses do
+					if pass.GamePassId == gamePassId then
+						setPass(player, pass.Key, true)
+						Economy.notify(player, "Merci ! " .. pass.Name .. " activée")
+						Economy.onChanged(player)
+					end
+				end
+			end
+		)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		passOwned[player] = nil
+	end)
 end
 
 return ShopService

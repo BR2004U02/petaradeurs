@@ -5,7 +5,8 @@
 	  restent, pour qu'on reconnaisse toujours la classe de loin) ;
 	- Peinture : couleur et matière de l'arme.
 	Les chapeaux sont faits de blocs en attendant les modèles de la passe artistique.
-	Source : "shop" (boutique), "pass" (passe de combat), "login" (connexion 7 jours).
+	Source : "shop" (boutique), "pass" (passe de combat), "login" (connexion 7 jours),
+	"trousse" (Trousse de l'apprenti).
 ]]
 
 local Config = require(script.Parent.Config)
@@ -252,6 +253,13 @@ hat("ConeChantier", "Cône de chantier", "Rare", "shop", "🚧", {
 	{ size = Vector3.new(0.45, 0.65, 0.65), offset = up(1.6), color = rgb(255, 110, 20), shape = "Cylinder" },
 	{ size = Vector3.new(0.1, 1.9, 1.9), offset = up(0.48), color = rgb(255, 110, 20), shape = "Cylinder" },
 })
+-- Exclusive à la Trousse de l'apprenti (jamais en boutique).
+hat("CasquetteContremaitre", "Casquette du contremaître", "Rare", "trousse", "🧢", {
+	{ size = Vector3.new(1.45, 0.75, 1.45), offset = at(0, 0.5, 0), color = rgb(255, 190, 30), shape = "Ball" },
+	{ size = Vector3.new(1.3, 0.12, 0.95), offset = at(0, 0.4, -0.8), color = rgb(255, 190, 30) },
+	{ size = Vector3.new(0.22, 1.5, 1.5), offset = up(0.38), color = rgb(40, 40, 45), shape = "Cylinder" },
+	{ size = Vector3.new(0.5, 0.3, 0.06), offset = at(0, 0.62, -0.72), color = rgb(250, 250, 250) },
+})
 hat("CasquetteHelice", "Casquette à hélice", "Rare", "shop", "🚁", {
 	{ size = Vector3.new(1.4, 0.8, 1.4), offset = at(0, 0.55, 0), color = rgb(240, 60, 60), shape = "Ball" },
 	{ size = Vector3.new(1.2, 0.12, 0.9), offset = at(0, 0.45, -0.75), color = rgb(60, 120, 240) },
@@ -490,6 +498,7 @@ local DESCRIPTIONS: { [string]: string } = {
 	CasqueScaphandre = "Étanche, lourd, et très élégant.",
 	CouronneCorail = "Remontée du fond du port, perle par perle.",
 	CasqueApprenti = "Le premier casque de toute carrière qui pétarade.",
+	CasquetteContremaitre = "La casquette des apprentis qui ont tout compris dès le premier jour.",
 	BobPecheur = "Porte-bonheur pour la pêche aux sardines.",
 	RougePompier = "Le rouge qui va plus vite.",
 	VertPomme = "Acidulé à souhait.",
