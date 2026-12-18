@@ -411,16 +411,18 @@ data.plans, data.weaponLevels = {}, {}
 data.trees = { prestige = data.prestige, compte = 1, classes = {} }
 data.xp = Progression.totalXpForLevel(10)
 data.classXp = { Bagarreur = Progression.totalClassXpForLevel(4) }
+data.chests = {}
 local coinsT = data.coins
 local notesBefore = #notes
 ArbreService.claim(player)
+check(data.chests.Coffre == 1, "arbre du compte : un Coffre au niveau 10")
 -- Compte niveaux 2 à 10 : 4 x 100 Pièces (2, 4, 6, 8) + 2 x (1 plan, 200 Pièces) (5, 10) ; classe : 150 + 1 plan.
 check(data.coins == coinsT + 400 + 400 + 150, "Pièces des arbres : " .. tostring(data.coins - coinsT))
 check(data.plans[weaponOf .. "_1"] == 3, "plans des arbres pour l'arme de la classe")
 check(#notes - notesBefore == 2, "un message par arbre en rattrapage")
 local summary = ArbreService.summary(data)
 check(summary.compte.level == 10 and summary.compte.next.Level == 12, "prochaine récompense du compte")
-check(summary.classes.Bagarreur.next.Level == 6, "prochaine récompense de classe")
+check(summary.classes.Bagarreur.next.Level == 5, "prochaine récompense de classe (Coffre au niveau 5)")
 coinsT = data.coins
 ArbreService.claim(player)
 check(data.coins == coinsT, "rien en double")
@@ -433,6 +435,7 @@ data.classXp.Bagarreur = Progression.totalClassXpForLevel(8)
 coinsT = data.coins
 ArbreService.claim(player)
 check(data.coins == coinsT + 250 + Config.RewardTrees.MaxedPlanCoins, "arme Légendaire : Pièces à la place du plan")
+check(data.chests.Coffre == 2, "arbre de classe : un Coffre au niveau 5")
 data.plans, data.weaponLevels = {}, {}
 
 -- Coffres : chances, victoire, ouverture, achat (sauf Petit coffre), comptes restreints

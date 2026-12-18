@@ -3,7 +3,8 @@
 	- Compte : une récompense à certains niveaux de compte ; repart à zéro au prestige.
 	- Classe : une récompense à certains niveaux de chaque classe.
 	Les récompenses arrivent toutes seules (au chargement et après chaque partie),
-	rattrapage compris. Les plans vont à l'arme de la classe (ArsenalService).
+	rattrapage compris. Les plans vont à l'arme de la classe (ArsenalService), les
+	coffres (Reward.chests = { [coffre] = nombre }) dans l'Inventaire (ChestService).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,7 @@ local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local ArsenalService = require(script.Parent.ArsenalService)
 local Analytics = require(script.Parent.Analytics)
+local ChestService = require(script.Parent.ChestService)
 
 local ArbreService = {}
 
@@ -28,6 +30,12 @@ end
 local function give(player: Player, className: string, reward: any, title: string)
 	local plain = table.clone(reward)
 	plain.plans = nil
+	plain.chests = nil
+	for chestId, count in reward.chests or {} do
+		for _ = 1, count do
+			ChestService.give(player, chestId, "Arbre")
+		end
+	end
 	local plans = reward.plans or 0
 	if plans > 0 then
 		local weapon = Config.Classes[className].Weapon
@@ -42,14 +50,22 @@ local function give(player: Player, className: string, reward: any, title: strin
 end
 
 -- Additionne les récompenses des niveaux (from, to] d'un arbre (un seul message en rattrapage).
-local function gather(tree: { any }, from: number, to: number): { [string]: number }?
-	local total: { [string]: number } = {}
+local function gather(tree: { any }, from: number, to: number): { [string]: any }?
+	local total: { [string]: any } = {}
 	local any = false
 	for _, node in tree do
 		if node.Level > from and node.Level <= to then
 			any = true
 			for key, value in node.Reward do
-				total[key] = (total[key] or 0) + value
+				if key == "chests" then
+					local chests = (total.chests or {}) :: any
+					for chestId, count in value do
+						chests[chestId] = (chests[chestId] or 0) + count
+					end
+					total.chests = chests
+				else
+					total[key] = (total[key] or 0) + value
+				end
 			end
 		end
 	end

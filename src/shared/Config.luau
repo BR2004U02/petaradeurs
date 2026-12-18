@@ -427,12 +427,22 @@ Config.DefaultWeaponRarity = "Commun"
 local function accountTree()
 	local tree = {}
 	for level = 2, 100 do
+		local reward
 		if level % 25 == 0 then
-			table.insert(tree, { Level = level, Reward = { plans = 1, coins = 300, sardines = 50 } })
+			reward = { plans = 1, coins = 300, sardines = 50 }
 		elseif level % 5 == 0 then
-			table.insert(tree, { Level = level, Reward = { plans = 1, coins = 200 } })
+			reward = { plans = 1, coins = 200 }
 		elseif level % 2 == 0 then
-			table.insert(tree, { Level = level, Reward = { coins = 100 } })
+			reward = { coins = 100 }
+		end
+		-- Coffres : un Coffre tous les 10 niveaux, un Coffre aux trésors aux niveaux 50 et 100.
+		if level % 50 == 0 then
+			reward.chests = { Tresor = 1 }
+		elseif level % 10 == 0 then
+			reward.chests = { Coffre = 1 }
+		end
+		if reward then
+			table.insert(tree, { Level = level, Reward = reward })
 		end
 	end
 	return tree
@@ -442,14 +452,16 @@ Config.RewardTrees = {
 	Classe = {
 		{ Level = 2, Reward = { coins = 150 } },
 		{ Level = 4, Reward = { plans = 1 } },
+		{ Level = 5, Reward = { chests = { Coffre = 1 } } },
 		{ Level = 6, Reward = { coins = 250 } },
 		{ Level = 8, Reward = { plans = 1 } },
-		{ Level = 10, Reward = { plans = 1, sardines = 50 } },
+		{ Level = 10, Reward = { plans = 1, sardines = 50, chests = { Tresor = 1 } } },
 		{ Level = 12, Reward = { coins = 400 } },
 		{ Level = 14, Reward = { plans = 1 } },
+		{ Level = 15, Reward = { chests = { Coffre = 1 } } },
 		{ Level = 16, Reward = { coins = 600 } },
 		{ Level = 18, Reward = { plans = 1 } },
-		{ Level = 20, Reward = { plans = 2, sardines = 100 } },
+		{ Level = 20, Reward = { plans = 2, sardines = 100, chests = { Royal = 1 } } },
 	},
 	MaxedPlanCoins = 150, -- Pièces données à la place d'un plan pour une arme déjà Légendaire
 }
