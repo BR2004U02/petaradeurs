@@ -106,16 +106,25 @@ function ContentService.init()
 		warn("[Contenu] DataStore indisponible, valeurs du code :", store)
 	end
 
-	pcall(function()
-		MessagingService:SubscribeAsync(Config.Atelier.Topic, function(message)
-			local data = message.Data
-			local urgent = type(data) == "table" and data.urgent == true
-			task.spawn(function()
-				check()
-				tryApplyPending(urgent)
+	-- Abonnement en tâche à part : dans Studio (lieu non publié), SubscribeAsync peut
+	-- attendre indéfiniment et bloquait tout le démarrage du serveur.
+	if bank then
+		task.spawn(function()
+			local subscribed, err = pcall(function()
+				MessagingService:SubscribeAsync(Config.Atelier.Topic, function(message)
+					local data = message.Data
+					local urgent = type(data) == "table" and data.urgent == true
+					task.spawn(function()
+						check()
+						tryApplyPending(urgent)
+					end)
+				end)
 			end)
+			if not subscribed then
+				warn("[Contenu] avis de l'Atelier indisponibles :", err)
+			end
 		end)
-	end)
+	end
 
 	-- Fin de manche : la version en attente s'applique ; relecture de secours.
 	Net.gameState():GetAttributeChangedSignal("Phase"):Connect(function()
