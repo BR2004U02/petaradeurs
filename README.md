@@ -156,10 +156,17 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   rapporte un coffre (50 / 25 / 5 / 0,1 %) ; les trois derniers s'achètent aussi en
   Sardines (100, 250, 600). La fenêtre du coffre affiche toutes les chances avant
   l'achat ; achat refusé aux comptes restreints (`Config.Chests`, `ChestService`).
-  **Phase d'essai (18 déc., BRU)** : les 4 coffres sont gratuits en boutique et
-  donnent 1, 10, 100 et 1 000 Pièces. Ils vont dans l'onglet **📦 Inventaire** du menu,
-  d'où on les ouvre avec une animation façon Clash Royale (`ChestOpening.luau` : chute,
-  tremblement, couvercle qui saute, pièce qui sort, compteur).
+  **Phase d'essai (18 déc., BRU)** : les 4 coffres sont gratuits dans la section
+  **🎁 Coffres** de la boutique (l'autre section : ✨ Cosmétiques) et donnent 1, 10, 100
+  et 1 000 Pièces. Ils vont dans l'onglet **📦 Inventaire** du menu, d'où on les ouvre
+  avec une animation façon Clash Royale (`ChestOpening.luau` : chute, tremblement,
+  couvercle qui saute, rayons et étincelles de la couleur de rareté, bandeau ÉPIQUE /
+  LÉGENDAIRE, écran qui tremble, pièce qui sort, carte du gain).
+  Modèles : `src/shared/ChestModels.luau` (style de plus en plus riche du Petit coffre au
+  Trésor royal). Images 2D rendues depuis ces modèles : `art/coffres/` (refaire avec
+  `lune run tools/export_coffres.luau > c.json` puis `python3 tools/coffres_images.py c.json art/coffres`).
+  Une fois importées dans Roblox, leur ID va dans `Config.Chests.Types.<Coffre>.Image`
+  (sinon la boutique et l'Inventaire montrent l'aperçu 3D).
 - **Boutique** : 6 objets du jour (les mêmes pour tous, changent à minuit UTC),
   la **Vedette de la semaine** à -20 % (change le lundi), et les packs de
   **Sardines d'or** (produits développeur, doublés au premier achat de chaque pack).

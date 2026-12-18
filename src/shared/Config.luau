@@ -470,17 +470,20 @@ Config.Chests = {
 	-- et se prend GRATUITEMENT en boutique (Sardines = 0) ; il va dans l'Inventaire du menu.
 	-- Contenu prévu ensuite (rapport) : Pièces, XP de passe, plans, cosmétique, Sardines ;
 	-- prix prévus 100 / 250 / 600 Sardines, le Petit coffre ne se vend pas (Sardines = nil).
+	-- Image : ID de l'image 2D (« rbxassetid://… ») une fois importée dans Roblox (images dans
+	-- art/coffres, rendues par tools/coffres_images.py) ; vide = aperçu 3D à la place.
+	-- Rarity : couleur et effets de l'ouverture (rayons, étincelles, bandeau).
 	Types = {
-		Petit = { Name = "Petit coffre", Sardines = 0, Drops = 1, Color = Color3.fromRGB(190, 140, 90), Loot = {
+		Petit = { Name = "Petit coffre", Rarity = "Commun", Image = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(190, 140, 90), Loot = {
 			{ Kind = "coins", Min = 1, Max = 1, Weight = 1 },
 		} },
-		Coffre = { Name = "Coffre", Sardines = 0, Drops = 1, Color = Color3.fromRGB(70, 150, 255), Loot = {
+		Coffre = { Name = "Coffre", Rarity = "Rare", Image = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(70, 150, 255), Loot = {
 			{ Kind = "coins", Min = 10, Max = 10, Weight = 1 },
 		} },
-		Tresor = { Name = "Coffre aux trésors", Sardines = 0, Drops = 1, Color = Color3.fromRGB(180, 90, 240), Loot = {
+		Tresor = { Name = "Coffre aux trésors", Rarity = "Epique", Image = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(180, 90, 240), Loot = {
 			{ Kind = "coins", Min = 100, Max = 100, Weight = 1 },
 		} },
-		Royal = { Name = "Trésor royal", Sardines = 0, Drops = 1, Color = Color3.fromRGB(255, 170, 30), Loot = {
+		Royal = { Name = "Trésor royal", Rarity = "Legendaire", Image = "", Sardines = 0, Drops = 1, Color = Color3.fromRGB(255, 170, 30), Loot = {
 			{ Kind = "coins", Min = 1000, Max = 1000, Weight = 1 },
 		} },
 	},

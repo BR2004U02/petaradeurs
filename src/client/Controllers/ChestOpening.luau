@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local Net = require(Shared.Net)
+local ChestModels = require(Shared.ChestModels)
 
 local ChestOpening = {}
 
@@ -38,56 +39,48 @@ local OPEN_ANGLE = math.rad(115)
 ----------------------------------------------------------------------
 -- Modèle 3D du coffre : socle, couvercle articulé (charnière à l'arrière), ferrures dorées
 ----------------------------------------------------------------------
-local HINGE = CFrame.new(0, 2.2, -1.4) -- arête arrière du haut du socle
-
-local function part(model: Model, name: string, size: Vector3, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CastShadow = false
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = model
-	return p
-end
-
 export type Chest = {
 	model: Model,
+	size: Vector3, -- largeur, hauteur, profondeur (cadrage de la caméra)
+	hinge: CFrame, -- charnière du couvercle, dans le repère du coffre
 	base: { { part: BasePart, offset: CFrame } }, -- position dans le repère du coffre
 	lid: { { part: BasePart, offset: CFrame } }, -- position dans le repère de la charnière
 }
 
+local MATERIALS = {
+	Wood = Enum.Material.SmoothPlastic, -- rendu cartoon : couleurs à plat
+	Metal = Enum.Material.SmoothPlastic,
+	Neon = Enum.Material.Neon,
+	SmoothPlastic = Enum.Material.SmoothPlastic,
+}
+
+-- Construit le coffre à partir de sa forme (Shared.ChestModels).
 function ChestOpening.buildChest(chestId: string): Chest
-	local def = Config.Chests.Types[chestId] or Config.Chests.Types[Config.Chests.Order[1]]
+	local shape = ChestModels.build(chestId)
 	local model = Instance.new("Model")
 	model.Name = "Coffre_" .. chestId
-	local chest: Chest = { model = model, base = {}, lid = {} }
-	local function add(list, p: BasePart, offset: CFrame)
-		table.insert(list, { part = p, offset = offset })
-	end
-	local wood = def.Color
-	-- Socle
-	add(chest.base, part(model, "Socle", Vector3.new(4, 2.2, 2.8), wood), CFrame.new(0, 1.1, 0))
-	add(chest.base, part(model, "Pied", Vector3.new(4.15, 0.3, 2.95), GOLD_DARK), CFrame.new(0, 0.15, 0))
-	for _, x in { -1.45, 1.45 } do
-		add(chest.base, part(model, "Ferrure", Vector3.new(0.35, 2.25, 2.9), GOLD), CFrame.new(x, 1.12, 0))
-	end
-	-- Couvercle (repère : charnière)
-	add(chest.lid, part(model, "Couvercle", Vector3.new(4, 1, 2.8), wood), CFrame.new(0, 0.5, 1.4))
-	add(chest.lid, part(model, "Bordure", Vector3.new(4.15, 0.25, 2.95), GOLD_DARK), CFrame.new(0, 0.12, 1.4))
-	for _, x in { -1.45, 1.45 } do
-		add(chest.lid, part(model, "Ferrure", Vector3.new(0.35, 1.05, 2.9), GOLD), CFrame.new(x, 0.52, 1.4))
-	end
-	add(chest.lid, part(model, "Serrure", Vector3.new(0.75, 0.8, 0.25), GOLD), CFrame.new(0, 0.05, 2.88))
-	-- Les plus beaux coffres ont une gemme sur le couvercle.
-	if def.Drops >= 3 or chestId == "Tresor" or chestId == "Royal" then
-		local gem = part(model, "Gemme", Vector3.new(0.6, 0.6, 0.6), Color3.fromRGB(120, 230, 255))
-		gem.Material = Enum.Material.Neon
-		add(chest.lid, gem, CFrame.new(0, 1.05, 1.4) * CFrame.Angles(0, math.rad(45), math.rad(45)))
+	local chest: Chest = {
+		model = model,
+		size = Vector3.new(shape.width, shape.height, shape.depth),
+		hinge = shape.hinge,
+		base = {},
+		lid = {},
+	}
+	for _, piece in shape.pieces do
+		local p = Instance.new("Part")
+		p.Name = piece.name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CastShadow = false
+		p.Shape = (Enum.PartType :: any)[piece.shape]
+		p.Size = piece.size
+		p.Color = piece.color
+		p.Material = MATERIALS[piece.material] or Enum.Material.SmoothPlastic
+		p.Reflectance = if piece.material == "Metal" then 0.12 else 0
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+		table.insert(if piece.group == "lid" then chest.lid else chest.base, { part = p, offset = piece.cf })
 	end
 	return chest
 end
@@ -97,7 +90,7 @@ function ChestOpening.pose(chest: Chest, rootCF: CFrame, angle: number)
 	for _, e in chest.base do
 		e.part.CFrame = rootCF * e.offset
 	end
-	local hinge = rootCF * HINGE * CFrame.Angles(-angle, 0, 0)
+	local hinge = rootCF * chest.hinge * CFrame.Angles(-angle, 0, 0)
 	for _, e in chest.lid do
 		e.part.CFrame = hinge * e.offset
 	end
@@ -120,14 +113,39 @@ local function viewport(parent: Instance, props: { [string]: any }): (ViewportFr
 	return vp, camera
 end
 
--- Aperçu fixe d'un coffre (cartes de l'Inventaire).
+-- Caméra qui cadre le coffre en entier (de trois quarts, un peu au-dessus).
+local function frame(camera: Camera, chest: Chest, zoom: number)
+	local size = chest.size
+	local radius = math.max(size.X, size.Y * 1.2) * zoom
+	local target = Vector3.new(0, size.Y * 0.45, 0)
+	camera.CFrame = CFrame.lookAt(target + Vector3.new(radius * 0.55, radius * 0.6, radius * 1.85), target)
+end
+
+-- Aperçu fixe d'un coffre en 3D.
 function ChestOpening.mountPreview(parent: Instance, chestId: string): ViewportFrame
 	local vp, camera = viewport(parent, { Name = "Apercu", Size = UDim2.fromScale(1, 1) })
 	local chest = ChestOpening.buildChest(chestId)
-	ChestOpening.pose(chest, CFrame.Angles(0, math.rad(-25), 0), 0)
+	ChestOpening.pose(chest, CFrame.new(), 0)
 	chest.model.Parent = vp
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 4.6, 8.6), Vector3.new(0, 1.5, 0))
+	frame(camera, chest, 1)
 	return vp
+end
+
+-- Vignette d'un coffre (boutique, Inventaire) : son image 2D si elle est importée
+-- (Config.Chests.Types.<Coffre>.Image), sinon l'aperçu 3D.
+function ChestOpening.mountIcon(parent: Instance, chestId: string): GuiObject
+	local def = Config.Chests.Types[chestId]
+	if def and def.Image and def.Image ~= "" then
+		local img = Instance.new("ImageLabel")
+		img.Name = "Apercu"
+		img.Size = UDim2.fromScale(1, 1)
+		img.BackgroundTransparency = 1
+		img.Image = def.Image
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Parent = parent
+		return img
+	end
+	return ChestOpening.mountPreview(parent, chestId)
 end
 
 ----------------------------------------------------------------------
@@ -203,6 +221,9 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		return
 	end
 	local parent = playerGui or Players.LocalPlayer:WaitForChild("PlayerGui")
+	local rarity = def.Rarity or "Commun"
+	local rarityColor = Catalog.RarityColors[rarity] or WHITE
+	local rank = ({ Commun = 1, PeuCommun = 1, Rare = 2, Epique = 3, Legendaire = 4 })[rarity] or 1
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "OuvertureCoffre"
 	gui.ResetOnSpawn = false
@@ -240,7 +261,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
 	glow.Position = center
 	glow.Size = UDim2.fromOffset(0, 0)
-	glow.BackgroundColor3 = def.Color:Lerp(WHITE, 0.55)
+	glow.BackgroundColor3 = rarityColor:Lerp(WHITE, 0.45)
 	glow.BackgroundTransparency = 1
 	glow.BorderSizePixel = 0
 	glow.Parent = gui
@@ -255,18 +276,57 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	rays.BackgroundTransparency = 1
 	rays.Parent = gui
 	local rayList = {}
-	for i = 1, 10 do
+	for i = 1, 4 + 3 * rank do
 		local ray = Instance.new("Frame")
 		ray.AnchorPoint = Vector2.new(0.5, 0.5)
 		ray.Position = UDim2.fromScale(0.5, 0.5)
 		ray.Size = UDim2.fromOffset(26, 0)
-		ray.Rotation = i * 18
-		ray.BackgroundColor3 = GOLD:Lerp(WHITE, 0.4)
+		ray.Rotation = i * 180 / (4 + 3 * rank)
+		ray.BackgroundColor3 = rarityColor:Lerp(WHITE, 0.35)
 		ray.BackgroundTransparency = 1
 		ray.BorderSizePixel = 0
 		ray.Parent = rays
 		table.insert(rayList, ray)
 	end
+
+	-- Étincelles qui jaillissent à l'ouverture (plus nombreuses selon la rareté).
+	local sparks = {}
+	local seed = Random.new(#chestId * 7919)
+	for i = 1, 4 + 6 * rank do
+		local spark = Instance.new("TextLabel")
+		spark.Name = "Etincelle"
+		spark.AnchorPoint = Vector2.new(0.5, 0.5)
+		spark.BackgroundTransparency = 1
+		spark.Text = "✦"
+		spark.Font = Enum.Font.GothamBold
+		spark.TextSize = 18 + seed:NextInteger(0, 18)
+		spark.TextColor3 = if i % 3 == 0 then WHITE else rarityColor:Lerp(WHITE, 0.3)
+		spark.TextTransparency = 1
+		spark.ZIndex = 3
+		spark.Parent = gui
+		table.insert(sparks, {
+			label = spark,
+			angle = seed:NextNumber(0, math.pi * 2),
+			speed = seed:NextNumber(220, 420),
+			delay = seed:NextNumber(0, 0.25),
+		})
+	end
+	-- Bandeau de rareté (Épique, Légendaire).
+	local banner = Instance.new("TextLabel")
+	banner.Name = "Rarete"
+	banner.AnchorPoint = Vector2.new(0.5, 0.5)
+	banner.Position = UDim2.fromScale(0.5, 0.17)
+	banner.Size = UDim2.fromOffset(520, 60)
+	banner.BackgroundTransparency = 1
+	banner.Font = Enum.Font.FredokaOne
+	banner.TextSize = 52
+	banner.TextColor3 = rarityColor
+	banner.TextStrokeTransparency = 0
+	banner.Text = ({ Epique = "ÉPIQUE !", Legendaire = "LÉGENDAIRE !" })[rarity] or ""
+	banner.TextTransparency = 1
+	banner.TextStrokeTransparency = 1
+	banner.ZIndex = 4
+	banner.Parent = gui
 
 	local vp, camera = viewport(gui, {
 		Name = "Scene",
@@ -274,9 +334,10 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		Position = center,
 		Size = UDim2.fromOffset(460, 460),
 	})
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 5.2, 10.5), Vector3.new(0, 2.2, 0))
 	local chest = ChestOpening.buildChest(chestId)
 	chest.model.Parent = vp
+	frame(camera, chest, 1.25)
+	local top = chest.size.Y * 0.75 -- hauteur d'où sort le gain
 	-- L'objet qui sort : une pièce d'or (Pièces) ou une étoile dorée (autre gain).
 	local coins = result.coins or 0
 	local prize = Instance.new("Part")
@@ -312,7 +373,8 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	cardCorner.Parent = cardFrame
 	local cardStroke = Instance.new("UIStroke")
 	cardStroke.Thickness = 3
-	cardStroke.Color = INK
+	cardStroke.Color = rarityColor:Lerp(INK, 0.25)
+	cardStroke.Thickness = 2 + rank
 	cardStroke.Parent = cardFrame
 	local amountLabel = Instance.new("TextLabel")
 	amountLabel.Name = "Montant"
@@ -325,6 +387,21 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	amountLabel.Text = if coins > 0 then "+0 💰" else ""
 	amountLabel.Parent = cardFrame
 	local lines = extraLines(result)
+	local rarityLine = Instance.new("TextLabel")
+	rarityLine.Name = "RareteGain"
+	rarityLine.AnchorPoint = Vector2.new(0.5, 0.5)
+	rarityLine.Position = UDim2.fromScale(0.5, 0)
+	rarityLine.Size = UDim2.fromOffset(160, 26)
+	rarityLine.BackgroundColor3 = rarityColor
+	rarityLine.Font = Enum.Font.FredokaOne
+	rarityLine.TextSize = 18
+	rarityLine.TextColor3 = WHITE
+	rarityLine.TextStrokeTransparency = 0.3
+	rarityLine.Text = Catalog.RarityNames[rarity] or rarity
+	rarityLine.Parent = cardFrame
+	local rarityCorner = Instance.new("UICorner")
+	rarityCorner.CornerRadius = UDim.new(0, 8)
+	rarityCorner.Parent = rarityLine
 	local extra = Instance.new("TextLabel")
 	extra.Name = "Autres"
 	extra.Position = UDim2.fromOffset(10, if coins > 0 then 58 else 14)
@@ -383,6 +460,26 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		end
 		ChestOpening.pose(chest, root, angle)
 		vp.Size = UDim2.fromOffset(460, 460 * squash)
+		-- Les coffres les plus rares secouent l'écran à l'ouverture.
+		local quake = if rank >= 3 and t > T_SHAKE and t < T_OPEN + 0.3 then (rank - 2) * 6 else 0
+		vp.Position = center + UDim2.fromOffset(math.sin(t * 61) * quake, math.cos(t * 47) * quake)
+		-- Étincelles
+		for _, sp in sparks do
+			local life = t - T_OPEN + 0.1 - sp.delay
+			if life > 0 and life < 1.1 then
+				local dist = sp.speed * life * (1 - life * 0.35)
+				sp.label.Position = center + UDim2.fromOffset(math.cos(sp.angle) * dist, math.sin(sp.angle) * dist - 40)
+				sp.label.TextTransparency = clamp01((life - 0.6) / 0.5)
+				sp.label.Rotation = life * 220
+			else
+				sp.label.TextTransparency = 1
+			end
+		end
+		-- Bandeau de rareté qui grossit
+		local pop = clamp01((t - T_OPEN) / 0.3)
+		banner.TextTransparency = if pop > 0 then 0 else 1
+		banner.TextStrokeTransparency = if pop > 0 then 0 else 1
+		banner.TextSize = 52 * (0.4 + 0.6 * easeOutBack(pop))
 		-- Lumière : éclair à l'ouverture, puis halo qui reste
 		local burst = clamp01((t - T_SHAKE) / 0.35)
 		glow.Size = UDim2.fromOffset(520 * burst, 520 * burst)
@@ -395,7 +492,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		-- 4. L'objet sort du coffre en tournant
 		local rise = clamp01((t - T_OPEN + 0.15) / (T_RISE - T_OPEN))
 		local visible = t > T_OPEN - 0.15
-		local py = 1.6 + 3.6 * easeOutBack(rise)
+		local py = top * 0.6 + (top + 1.8) * easeOutBack(rise)
 		local spin = t * 6
 		local prizeCF = CFrame.new(0, py, 0.4) * CFrame.Angles(0, spin, 0)
 		if coins > 0 then

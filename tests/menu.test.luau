@@ -140,7 +140,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, missions = function() renderMissions() end, inventaire = function() renderInventaire() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end, chest = function(id) chestOpen = id end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, missions = function() renderMissions() end, inventaire = function() renderInventaire() end, shop = function(section) shopSection = section renderShop() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end, chest = function(id) chestOpen = id end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -225,14 +225,25 @@ check(giftBox ~= nil and giftBox:FindFirstChild("Joueur_2", true) ~= nil, "fenê
 others = { me }
 run("Boutique cadeau seul sur le serveur", Menu._t.boutique)
 Menu._t.gift(false, nil)
+-- Boutique en deux sections : Cosmétiques et Coffres
+local shopCos = run("Boutique section Cosmétiques", function()
+	Menu._t.shop("Cosmetiques")
+end)
+check(shopCos:FindFirstChild("Section_Coffres") ~= nil, "bouton de la section Coffres")
+local shopCh = run("Boutique section Coffres", function()
+	Menu._t.shop("Coffres")
+end)
+local chestGrid = shopCh:FindFirstChild("Coffres", true)
+check(chestGrid ~= nil and chestGrid:FindFirstChild("Royal") ~= nil, "carte du Trésor royal en boutique")
+check(chestGrid and chestGrid.Royal:FindFirstChild("Prendre") ~= nil, "bouton pour prendre le coffre")
 -- Coffres : cartes, fenêtre des chances (avec et sans coffre en réserve, Petit coffre sans prix)
 profile.chests = { Coffre = 2 }
-local chestScreen = run("Boutique coffres", Menu._t.boutique)
-check(chestScreen:FindFirstChild("Coffre_Royal", true) ~= nil, "carte du Trésor royal")
 for _, id in { "Petit", "Coffre", "Royal" } do
 	Menu._t.chest(id)
-	local screen = run("Fenêtre " .. id, Menu._t.boutique)
-	local box = screen:FindFirstChild("FenetreCoffre")
+	local screen = run("Fenêtre " .. id, function()
+		Menu._t.shop("Coffres")
+	end)
+	local box = screen:FindFirstChild("FenetreCoffre", true)
 	check(box ~= nil, id .. " : fenêtre ouverte")
 	if box then
 		local price = H.load("shared", "Config").Chests.Types[id].Sardines or 0
@@ -268,9 +279,9 @@ if cur then
 	check(amountText == "+1 000 💰", "compteur final : " .. amountText)
 	check(gui:FindFirstChild("Autres", true).Text:find("plan") ~= nil, "autres gains affichés")
 	local scene = gui:FindFirstChild("Scene")
-	local lid = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Couvercle")
+	local lid = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Couronne")
 	local socle = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Socle")
-	check(lid.CFrame.Position.Y > socle.CFrame.Position.Y + 1.5, "couvercle ouvert")
+	check(lid.CFrame.Position.Z < -0.5 and socle ~= nil, "couvercle ouvert (couronne basculée en arrière)")
 	check(gui:FindFirstChild("Gain", true).Transparency == 0, "la pièce est sortie")
 	ChestOpening.close()
 	check(screen:FindFirstChild("OuvertureCoffre") == nil, "fermée")

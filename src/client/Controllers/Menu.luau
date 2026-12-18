@@ -90,6 +90,7 @@ local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par 
 local armureriePaint: { [string]: string } = {} -- Armurerie : coloris montré, par classe ("" = d'origine)
 local armurerieFocus = "Skin" -- Armurerie : la fiche montre le skin ou le coloris choisi
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
+local shopSection = "Cosmetiques" -- Boutique : section « Cosmetiques » ou « Coffres »
 local giftOpen = false -- Boutique : fenêtre « Offrir » ouverte
 local chestOpen: string? = nil -- Boutique : coffre dont la fenêtre (chances, ouvrir, acheter) est ouverte
 local giftTarget: number? = nil -- Boutique : UserId de l'ami choisi pour le cadeau
@@ -743,6 +744,7 @@ local function renderCasier()
 		smallButton(detail, "Voir en boutique", YELLOW, cta, function()
 			shopPick = item.Id
 			currentTab = "Boutique"
+			shopSection = "Cosmetiques"
 			Menu.render()
 		end)
 	else
@@ -1119,6 +1121,8 @@ local function renderArmurerie()
 			smallButton(detail, "Voir en boutique", YELLOW, cta, function()
 				shopPick = item.Id
 				currentTab = "Boutique"
+				shopSection = "Cosmetiques"
+				shopSection = "Cosmetiques"
 				Menu.render()
 			end)
 		else
@@ -1581,7 +1585,7 @@ local function renderInventaire()
 			BackgroundColor3 = tint(def.Color, 0.6),
 		})
 		ui.corner(stage, 8)
-		ChestOpening.mountPreview(stage, chestId)
+		ChestOpening.mountIcon(stage, chestId)
 		fixedText(c, {
 			Position = UDim2.fromOffset(6, 142),
 			Size = UDim2.new(1, -12, 0, 22),
@@ -1989,36 +1993,128 @@ local function renderBoutique()
 			)
 		end
 	end
-	-- Coffres (en tête de liste) : gratuits pendant les essais, ils vont dans l'Inventaire ;
-	-- payants plus tard (fenêtre des chances avant l'achat).
+	if giftOpen then
+		renderGift(item, isFeatured)
+	end
+end
+
+-- Boutique, section Coffres : une grande carte par coffre (image, rareté, contenu,
+-- chances de victoire) et le bouton pour le prendre (gratuit pendant les essais).
+local function renderShopChests()
+	local grid = ui.frame(content, {
+		Name = "Coffres",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	})
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.Parent = grid
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.25, -12, 1, -12)
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
 	local chests = profile.chests or {}
 	for i, chestId in Config.Chests.Order do
 		local def = Config.Chests.Types[chestId]
+		local rarityColor = Catalog.RarityColors[def.Rarity] or GREY
+		local c = card(grid, { LayoutOrder = i, BackgroundColor3 = WHITE })
+		c.Name = chestId
+		setRing(c, rarityColor, 3)
+		local stage = ui.frame(c, {
+			Position = UDim2.fromOffset(8, 8),
+			Size = UDim2.new(1, -16, 0, 170),
+			BackgroundColor3 = tint(rarityColor, 0.75),
+		})
+		ui.corner(stage, 8)
+		ChestOpening.mountIcon(stage, chestId)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 182),
+			Size = UDim2.new(1, -12, 0, 22),
+			Text = def.Name,
+		}, 17)
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 204),
+			Size = UDim2.new(1, -12, 0, 16),
+			Text = Catalog.RarityNames[def.Rarity] or "",
+			TextColor3 = rarityInk({ Rarity = def.Rarity }),
+		}, 13)
+		local loot = def.Loot[1]
+		fixedText(c, {
+			Position = UDim2.fromOffset(6, 222),
+			Size = UDim2.new(1, -12, 0, 34),
+			Text = if #def.Loot == 1
+					and loot.Kind == "coins"
+					and loot.Min == loot.Max
+				then string.format("Contient %d 💰", loot.Min)
+				else string.format("%d tirages", def.Drops),
+			TextColor3 = GREY_TEXT,
+		}, 13)
 		local stock = chests[chestId] or 0
-		local c = offerCard(
-			i - 300,
-			if stock > 0 then string.format("%s · %d en réserve", def.Name, stock) else def.Name,
-			def.Drops
-				.. " tirages · "
-				.. (math.floor(Config.Chests.WinDrop[chestId] * 1000 + 0.5) / 10)
-				.. " % par victoire"
-		)
-		c.Name = "Coffre_" .. chestId
-		if def.Sardines == 0 then
-			buyButton(c, "Gratuit", GREEN, function()
+		if stock > 0 then
+			fixedText(c, {
+				Position = UDim2.fromOffset(6, 256),
+				Size = UDim2.new(1, -12, 0, 16),
+				Text = string.format("Dans ton inventaire : %d", stock),
+				TextColor3 = GREEN_DARK,
+			}, 12)
+		end
+		local cta = {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -24, 0, 40),
+		}
+		local price = def.Sardines
+		if price == 0 then
+			local b = smallButton(c, "Gratuit", GREEN, cta, function()
 				request("BuyChest", chestId)
 			end)
-		else
-			buyButton(c, "Voir", YELLOW, function()
-				chestOpen = chestId
+			b.Name = "Prendre"
+		elseif price and not player:GetAttribute("CoffresPayantsInterdits") then
+			local b = priceButton(c, price, "Sardines", cta, function()
+				chestOpen = chestId -- chances affichées avant tout achat
 				Menu.render()
+			end)
+			b.Name = "Prendre"
+		else
+			smallButton(c, "En jouant seulement", Color3.fromRGB(225, 220, 210), cta, function()
+				showToast("Gagne ce coffre en remportant des parties", false)
 			end)
 		end
 	end
-	if giftOpen then
-		renderGift(item, isFeatured)
-	elseif chestOpen and Config.Chests.Types[chestOpen] then
+	if chestOpen and Config.Chests.Types[chestOpen] then
 		renderChest(chestOpen)
+	end
+end
+
+-- Onglet Boutique : deux sections, Cosmétiques et Coffres.
+local function renderShop()
+	local outer = content
+	for i, entry in { { "Cosmetiques", "✨ Cosmétiques" }, { "Coffres", "🎁 Coffres" } } do
+		local id, text = entry[1], entry[2]
+		local b = smallButton(outer, text, if shopSection == id then YELLOW else WHITE, {
+			Position = UDim2.fromOffset(3 + (i - 1) * 156, 0),
+			Size = UDim2.fromOffset(150, 32),
+		}, function()
+			shopSection = id
+			chestOpen = nil
+			giftOpen = false
+			Menu.render()
+		end)
+		b.Name = "Section_" .. id
+	end
+	local inner = ui.frame(outer, {
+		Name = "Section",
+		Position = UDim2.fromOffset(0, 38),
+		Size = UDim2.new(1, 0, 1, -38),
+		BackgroundTransparency = 1,
+	})
+	content = inner
+	local ok, err = pcall(if shopSection == "Coffres" then renderShopChests else renderBoutique)
+	content = outer
+	if not ok then
+		error(err, 0)
 	end
 end
 
@@ -2810,7 +2906,7 @@ local RENDERERS = {
 	Casier = renderCasier,
 	Armurerie = renderArmurerie,
 	Inventaire = renderInventaire,
-	Boutique = renderBoutique,
+	Boutique = renderShop,
 	Missions = renderMissions,
 	Passe = renderPasse,
 	Groupe = renderGroupe,
