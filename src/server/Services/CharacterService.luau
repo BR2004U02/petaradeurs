@@ -19,6 +19,8 @@ local CharacterService = {}
 
 -- Fournisseur de tenue (cosmétiques équipés), branché par MetaService.
 type LookProvider = (Player, string) -> { [string]: any }?
+local holdWeapon: (Model) -> ()
+local readAnimId: (Model, string, string) -> string
 local lookProvider: LookProvider = function(_player: Player, _className: string)
 	return nil
 end
@@ -134,6 +136,33 @@ local function weaponSkin(look: { [string]: any }?, className: string): string
 	return WeaponModels.resolveSkin(weaponId, if typeof(skin) == "string" then skin else nil)
 end
 
+-- Bras droit levé qui tient l'arme (animation « toolnone » de Roblox), jouée côté
+-- serveur pour les joueurs comme pour les bots ; une seule fois par personnage.
+local HOLD_ANIM = "rbxassetid://507768375"
+
+function holdWeapon(model: Model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or model:GetAttribute("TientArme") then
+		return
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = readAnimId(model, "toolnone", HOLD_ANIM)
+	local ok, track = pcall(function()
+		return (animator :: Animator):LoadAnimation(anim)
+	end)
+	if ok and track then
+		track.Looped = true
+		track.Priority = Enum.AnimationPriority.Action
+		track:Play(0.1)
+		model:SetAttribute("TientArme", true)
+	end
+end
+
 local function dress(model: Model, className: string, team: string, look: { [string]: any }?)
 	local head = model:FindFirstChild("Head") :: BasePart
 	local torso = (model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")) :: BasePart
@@ -237,15 +266,24 @@ local function dress(model: Model, className: string, team: string, look: { [str
 		rarity = weaponRarity(look),
 	})
 	gunModel.Parent = gear
-	-- L'arme se tient à droite du torse, poignée près de la hanche.
-	local rootWidth = root.Size.X
-	local hold = CFrame.new(rootWidth * 0.6 + 0.3, 0.6, -0.6)
+	-- L'arme est dans la main droite (origine du modèle = poignée, canon vers -Z), comme
+	-- un outil Roblox ; holdWeapon lève le bras. Sans main R15 : à droite du torse.
+	local hand = model:FindFirstChild("RightHand")
+	local grip = hand and hand:FindFirstChild("RightGripAttachment")
+	local anchorPart: BasePart = root
+	local hold = CFrame.new(root.Size.X * 0.6 + 0.3, 0.6, -0.6)
+	if hand and hand:IsA("BasePart") and grip and grip:IsA("Attachment") then
+		anchorPart = hand
+		hold = grip.CFrame
+	end
 	for _, part in gunModel:GetDescendants() do
 		if part:IsA("BasePart") then
 			local offset = part:GetAttribute("Offset")
-			weld(part, root, hold * (if typeof(offset) == "CFrame" then offset else CFrame.new()))
+			part.Massless = true
+			weld(part, anchorPart, hold * (if typeof(offset) == "CFrame" then offset else CFrame.new()))
 		end
 	end
+	holdWeapon(model)
 
 	-- Chapeau du Casier : remplace le couvre-chef de la classe.
 	local hat = look and look.Chapeau
@@ -435,7 +473,7 @@ local DEFAULT_ANIMS = {
 	idle = "rbxassetid://507766666",
 }
 
-local function readAnimId(model: Model, folderName: string, fallback: string): string
+function readAnimId(model: Model, folderName: string, fallback: string): string
 	local animate = model:FindFirstChild("Animate")
 	local holder = animate and animate:FindFirstChild(folderName)
 	local anim = holder and holder:FindFirstChildWhichIsA("Animation")
