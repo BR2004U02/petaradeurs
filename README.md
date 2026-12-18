@@ -150,7 +150,12 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
 - **Arbres de récompenses** (onglet Missions) : un arbre du compte (Pièces tous les 2
   niveaux, un plan tous les 5, Sardines tous les 25 ; repart au prestige) et un arbre
   par classe (niveaux 2 à 20, 7 plans en tout). Les récompenses arrivent toutes seules,
-  rattrapage compris (`Config.RewardTrees`, `ArbreService`).
+  rattrapage compris (`Config.RewardTrees`, `ArbreService`). Coffres dans les arbres :
+  un Coffre tous les 10 niveaux de compte (Coffre aux trésors aux niveaux 50 et 100) ;
+  par classe, Coffre aux niveaux 5 et 15, Coffre aux trésors au 10, Trésor royal au 20.
+- **Équité** : les équipes sont équilibrées en nombre puis en puissance d'arsenal
+  (`MatchPlanner.splitTeams`, `power` = bonus de dégâts des armes). Le mode
+  **Armes égales** (`Modes.List.ArmesEgales`, `EqualWeapons`) supprime le bonus d'Arsenal.
 - **Coffres** (boutique) : Petit coffre, Coffre, Coffre aux trésors, Trésor royal
   (2 à 5 tirages : Pièces, XP de passe, plans, cosmétiques, Sardines). Une victoire
   rapporte un coffre (50 / 25 / 5 / 0,1 %) ; les trois derniers s'achètent aussi en

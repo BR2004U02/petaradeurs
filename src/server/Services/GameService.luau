@@ -300,6 +300,7 @@ local function applyMode(modeId: string)
 	Combatants.damageMultiplier = if state.mutator and state.mutator.DamageMultiplier
 		then state.mutator.DamageMultiplier
 		else 1
+	Combatants.equalWeapons = mode.EqualWeapons == true
 	ProgressionService.rewardMultiplier = mode.RewardMultiplier or 1
 	BotService.skill = if mode.Easy then 0.45 else 1
 	return mode
@@ -309,6 +310,7 @@ local function clearMode()
 	state.mutator = nil
 	workspace.Gravity = state.baseGravity
 	Combatants.damageMultiplier = 1
+	Combatants.equalWeapons = false
 	ProgressionService.rewardMultiplier = 1
 	BotService.skill = 1
 	gameState:SetAttribute("Mutator", nil)
@@ -352,10 +354,13 @@ local function startMatch(ready: { Player })
 	for _, player in ready do
 		local key = PartyService.keyOf(player)
 		if not byKey[key] then
-			byKey[key] = { size = 0, players = {} }
+			byKey[key] = { size = 0, power = 0, players = {} }
 			table.insert(groups, byKey[key])
 		end
 		byKey[key].size += 1
+		-- Puissance d'arsenal (bonus de dégâts de l'arme de classe) pour équilibrer les équipes
+		local rarity = Config.WeaponRarities[player:GetAttribute("WeaponRarity") or ""]
+		byKey[key].power += if rarity and not mode.EqualWeapons then rarity.DamageBonus or 0 else 0
 		table.insert(byKey[key].players, player)
 	end
 	for i = #groups, 2, -1 do

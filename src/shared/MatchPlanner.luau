@@ -86,8 +86,15 @@ function MatchPlanner.plan(
 end
 
 -- Répartit des groupes en deux équipes équilibrées sans jamais séparer un groupe.
--- groups : { { size = n, ... } } ; retourne la liste des équipes ("Rouge"/"Bleu") dans le même ordre.
-function MatchPlanner.splitTeams(groups: { { size: number } }, startRed: number?, startBlue: number?): { string }
+-- groups : { { size = n, power = p?, ... } } ; retourne la liste des équipes ("Rouge"/"Bleu")
+-- dans le même ordre. Équilibre d'abord le nombre de joueurs, puis la puissance d'arsenal
+-- (power : somme des bonus de dégâts des armes du groupe) : à nombre égal, le groupe va dans
+-- l'équipe la moins puissante, et les groupes les plus puissants sont placés en premier.
+function MatchPlanner.splitTeams(
+	groups: { { size: number, power: number? } },
+	startRed: number?,
+	startBlue: number?
+): { string }
 	local order = {}
 	for i in groups do
 		table.insert(order, i)
@@ -96,17 +103,25 @@ function MatchPlanner.splitTeams(groups: { { size: number } }, startRed: number?
 		if groups[a].size ~= groups[b].size then
 			return groups[a].size > groups[b].size
 		end
+		local pa, pb = groups[a].power or 0, groups[b].power or 0
+		if pa ~= pb then
+			return pa > pb
+		end
 		return a < b
 	end)
 	local red, blue = startRed or 0, startBlue or 0
+	local redPower, bluePower = 0, 0
 	local result = {}
 	for _, i in order do
-		if red <= blue then
+		local power = groups[i].power or 0
+		if red < blue or (red == blue and redPower <= bluePower) then
 			result[i] = "Rouge"
 			red += groups[i].size
+			redPower += power
 		else
 			result[i] = "Bleu"
 			blue += groups[i].size
+			bluePower += power
 		end
 	end
 	return result

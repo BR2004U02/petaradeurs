@@ -24,6 +24,7 @@ export type Mode = {
 	Easy: boolean?, -- bots faciles
 	Hidden: boolean?, -- jamais proposé dans le choix du mode
 	KillTarget: number?,
+	EqualWeapons: boolean?, -- armes à égalité : pas de bonus de dégâts de l'Arsenal
 }
 
 Modes.List = {
@@ -61,6 +62,16 @@ Modes.List = {
 		Duration = 6 * 60,
 		KillTarget = 20,
 	},
+	-- Même partie que Prise de chantier, mais le niveau des armes (Arsenal) ne compte pas.
+	ArmesEgales = {
+		Id = "ArmesEgales",
+		Name = "Armes égales",
+		Short = "Prise de chantier sans bonus d'arme · 8 min",
+		Kind = "Capture",
+		Order = 5,
+		Duration = 8 * 60,
+		EqualWeapons = true,
+	},
 	-- Première partie d'un nouveau joueur : contre des bots faciles, courte, gagnée presque à coup sûr.
 	Premiere = {
 		Id = "Premiere",
@@ -78,7 +89,7 @@ Modes.List = {
 		Name = "Entraînement",
 		Short = "Seul ou en groupe contre des bots · XP réduite",
 		Kind = "Capture",
-		Order = 5,
+		Order = 6,
 		Duration = 8 * 60,
 		Training = true,
 		RewardMultiplier = 0.5,

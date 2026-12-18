@@ -49,6 +49,7 @@ export type Info = {
 
 local Combatants = {}
 Combatants.damageMultiplier = 1 -- « Une balle, un kill » du mode du week-end
+Combatants.equalWeapons = false -- mode Armes égales : pas de bonus d'Arsenal
 Combatants.byModel = {} :: { [Model]: Info }
 Combatants.Died = Signal.new() -- (victim: Info, hit: HitInfo?)
 Combatants.Damaged = Signal.new() -- (victim: Info, amount: number, hit: HitInfo)
@@ -164,7 +165,7 @@ end
 function Combatants.rarityBonus(hit: HitInfo): number
 	local attacker = hit.attacker
 	local player = attacker and attacker.player
-	if not player or not hit.weaponId then
+	if not player or not hit.weaponId or Combatants.equalWeapons then
 		return 1
 	end
 	return WeaponMath.rarityBonus(player:GetAttribute("Class"), player:GetAttribute("WeaponRarity"), hit.weaponId)
