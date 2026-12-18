@@ -842,6 +842,8 @@ local function onPlayerAdded(player: Player)
 				player,
 				"Studio : profil de test, tout est débloqué (classes, cosmétiques, passe, monnaies). Rien n'est sauvegardé."
 			)
+		elseif player:GetAttribute("StudioNewPlayer") and not player:GetAttribute("DataInMemory") then
+			notify(player, "Studio : profil nouveau joueur, sauvegardé à part d'une session à l'autre")
 		elseif player:GetAttribute("DataInMemory") then
 			notify(player, "Sauvegarde désactivée ici (Studio sans accès aux API ou jeu non publié)")
 		end

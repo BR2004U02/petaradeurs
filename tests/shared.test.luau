@@ -187,7 +187,10 @@ do
 	for id in Config.Classes do
 		check(Progression.isClassUnlocked(id, maxLevel, 0), "classe débloquée au niveau max " .. id)
 	end
-	check(Config.Debug.StudioMaxLevel ~= nil, "réglage StudioMaxLevel présent")
+	check(
+		table.find({ "Complet", "Nouveau", "NouveauZero", "Reel" }, Config.Debug.StudioProfile) ~= nil,
+		"réglage StudioProfile valide"
+	)
 	local maxClass = Config.Progression.MaxClassLevel
 	local classLvl = Progression.classLevelFromXp(Progression.totalClassXpForLevel(maxClass))
 	check(classLvl == maxClass, "XP du niveau de classe max " .. tostring(classLvl))

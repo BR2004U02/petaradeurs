@@ -674,11 +674,15 @@ Config.Zipline = {
 Config.Debug = {
 	ShowTtkOnDummies = true, -- annonce le temps pour abattre un mannequin du stand de tir
 	-- La touche du compteur FPS/ping (F3 par défaut) est dans Shared.Controls.
-	-- Dans Roblox Studio seulement : profil de test au niveau max (toutes les classes,
-	-- tutoriel passé, onglets ouverts), gardé en mémoire et jamais sauvegardé.
-	-- La sauvegarde en ligne n'est ni lue ni touchée. Mettre false pour tester
-	-- avec son vrai profil (ou le parcours d'un nouveau joueur).
-	StudioMaxLevel = true,
+	-- Dans Roblox Studio seulement, profil de test du joueur (StudioProfile) :
+	-- - "Complet" : niveau max, tout débloqué (classes, cosmétiques, passe, monnaies),
+	--   gardé en mémoire et jamais sauvegardé ; la sauvegarde en ligne n'est pas touchée ;
+	-- - "Nouveau" : parcours d'un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel) dans une
+	--   sauvegarde à part, gardée d'une session Studio à l'autre (accès aux API requis) ;
+	-- - "NouveauZero" : comme "Nouveau", mais on efface cette sauvegarde à part et on repart de zéro ;
+	-- - "Reel" : sa vraie sauvegarde.
+	-- Sans toucher au code : attribut « ProfilTest » (texte) sur Workspace, qui remplace ce réglage.
+	StudioProfile = "Complet",
 	-- Ce que contient en plus ce profil de test (Studio seulement, jamais sauvegardé) :
 	-- tous les cosmétiques, toutes les classes au niveau de classe max, le passe premium
 	-- complet, et de quoi tout acheter. Au niveau max, la partie suivante fait passer

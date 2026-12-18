@@ -400,6 +400,7 @@ Lang.EN = {
 	["Série stoppée !"] = "Streak ended!",
 	["Revanche !"] = "Revenge!",
 	["Classe jouée"] = "Class in play",
+	["Studio : profil nouveau joueur, sauvegardé à part d'une session à l'autre"] = "Studio: new player profile, saved separately between sessions",
 	["Changer"] = "Switch",
 	["Tu joues maintenant {}"] = "You now play {1}",
 	-- Boutique : offres (étape 2 du rapport)

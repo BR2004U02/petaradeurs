@@ -297,14 +297,23 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
 
 ## Outils de playtest
 
-- **Profil de test dans Studio** (`Config.Debug.StudioMaxLevel = true`) : en lançant
-  le jeu dans Roblox Studio, on démarre au niveau max avec tout débloqué : les classes
-  (au niveau de classe max), tous les cosmétiques, le passe premium complet, 100 000
-  Pièces et 100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), tutoriel passé et
-  onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
-  partie finie fait passer un prestige de plus, pour tester l'annonce. Ce profil reste en mémoire : la sauvegarde en
-  ligne n'est ni lue ni modifiée. Sans effet sur les vrais serveurs. Mettre `false`
-  pour tester avec son vrai profil ou le parcours d'un nouveau joueur.
+- **Profils de test dans Studio** (`Config.Debug.StudioProfile`, ou l'attribut texte
+  « ProfilTest » de Workspace qui le remplace sans toucher au code) :
+  - `Complet` (par défaut) : niveau max avec tout débloqué : les classes (au niveau de
+    classe max), tous les cosmétiques, le passe premium complet, 100 000 Pièces et
+    100 000 Sardines d'or (`StudioCoins`, `StudioSardines`), 5 cafés, tutoriel passé et
+    onglets ouverts. On part au prestige `StudioPrestige` (1 par défaut), et la première
+    partie finie fait passer un prestige de plus. Gardé en mémoire : la sauvegarde en
+    ligne n'est ni lue ni modifiée ;
+  - `Nouveau` : un vrai nouveau joueur (niveau 1, 0 Pièce, tutoriel, onglets qui
+    s'allument), dans une sauvegarde à part (clé `u_<id>_studio_nouveau`) gardée d'une
+    session à l'autre : on suit sa progression et son pouvoir d'achat sur plusieurs
+    sessions. Il faut l'accès aux API dans Studio (Paramètres du jeu > Sécurité) ;
+  - `NouveauZero` : efface cette sauvegarde à part et repart de zéro (remettre ensuite
+    `Nouveau`, sinon chaque lancement repart de zéro) ;
+  - `Reel` : sa vraie sauvegarde.
+  Sans effet sur les vrais serveurs. Les achats Robux dans Studio sont des achats de test
+  (gratuits) : on peut essayer packs et Trousse sans payer.
 
 - **Voir une rareté** : dans Studio, `workspace:SetAttribute("TestRarete", "Legendaire")`
   dans la barre de commande (côté serveur), puis réapparaître : joueurs et bots portent

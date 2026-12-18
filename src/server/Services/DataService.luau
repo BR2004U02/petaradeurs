@@ -116,7 +116,25 @@ local profiles: { [Player]: Data } = {}
 local dirty: { [Player]: boolean } = {}
 
 local function keyFor(player: Player): string
-	return "u_" .. player.UserId
+	-- Profil « Nouveau » de Studio : sauvegarde à part (Config.Debug.StudioProfile).
+	local suffix = player:GetAttribute("SaveSuffix")
+	return "u_" .. player.UserId .. (if typeof(suffix) == "string" then suffix else "")
+end
+
+-- Profil de test choisi dans Studio : attribut « ProfilTest » de Workspace, sinon Config.
+-- Hors Studio : toujours "Reel".
+function DataService.studioProfile(): string
+	if not RunService:IsStudio() then
+		return "Reel"
+	end
+	local chosen = workspace:GetAttribute("ProfilTest")
+	if typeof(chosen) ~= "string" or chosen == "" then
+		chosen = Config.Debug.StudioProfile
+	end
+	if chosen == "Nouveau" or chosen == "NouveauZero" or chosen == "Reel" then
+		return chosen
+	end
+	return "Complet"
 end
 
 local function jobId(): string
@@ -138,12 +156,12 @@ end
 ----------------------------------------------------------------------
 -- Chargement
 ----------------------------------------------------------------------
-local function tryLoad(player: Player, steal: boolean): Data?
+local function tryLoad(player: Player, steal: boolean, fresh: boolean?): Data?
 	local ds = store :: DataStore
 	local lockedByUs = false
 	local ok, result = pcall(function()
 		return ds:UpdateAsync(keyFor(player), function(old)
-			local data = migrate(old or defaultData())
+			local data = migrate(if fresh then defaultData() else old or defaultData())
 			local lock = data.lock
 			if
 				lock
@@ -171,7 +189,7 @@ local function tryLoad(player: Player, steal: boolean): Data?
 	return nil
 end
 
--- Profil de test de Studio (Config.Debug.StudioMaxLevel) : tout est débloqué pour tester
+-- Profil de test de Studio (Config.Debug.StudioProfile = "Complet") : tout est débloqué pour tester
 -- cosmétiques, classes, passe et prestige. Gardé en mémoire, jamais sauvegardé.
 local function studioProfile(): Data
 	local debug = Config.Debug
@@ -210,8 +228,13 @@ end
 
 function DataService.load(player: Player): Data
 	local data: Data? = nil
-	local studioTest = Config.Debug.StudioMaxLevel == true and RunService:IsStudio()
-	if studioTest then
+	local mode = DataService.studioProfile()
+	local fresh = mode == "NouveauZero"
+	if mode == "Nouveau" or fresh then
+		player:SetAttribute("SaveSuffix", "_studio_nouveau")
+		player:SetAttribute("StudioNewPlayer", true)
+	end
+	if mode == "Complet" then
 		-- On ne lit ni n'écrit la sauvegarde en ligne (pas de verrou posé non plus).
 		data = studioProfile()
 		player:SetAttribute("DataInMemory", true)
@@ -219,7 +242,7 @@ function DataService.load(player: Player): Data
 	elseif store and DataService.available then
 		for attempt = 1, Config.Data.LoadAttempts do
 			-- Au dernier essai, on reprend le verrou : l'autre serveur est sans doute arrêté.
-			data = tryLoad(player, attempt == Config.Data.LoadAttempts)
+			data = tryLoad(player, attempt == Config.Data.LoadAttempts, fresh)
 			if data or not DataService.available or not player.Parent then
 				break
 			end
