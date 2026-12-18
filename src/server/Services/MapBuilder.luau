@@ -1196,6 +1196,18 @@ function MapBuilder.buildLobby()
 			name = "Mannequin " .. i,
 		})
 	end
+	-- Zone du stand de tir : au lobby, on n'a son arme (et la 1re personne) que là
+	-- (client : LobbyCamera). Une ligne jaune au sol en marque l'entrée.
+	box("ZoneStandTir", Vector3.new(54, 30, 54), o + Vector3.new(-33, 15, -5), C.White, {
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	decor("LigneStandTir", Vector3.new(0.6, 0.1, 54), CFrame.new(o + Vector3.new(-6, 0.06, -5)), C.Yellow)
+	decor("LigneStandTir", Vector3.new(54, 0.1, 0.6), CFrame.new(o + Vector3.new(-33, 0.06, -32)), C.Yellow)
+	decor("LigneStandTir", Vector3.new(54, 0.1, 0.6), CFrame.new(o + Vector3.new(-33, 0.06, 22)), C.Yellow)
 	local moverA = o + Vector3.new(-40, 0, -24)
 	local moverB = o + Vector3.new(-40, 0, 14)
 	table.insert(dummySpots, {

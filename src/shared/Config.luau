@@ -791,11 +791,14 @@ Config.Economy = {
 	FirstPurchaseBonus = true, -- chaque pack de Sardines rapporte le double à son premier achat
 }
 
--- Caméra du lobby : 3e personne pour voir sa tenue (en partie : 1re personne bloquée).
+-- Caméra du lobby : 3e personne et pas d'arme pour voir sa tenue ; 1re personne et
+-- arme dans la zone du stand de tir ; en partie : 1re personne bloquée.
 Config.LobbyCamera = {
 	Enabled = true,
 	Zoom = 10, -- distance de départ (studs)
+	MinZoom = 4, -- molette : pas plus près (la 1re personne est pour le stand de tir)
 	MaxZoom = 16,
+	GlideTime = 0.4, -- secondes de glissade de la caméra en entrant / sortant du stand
 }
 
 -- Café du contremaître : XP de fin de partie multipliée pendant quelques minutes.

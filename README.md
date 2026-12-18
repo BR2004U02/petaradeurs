@@ -424,6 +424,9 @@ joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. 
 
 ## Caméra du lobby
 
-Au lobby, la caméra est à la 3e personne pour voir sa tenue (chapeau, traînée,
-peinture) ; molette pour se rapprocher, et tout près on repasse en 1re personne
-(l'arme réapparaît). En partie : 1re personne bloquée. Réglages : `Config.LobbyCamera`.
+Au lobby, caméra à la 3e personne et pas d'arme, pour voir sa tenue (chapeau,
+traînée, peinture). En passant la ligne jaune du **stand de tir** (zone invisible
+`ZoneStandTir` posée par `MapBuilder`), la caméra glisse jusqu'à la tête : 1re
+personne et arme en main ; elle ressort en glissant à la sortie. En partie :
+1re personne bloquée. Réglages : `Config.LobbyCamera`. Les impacts sur un ennemi
+sont un petit nuage discret : l'effet d'élimination du Casier reste la vedette.
