@@ -26,6 +26,7 @@ local Movement = require(script.Parent.Movement)
 local Hud = require(script.Parent.Hud)
 local Projectiles = require(script.Parent.Projectiles)
 local VueRig = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("Vue"))
+local LobbyCamera = require(script.Parent.LobbyCamera)
 
 local remotes = {
 	Fire = Net.get("Fire"),
@@ -640,14 +641,15 @@ local function updateViewmodel(dt: number)
 		-- animations ; on ne fait que le placer devant la caméra.
 		VueRig.pose(rig, camera.CFrame * anchor * sprintPose * bob * dip)
 		VueRig.setReloading(rig, reload ~= nil, def.ReloadTime * (1 - (reload or 0)))
-		VueRig.setHidden(rig, not alive or (def.Kind == "Charge" and aim > 0.9))
+		VueRig.setHidden(rig, not alive or (def.Kind == "Charge" and aim > 0.9) or LobbyCamera.thirdPerson())
 		lastBase = VueRig.weaponFrame(rig)
 		return
 	end
 	local base = camera.CFrame * anchor * sprintPose * bob * kick * tilt * dip
 	lastBase = base
 	-- Dans la lunette, l'arme disparaît : on regarde par l'overlay.
-	local hidden = not alive or (def.Kind == "Charge" and aim > 0.9)
+	-- Au lobby en 3e personne (LobbyCamera), l'arme vue à la 1re personne se cache aussi.
+	local hidden = not alive or (def.Kind == "Charge" and aim > 0.9) or LobbyCamera.thirdPerson()
 	for _, part in vmParts do
 		local offset = part:GetAttribute("Offset")
 		if typeof(offset) == "CFrame" then

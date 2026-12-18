@@ -791,6 +791,13 @@ Config.Economy = {
 	FirstPurchaseBonus = true, -- chaque pack de Sardines rapporte le double à son premier achat
 }
 
+-- Caméra du lobby : 3e personne pour voir sa tenue (en partie : 1re personne bloquée).
+Config.LobbyCamera = {
+	Enabled = true,
+	Zoom = 10, -- distance de départ (studs)
+	MaxZoom = 16,
+}
+
 -- Café du contremaître : XP de fin de partie multipliée pendant quelques minutes.
 -- S'achète en Robux (produit « Cafe ») ou en Sardines d'or ; la Trousse en donne aussi.
 Config.Boosts = {

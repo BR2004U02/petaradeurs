@@ -421,3 +421,9 @@ joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. 
   décor (nom, carte, destructible, PV 100 par défaut, retour après destruction, taille du modèle
   3D, table de butin à venir). `StructureService` : les tirs et les explosions abîment les objets
   destructibles ; à 0 PV ils disparaissent puis reviennent après `RespawnTime` secondes.
+
+## Caméra du lobby
+
+Au lobby, la caméra est à la 3e personne pour voir sa tenue (chapeau, traînée,
+peinture) ; molette pour se rapprocher, et tout près on repasse en 1re personne
+(l'arme réapparaît). En partie : 1re personne bloquée. Réglages : `Config.LobbyCamera`.

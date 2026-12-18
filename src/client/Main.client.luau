@@ -39,6 +39,7 @@ local Social = require(Controllers.Social)
 local Translator = require(Controllers.Translator)
 local Input = require(Controllers.Input)
 local Cursor = require(Controllers.Cursor)
+local LobbyCamera = require(Controllers.LobbyCamera)
 
 local player = Players.LocalPlayer
 
@@ -110,6 +111,7 @@ Weapon.init()
 Ability.init()
 Projectiles.init()
 Cursor.init()
+LobbyCamera.init()
 
 ----------------------------------------------------------------------
 -- Entrées : chaque action du registre Shared.Controls a sa fonction ici.
