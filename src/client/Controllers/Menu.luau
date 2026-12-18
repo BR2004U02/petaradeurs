@@ -2370,6 +2370,37 @@ function Menu.init()
 		Menu.setOpen(false)
 	end)
 
+	-- Quitter la partie en cours (seulement en partie) : deux clics pour confirmer.
+	local confirmLeave = 0
+	local leave = smallButton(panel, "Quitter la partie", Color3.fromRGB(255, 120, 100), {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -6),
+		Size = UDim2.fromOffset(190, 32),
+	}, function() end)
+	leave.Name = "QuitterPartie"
+	local function updateLeave()
+		leave.Visible = player:GetAttribute("InMatch") == true
+		leave.Text = "Quitter la partie"
+		confirmLeave = 0
+	end
+	leave.Activated:Connect(function()
+		if os.clock() - confirmLeave > 3 then
+			confirmLeave = os.clock()
+			leave.Text = "Sûr ? Clique encore"
+			task.delay(3, function()
+				if os.clock() - confirmLeave >= 3 then
+					updateLeave()
+				end
+			end)
+			return
+		end
+		request("LeaveMatch")
+		Menu.setOpen(false)
+		updateLeave()
+	end)
+	player:GetAttributeChangedSignal("InMatch"):Connect(updateLeave)
+	updateLeave()
+
 	content = Instance.new("Frame")
 	content.Name = "Contenu"
 	content.Position = UDim2.fromOffset(16, 70)

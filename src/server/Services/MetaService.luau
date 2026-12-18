@@ -142,6 +142,20 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 		end)
 		return true, ""
 	end,
+	-- Studio seulement : menu admin (F5), profil nouveau joueur / tout débloqué.
+	StudioProfile = function(player: Player, mode: any)
+		if typeof(mode) ~= "string" then
+			return false, "Profil inconnu"
+		end
+		local ok, message = DataService.switchStudioProfile(player, mode)
+		if ok then
+			if not player:GetAttribute("InMatch") then
+				CharacterService.refreshLook(player)
+			end
+			MetaService.push(player)
+		end
+		return ok, message
+	end,
 	Refresh = function(player: Player)
 		MetaService.push(player)
 		return true, ""
