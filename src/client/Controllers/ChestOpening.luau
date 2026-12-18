@@ -36,6 +36,8 @@ local T_RISE = 2.55
 local T_CARD = 2.35
 local T_COUNT = 0.7
 local OPEN_ANGLE = math.rad(115)
+local SCENE = 620 -- taille (px) de la scène 3D de l'animation
+local PRIZE = 2.4 -- taille de l'objet qui sort du coffre (studs)
 
 ----------------------------------------------------------------------
 -- Modèle 3D du coffre : socle, couvercle articulé (charnière à l'arrière), ferrures dorées
@@ -115,10 +117,10 @@ local function viewport(parent: Instance, props: { [string]: any }): (ViewportFr
 end
 
 -- Caméra qui cadre le coffre en entier (de trois quarts, un peu au-dessus).
-local function frame(camera: Camera, chest: Chest, zoom: number)
+local function frame(camera: Camera, chest: Chest, zoom: number, aimY: number?)
 	local size = chest.size
 	local radius = math.max(size.X, size.Y * 1.2) * zoom
-	local target = Vector3.new(0, size.Y * 0.45, 0)
+	local target = Vector3.new(0, size.Y * (aimY or 0.45), 0)
 	camera.CFrame = CFrame.lookAt(target + Vector3.new(radius * 0.55, radius * 0.6, radius * 1.85), target)
 end
 
@@ -335,11 +337,12 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		Name = "Scene",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = center,
-		Size = UDim2.fromOffset(460, 460),
+		Size = UDim2.fromOffset(SCENE, SCENE),
 	})
 	local chest = ChestOpening.buildChest(chestId)
 	chest.model.Parent = vp
-	frame(camera, chest, 1.25)
+	-- Cadrage large et visé plus haut : le coffre en bas, l'objet gagné au-dessus.
+	frame(camera, chest, 1.45, 0.8)
 	local top = chest.size.Y * 0.75 -- hauteur d'où sort le gain
 	-- L'objet qui sort : une pièce d'or (Pièces) ou une étoile dorée (autre gain).
 	local coins = result.coins or 0
@@ -348,7 +351,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	prize.Anchored = true
 	prize.CanCollide = false
 	prize.Shape = if coins > 0 then Enum.PartType.Cylinder else Enum.PartType.Ball
-	prize.Size = if coins > 0 then Vector3.new(0.35, 2, 2) else Vector3.new(1.6, 1.6, 1.6)
+	prize.Size = if coins > 0 then Vector3.new(0.35, PRIZE, PRIZE) else Vector3.new(1, 1, 1) * PRIZE * 0.8
 	prize.Color = GOLD
 	prize.Material = Enum.Material.SmoothPlastic
 	prize.Transparency = 1
@@ -358,7 +361,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	rim.Anchored = true
 	rim.CanCollide = false
 	rim.Shape = Enum.PartType.Cylinder
-	rim.Size = Vector3.new(0.4, 1.45, 1.45)
+	rim.Size = Vector3.new(0.4, PRIZE * 0.72, PRIZE * 0.72)
 	rim.Color = GOLD_DARK
 	rim.Transparency = 1
 	rim.Parent = vp
@@ -476,7 +479,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 			angle = 0
 		end
 		ChestOpening.pose(chest, root, angle)
-		vp.Size = UDim2.fromOffset(460, 460 * squash)
+		vp.Size = UDim2.fromOffset(SCENE, SCENE * squash)
 		-- Les coffres les plus rares secouent l'écran à l'ouverture.
 		local quake = if rank >= 3 and t > T_SHAKE and t < T_OPEN + 0.3 then (rank - 2) * 6 else 0
 		vp.Position = center + UDim2.fromOffset(math.sin(t * 61) * quake, math.cos(t * 47) * quake)
@@ -509,18 +512,20 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 		-- 4. L'objet sort du coffre en tournant
 		local rise = clamp01((t - T_OPEN + 0.15) / (T_RISE - T_OPEN))
 		local visible = t > T_OPEN - 0.15
-		local py = top * 0.6 + (top + 1.8) * easeOutBack(rise)
+		local py = top * 0.6 + (chest.size.Y * 1.3 - top * 0.6) * easeOutBack(rise)
 		local spin = t * 6
 		local prizeCF = CFrame.new(0, py, 0.4) * CFrame.Angles(0, spin, 0)
 		if coins > 0 then
 			prizeCF *= CFrame.Angles(0, math.rad(90), 0) -- face plate vers la caméra au départ
 		end
 		local scale = 0.4 + 0.6 * rise
-		prize.Size = if coins > 0 then Vector3.new(0.35, 2 * scale, 2 * scale) else Vector3.new(1.6, 1.6, 1.6) * scale
+		prize.Size = if coins > 0
+			then Vector3.new(0.35, PRIZE * scale, PRIZE * scale)
+			else Vector3.new(1, 1, 1) * PRIZE * 0.8 * scale
 		prize.CFrame = prizeCF
 		prize.Transparency = if visible then 0 else 1
 		rim.CFrame = prizeCF
-		rim.Size = Vector3.new(0.4, 1.45 * scale, 1.45 * scale)
+		rim.Size = Vector3.new(0.4, PRIZE * 0.72 * scale, PRIZE * 0.72 * scale)
 		rim.Transparency = if visible and coins > 0 then 0 else 1
 		-- 5. Carte du gain et compteur
 		local slide = clamp01((t - T_CARD) / 0.35)
