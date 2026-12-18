@@ -18,6 +18,7 @@ local Config = require(Shared.Config)
 local Modes = require(Shared.Modes)
 local Net = require(Shared.Net)
 local Input = require(script.Parent.Input)
+local LobbyCamera = require(script.Parent.LobbyCamera)
 
 local player = Players.LocalPlayer
 local gameState = Net.gameState()
@@ -1626,7 +1627,7 @@ function Hud.update(alive: boolean)
 	end
 
 	-- Éléments de combat
-	refs.crosshair.Visible = alive and not (refs.scope and refs.scope.Visible)
+	refs.crosshair.Visible = alive and not (refs.scope and refs.scope.Visible) and LobbyCamera.weaponAllowed()
 	refs.vitals.Visible = alive
 	refs.ability.Visible = alive
 

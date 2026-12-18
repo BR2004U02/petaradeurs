@@ -396,6 +396,9 @@ Lang.EN = {
 	["Série de {} !"] = "{1} kill streak!",
 	["Série stoppée !"] = "Streak ended!",
 	["Revanche !"] = "Revenge!",
+	["Classe jouée"] = "Class in play",
+	["Changer"] = "Switch",
+	["Tu joues maintenant {}"] = "You now play {1}",
 	-- Boutique : offres (étape 2 du rapport)
 	["Casquette du contremaître"] = "Foreman's cap",
 	["La casquette des apprentis qui ont tout compris dès le premier jour."] = "The cap of apprentices who got it right from day one.",

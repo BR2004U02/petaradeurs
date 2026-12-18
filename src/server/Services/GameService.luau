@@ -1178,6 +1178,7 @@ end
 
 function GameService.init()
 	PartyService.init()
+	CharacterService.startLobbyHolster()
 	Matchmaking.init()
 	MetaService.register("PartyInvite", PartyService.invite)
 	MetaService.register("PartyAccept", PartyService.accept)

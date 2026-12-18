@@ -495,6 +495,19 @@ local function renderCasier()
 		end)
 		b.Name = id
 	end
+	-- Changer de classe sans quitter le Casier (lobby compris).
+	local playing = (player:GetAttribute("PendingClass") or player:GetAttribute("Class")) :: string?
+	local isPlaying = playing == classId
+	smallButton(left, if isPlaying then "✔ Classe jouée" else "Changer", if isPlaying then GREY else GREEN, {
+		LayoutOrder = #classes + 1,
+		Size = UDim2.new(1, -6, 0, 40),
+	}, function()
+		if not isPlaying and Menu.onChooseClass then
+			Menu.onChooseClass(classId)
+			showToast("Tu joues maintenant " .. Config.Classes[classId].DisplayName, true)
+			Menu.render()
+		end
+	end)
 
 	-- Objet choisi dans la grille (par défaut : celui qui est porté)
 	local picked = casierPick[kind]
@@ -2140,6 +2153,9 @@ local function updateScale(scale: UIScale)
 	local viewport = workspace.CurrentCamera.ViewportSize
 	scale.Scale = math.min(1, (viewport.X - 20) / 880, (viewport.Y - 20) / 560)
 end
+
+-- Branché par Main : change la classe jouée (bouton « Changer » du Casier).
+Menu.onChooseClass = nil :: ((string) -> ())?
 
 function Menu.init()
 	gui = Instance.new("ScreenGui")

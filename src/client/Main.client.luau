@@ -73,6 +73,8 @@ local function chooseClass(id: string)
 	end
 end
 
+Menu.onChooseClass = chooseClass
+
 local function setReady(ready: boolean)
 	remotes.SetReady:FireServer(ready)
 	if ready then

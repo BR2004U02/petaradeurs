@@ -1058,7 +1058,7 @@ local function updateFiring(dt: number)
 				shoot(nil)
 			end
 		end
-		if loaded then
+		if loaded and LobbyCamera.weaponAllowed() then
 			Hud.setAmmo(if reloading then "Recharge…" else string.format("%d / %d", ammo or loaded, def.Magazine))
 		else
 			Hud.setAmmo(nil)

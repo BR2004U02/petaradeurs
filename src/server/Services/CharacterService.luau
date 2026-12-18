@@ -599,4 +599,57 @@ function CharacterService.ragdoll(model: Model, direction: Vector3)
 	end)
 end
 
+----------------------------------------------------------------------
+-- Lobby : l'arme est rangée (invisible pour tous) hors du stand de tir
+----------------------------------------------------------------------
+local function inShootingRange(position: Vector3): boolean
+	local zone = workspace:FindFirstChild("ZoneStandTir", true)
+	if not zone or not zone:IsA("BasePart") then
+		return false
+	end
+	local p = zone.CFrame:PointToObjectSpace(position)
+	local half = zone.Size / 2
+	return math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z
+end
+
+local function setWeaponHidden(character: Model, hidden: boolean)
+	local gear = character:FindFirstChild("Gear")
+	local gun = gear and gear:FindFirstChild("Arme")
+	if not gun then
+		return
+	end
+	for _, part in gun:GetDescendants() do
+		if part:IsA("BasePart") then
+			local base = part:GetAttribute("BaseTransparency")
+			if base == nil then
+				base = part.Transparency
+				part:SetAttribute("BaseTransparency", base)
+			end
+			local want = if hidden then 1 else base
+			if part.Transparency ~= want then
+				part.Transparency = want
+			end
+		end
+	end
+end
+
+-- Toutes les 0,2 s : au lobby, l'arme n'est visible que dans la zone du stand de tir.
+function CharacterService.startLobbyHolster()
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if Config.LobbyCamera.Enabled then
+				for _, player in Players:GetPlayers() do
+					local character = player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					if character and root and root:IsA("BasePart") then
+						local hidden = not player:GetAttribute("InMatch") and not inShootingRange(root.Position)
+						setWeaponHidden(character, hidden)
+					end
+				end
+			end
+		end
+	end)
+end
+
 return CharacterService
