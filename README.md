@@ -120,12 +120,19 @@ en mémoire et l'affiche au joueur : rien n'est perdu côté code, mais rien n'e
 
 Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
 
-- **Casier** : chapeaux et peintures d'arme, équipés classe par classe. Un chapeau
+- **Casier** : chapeaux, équipés classe par classe (les peintures d'arme se
+  choisissent désormais à l'Armurerie, comme coloris). Un chapeau
   remplace le couvre-chef de la classe ; le corps garde sa silhouette pour qu'on
   reconnaisse la classe de loin. 22 chapeaux et 17 peintures (`src/shared/Catalog.luau`).
   Présentoir : en haut le chapeau et la peinture portés, en dessous les tuiles des
   objets (vrai modèle 3D, rareté, cadenas), à droite la fiche de l'objet choisi
   (modèle qui tourne et se fait pivoter au doigt, phrase, provenance, Équiper).
+- **Coloris d'arme (Armurerie)** : sous les skins, la grille des peintures ; un clic
+  sur un coloris possédé l'équipe aussitôt sur l'arme de la classe. Il habille la
+  pièce « Peinture » des blocs (skin Cubique) et, sur un modèle importé, les pièces
+  listées dans `Config.WeaponPaints` (AR15 : crosse, poignée, garde-main, boîtier).
+  Les modèles Meshy IA gardent leurs couleurs. Le Fusil du Bagarreur a deux skins,
+  AR15 (`DefaultSkin`) et Cubique (`NoMeshy`).
 - **Armurerie** : pour chaque classe, son arme puis le **skin** de l'arme (allure du
   modèle 3D, aucun effet sur le tir) : **Cubique** (blocs Roblox), **Meshy IA**
   (modèles Meshy par rareté, par défaut) et **AR15** (réservé au fusil à rivets du

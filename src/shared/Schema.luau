@@ -163,6 +163,8 @@ Schema.Types = {
 			},
 			{ Key = "Color", Type = "color", Label = "Couleur de l'arme", Group = "Apparence" },
 			{ Key = "ProjectileColor", Type = "color", Label = "Couleur du projectile", Group = "Apparence" },
+			{ Key = "DefaultSkin", Type = "ref", Label = "Skin par défaut", Group = "Apparence", Ref = "WeaponSkin" },
+			{ Key = "NoMeshy", Type = "bool", Label = "Sans skin Meshy IA", Group = "Apparence" },
 			num("Damage", "Dégâts par tir", "Dégâts", 0, 500, "PV"),
 			num("MinDamage", "Dégâts sans charge", "Dégâts", 0, 500, "PV"),
 			num("MaxDamage", "Dégâts à pleine charge", "Dégâts", 0, 500, "PV"),
@@ -269,6 +271,20 @@ Schema.Types = {
 			{ Key = "Model", Type = "text", Label = "Nom du modèle importé", Group = "Modèle", MaxLength = 40 },
 			{ Key = "Weapon", Type = "ref", Label = "Réservé à l'arme", Group = "Modèle", Ref = "Weapon" },
 			{ Key = "Description", Type = "text", Label = "Phrase", Group = "Général", MaxLength = 120 },
+		},
+	},
+	WeaponPaint = {
+		Label = "Peinture d'un modèle d'arme importé",
+		Source = "WeaponPaints",
+		Fields = {
+			{
+				Key = "Parts",
+				Type = "text",
+				Label = "Pièces peintes (matériaux séparés par des virgules)",
+				Group = "Modèle",
+				MaxLength = 120,
+				Required = true,
+			},
 		},
 	},
 	Ability = {

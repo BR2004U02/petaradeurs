@@ -303,6 +303,7 @@ local function buildViewmodel()
 		skin = weaponSkin,
 		paint = if typeof(paintColor) == "Color3" then paintColor elseif spec then teamColor else def.Color,
 		paintMaterial = material,
+		lockerPaint = typeof(paintColor) == "Color3",
 		scale = if spec then spec.Scale else 1,
 		rarity = if typeof(rarityId) == "string" then rarityId else nil,
 	})
