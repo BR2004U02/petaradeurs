@@ -247,15 +247,36 @@ local function imported(id: string, rarity: string?, skin: string?): Model?
 	return nil
 end
 
+local skinAvailable: (id: string, skin: string, def: { [string]: any }?) -> boolean
+-- Skin d'une arme quand le joueur n'en a choisi aucun (ou un indisponible) :
+-- son DefaultSkin, sinon Config.DefaultWeaponSkin, sinon Cubique (toujours là).
+function WeaponModels.defaultSkin(id: string): string
+	local weapon = Config.Weapons[id]
+	for _, skin in { weapon and weapon.DefaultSkin, Config.DefaultWeaponSkin } do
+		if typeof(skin) == "string" and skinAvailable(id, skin) then
+			return skin
+		end
+	end
+	return "Cubique"
+end
+
+-- Le skin choisi s'il habille cette arme, sinon celui par défaut.
+function WeaponModels.resolveSkin(id: string, skin: string?): string
+	if typeof(skin) == "string" and skinAvailable(id, skin) then
+		return skin
+	end
+	return WeaponModels.defaultSkin(id)
+end
+
 -- Vrai si l'arme a un modèle importé (réglages d'affichage propres).
 function WeaponModels.hasImport(id: string, skin: string?): boolean
-	return imported(id, nil, skin) ~= nil
+	return imported(id, nil, WeaponModels.resolveSkin(id, skin)) ~= nil
 end
 
 -- Vrai si le skin peut habiller cette arme maintenant : réservé à une autre arme
 -- ou modèle pas encore importé = indisponible. Partagé par le serveur (vérifie
 -- l'équipement) et l'Armurerie (tuile « bientôt »).
-function WeaponModels.skinAvailable(id: string, skin: string, def: { [string]: any }?): boolean
+skinAvailable = function(id: string, skin: string, def: { [string]: any }?): boolean
 	local d = def or skinDef(skin)
 	if not d then
 		return false
@@ -276,15 +297,20 @@ function WeaponModels.skinAvailable(id: string, skin: string, def: { [string]: a
 		local model = d.Model and entry:FindFirstChild(d.Model)
 		return model ~= nil and model:IsA("Model")
 	end
+	local weapon = Config.Weapons[id]
+	if weapon and weapon.NoMeshy then
+		return false
+	end
 	return imported(id, nil, nil) ~= nil
 end
+WeaponModels.skinAvailable = skinAvailable
 
 -- Pièces d'un modèle importé qui prennent la peinture du Casier
 -- (Config.WeaponPaints["<Arme>_<Skin>"], sinon Config.WeaponPaints["<Arme>"]),
 -- en ensemble de Materiau. nil si l'arme n'en a pas.
 function WeaponModels.paintedParts(id: string, skin: string?): { [string]: boolean }?
 	local paints = Config.WeaponPaints or {}
-	local entry = paints[id .. "_" .. (skin or Config.DefaultWeaponSkin)] or paints[id]
+	local entry = paints[id .. "_" .. WeaponModels.resolveSkin(id, skin)] or paints[id]
 	if not entry or typeof(entry.Parts) ~= "string" then
 		return nil
 	end
@@ -293,6 +319,18 @@ function WeaponModels.paintedParts(id: string, skin: string?): { [string]: boole
 		set[name] = true
 	end
 	return set
+end
+
+-- Vrai si une peinture change l'allure de l'arme dans ce skin : blocs Roblox
+-- (pièce « Peinture »), modèle importé avec une pièce « Peinture » ou des pièces
+-- listées dans Config.WeaponPaints. Faux pour les modèles Meshy sculptés d'un bloc.
+function WeaponModels.takesPaint(id: string, skin: string?): boolean
+	local resolved = WeaponModels.resolveSkin(id, skin)
+	local template = imported(id, nil, resolved)
+	if not template then
+		return true
+	end
+	return template:FindFirstChild("Peinture", true) ~= nil or WeaponModels.paintedParts(id, resolved) ~= nil
 end
 
 export type BuildOptions = {
@@ -317,10 +355,11 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	local muzzlePos: Vector3
 
 	local sight: Vector3? = nil
-	local template = imported(id, opts.rarity, opts.skin)
+	local skin = WeaponModels.resolveSkin(id, opts.skin)
+	local template = imported(id, opts.rarity, skin)
 	-- Modèle importé : pièces peintes en plus de « Peinture », seulement avec une
 	-- peinture du Casier (sans elle, l'arme garde ses couleurs d'origine).
-	local painted = if template and opts.lockerPaint then WeaponModels.paintedParts(id, opts.skin) else nil
+	local painted = if template and opts.lockerPaint then WeaponModels.paintedParts(id, skin) else nil
 	if template then
 		model = template:Clone()
 		model:SetAttribute("Importe", true)
@@ -389,7 +428,7 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 	model:SetAttribute("Objet", WeaponModels.objectName(id))
 	model:SetAttribute("Arme", id)
 	model:SetAttribute("Rarete", opts.rarity or "Commun")
-	model:SetAttribute("Skin", opts.skin)
+	model:SetAttribute("Skin", skin)
 	local primary: BasePart? = nil
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

@@ -126,12 +126,11 @@ local function weaponRarity(look: { [string]: any }?): string
 end
 
 -- Skin de l'arme portée (Armurerie), sinon le skin par défaut.
-local function weaponSkin(look: { [string]: any }?): string
+local function weaponSkin(look: { [string]: any }?, className: string): string
+	local class = Config.Classes[className]
+	local weaponId = if class then class.Weapon else "Rivets"
 	local skin = look and look.Skin
-	if typeof(skin) == "string" and Config.WeaponSkins[skin] then
-		return skin
-	end
-	return Config.DefaultWeaponSkin
+	return WeaponModels.resolveSkin(weaponId, if typeof(skin) == "string" then skin else nil)
 end
 
 local function dress(model: Model, className: string, team: string, look: { [string]: any }?)
@@ -226,7 +225,7 @@ local function dress(model: Model, className: string, team: string, look: { [str
 	local weapon = Config.Weapons[weaponId]
 	local paint = look and look.Peinture
 	local paintMaterial = if paint and paint.Material then (Enum.Material :: any)[paint.Material] else nil
-	local skin = weaponSkin(look)
+	local skin = weaponSkin(look, className)
 	local detailed = WeaponModels.Parts[weaponId] ~= nil or WeaponModels.hasImport(weaponId, skin)
 	local gunModel = WeaponModels.build(weaponId, weapon, {
 		skin = skin,
@@ -314,7 +313,7 @@ function CharacterService.spawnPlayer(
 	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
 	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
 	player:SetAttribute("WeaponRarity", weaponRarity(look))
-	player:SetAttribute("WeaponSkin", weaponSkin(look))
+	player:SetAttribute("WeaponSkin", weaponSkin(look, className))
 	local ok, err = pcall(function()
 		player:LoadCharacterWithHumanoidDescription(desc)
 	end)
@@ -380,7 +379,7 @@ function CharacterService.refreshLook(player: Player)
 	player:SetAttribute("PaintColor", if paint then paint.Color else nil)
 	player:SetAttribute("PaintMaterial", if paint then paint.Material else nil)
 	player:SetAttribute("WeaponRarity", weaponRarity(look))
-	player:SetAttribute("WeaponSkin", weaponSkin(look))
+	player:SetAttribute("WeaponSkin", weaponSkin(look, className))
 	dress(character, className, team, look)
 end
 

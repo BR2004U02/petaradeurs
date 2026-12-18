@@ -263,7 +263,36 @@ if realAr then
 	end
 	copy.Parent = nil
 end
-check(WeaponModels.paintedParts("Fusil") ~= nil, "Fusil (AR15 du Bagarreur) : peinture prévue")
+-- Fusil du Bagarreur : AR15 (par défaut) et Cubique, deux skins de la même arme,
+-- tous deux à colorier ; pas de skin Meshy IA (Fusil.Commun est l'AR15).
+local realFusil = imports["Armes.rbxm/Fusil"]
+check(realFusil ~= nil and realFusil:FindFirstChild("AR15") ~= nil, "Fusil.AR15 présent dans src/assets/Armes.rbxm")
+if realFusil then
+	local fusil = realFusil:Clone()
+	fusil.Parent = armes
+	check(WeaponModels.defaultSkin("Fusil") == "AR15", "Fusil : AR15 par défaut")
+	check(WeaponModels.skinAvailable("Fusil", "Cubique"), "Fusil : skin Cubique")
+	check(not WeaponModels.skinAvailable("Fusil", "Meshy"), "Fusil : pas de skin Meshy IA")
+	check(
+		WeaponModels.takesPaint("Fusil", "AR15") and WeaponModels.takesPaint("Fusil", "Cubique"),
+		"Fusil : coloriable"
+	)
+	local red = roblox.Color3.new(1, 0, 0)
+	for _, skin in { "AR15", "Cubique" } do
+		local m = WeaponModels.build("Fusil", Config.Weapons.Fusil, { skin = skin, paint = red, lockerPaint = true })
+		local hit = false
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.Color == red then
+				hit = true
+			end
+		end
+		check(hit, "Fusil " .. skin .. " : le coloris s'applique")
+		check(m:GetAttribute("Skin") == skin, "Fusil " .. skin .. " : skin construit")
+	end
+	local default = WeaponModels.build("Fusil", Config.Weapons.Fusil, {})
+	check(default:GetAttribute("Skin") == "AR15" and default:GetAttribute("Importe") == true, "Fusil sans choix : AR15")
+	fusil.Parent = nil
+end
 check(WeaponModels.paintedParts("Piston") == nil, "Piston : pas de pièces peintes en plus")
 
 -- Animations et chargeurs : les rôles animés ont leurs réglages.

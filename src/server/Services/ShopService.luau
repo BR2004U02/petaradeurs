@@ -147,16 +147,16 @@ function ShopService.equipSkin(player: Player, weaponId: any, skinId: any): (boo
 end
 
 -- Skin de l'arme d'une classe : celui choisi à l'Armurerie s'il est encore
--- disponible, sinon le skin par défaut.
+-- disponible, sinon le skin par défaut de l'arme.
 function ShopService.weaponSkin(player: Player, className: string): string
 	local data = DataService.get(player)
 	local class = Config.Classes[className]
-	local skins = data and data.weaponSkins
-	local chosen = if class and typeof(skins) == "table" then skins[class.Weapon] else nil
-	if typeof(chosen) == "string" and class and WeaponModels.skinAvailable(class.Weapon, chosen) then
-		return chosen
+	if not class then
+		return Config.DefaultWeaponSkin
 	end
-	return Config.DefaultWeaponSkin
+	local skins = data and data.weaponSkins
+	local chosen = if typeof(skins) == "table" then skins[class.Weapon] else nil
+	return WeaponModels.resolveSkin(class.Weapon, if typeof(chosen) == "string" then chosen else nil)
 end
 
 -- Tenue d'un joueur pour une classe : { Chapeau = Item?, Peinture = Item? }

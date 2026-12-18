@@ -163,6 +163,8 @@ Schema.Types = {
 			},
 			{ Key = "Color", Type = "color", Label = "Couleur de l'arme", Group = "Apparence" },
 			{ Key = "ProjectileColor", Type = "color", Label = "Couleur du projectile", Group = "Apparence" },
+			{ Key = "DefaultSkin", Type = "ref", Label = "Skin par défaut", Group = "Apparence", Ref = "WeaponSkin" },
+			{ Key = "NoMeshy", Type = "bool", Label = "Sans skin Meshy IA", Group = "Apparence" },
 			num("Damage", "Dégâts par tir", "Dégâts", 0, 500, "PV"),
 			num("MinDamage", "Dégâts sans charge", "Dégâts", 0, 500, "PV"),
 			num("MaxDamage", "Dégâts à pleine charge", "Dégâts", 0, 500, "PV"),

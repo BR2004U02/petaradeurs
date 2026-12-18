@@ -103,12 +103,17 @@ local function paintModel(item: any, weaponId: string?, skin: string?): Model
 	return posed(model)
 end
 
--- Armurerie : l'arme d'une classe dans un skin, à la rareté du joueur.
--- item = { Kind = "Arme", Weapon = id, Skin = skinId, WeaponRarity = rareté? }
+-- Armurerie : l'arme d'une classe dans un skin, à la rareté du joueur, avec son
+-- coloris. item = { Kind = "Arme", Weapon = id, Skin = skinId, WeaponRarity = rareté?,
+-- Paint = peinture du Catalog? }
 local function skinModel(item: any): Model
+	local paint = item.Paint
 	local model = WeaponModels.build(item.Weapon, Config.Weapons[item.Weapon] or {}, {
 		skin = item.Skin,
 		rarity = item.WeaponRarity,
+		paint = if paint then paint.Color else nil,
+		paintMaterial = if paint and paint.Material then (Enum.Material :: any)[paint.Material] else nil,
+		lockerPaint = paint ~= nil,
 	})
 	return posed(model)
 end
