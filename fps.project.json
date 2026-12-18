@@ -6,8 +6,8 @@
       "Bibliotheques": {
         "$path": "bibliotheques"
       },
-      "Essai": {
-        "$path": "fps/shared"
+      "Shared": {
+        "$path": "src/shared"
       },
       "Assets": {
         "$className": "Folder",
@@ -17,22 +17,46 @@
         "Armes": {
           "$path": "src/assets/Armes.rbxm"
         }
+      },
+      "XSF": {
+        "$path": "xsf/ReplicatedStorage/XSF"
       }
     },
     "ServerScriptService": {
       "Essai": {
         "$path": "fps/server"
+      },
+      "AdminXSF": {
+        "$path": "src/server/Services/AdminXSF.luau"
+      },
+      "XSF": {
+        "$path": "xsf/ServerScriptService/XSF"
+      }
+    },
+    "ServerStorage": {
+      "XSF_Tools": {
+        "$path": "xsf/ServerStorage/XSF_Tools"
       }
     },
     "StarterPlayer": {
       "$properties": {
-        "CameraMode": "LockFirstPerson",
         "CharacterWalkSpeed": 18
       },
       "StarterPlayerScripts": {
         "Essai": {
           "$path": "fps/client"
+        },
+        "MenuAdminXSF": {
+          "$path": "src/client/Controllers/MenuAdminXSF.luau"
+        },
+        "XSF_Boot": {
+          "$path": "xsf/StarterPlayerScripts/XSF_Boot.rbxm"
         }
+      }
+    },
+    "HttpService": {
+      "$properties": {
+        "HttpEnabled": true
       }
     },
     "Lighting": {
@@ -45,6 +69,9 @@
     "Workspace": {
       "$properties": {
         "Gravity": 196.2
+      },
+      "XSF_TestMap": {
+        "$path": "xsf/Workspace/XSF_TestMap.rbxm"
       }
     },
     "SoundService": {}

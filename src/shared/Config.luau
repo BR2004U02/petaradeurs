@@ -370,6 +370,33 @@ Config.Weapons = {
 }
 
 ----------------------------------------------------------------------
+-- Système XSF (refonte du combat, déc. 2026) : nos armes adaptées à XSF.
+-- Une fiche par arme de Config.Weapons portée par XSF (dossier
+-- xsf/ReplicatedStorage/XSF/Weapons/<Id>/). Les chiffres de tir restent dans
+-- Config.Weapons ; ici seulement ce qu'XSF demande en plus.
+-- Base : arme XSF dont on reprend les animations (prise, rechargement, inspection).
+-- Classe : classe XSF (Rifle, SMG, Sniper, Shotgun, Pistol, Melee, Launcher).
+-- Taille : multiplie l'échelle de Config.WeaponHolds (à régler dans le lieu d'essai).
+----------------------------------------------------------------------
+Config.ArmesXSF = {
+	Rivets = { Base = "M4A1", Classe = "Rifle" },
+	Fusil = { Base = "M4A1", Classe = "Rifle" },
+	Piston = { Base = "R700", Classe = "Sniper" },
+	Manivelle = { Base = "M249", Classe = "Rifle" },
+	Bouchons = { Base = "G17", Classe = "Pistol" },
+	Pansements = { Base = "MP5", Classe = "SMG" },
+	Petards = { Base = "M79", Classe = "Launcher", ModeleProjectile = "M320" },
+	Poele = { Base = "TOMAHAWK", Classe = "Melee" },
+	Cle = { Base = "TOMAHAWK", Classe = "Melee" },
+	Baguette = { Base = "MACHETE", Classe = "Melee" },
+}
+
+-- Armes du catalogue XSF (réalistes) : vérifiées à la main avant d'entrer dans le
+-- jeu. Le menu admin (F7) enregistre les verdicts de BRU ; cette liste les reprend
+-- dans le code une fois exportés. Statut : AVerifier, Validee ou Refusee.
+Config.VerificationXSF = {}
+
+----------------------------------------------------------------------
 -- Raretés des armes : une arme a 5 niveaux d'amélioration, chaque niveau a
 -- son modèle 3D (ReplicatedStorage.Assets.Armes.<Arme>.<Rareté>) et ses effets.
 -- Les effets restent visuels : aucun avantage de visée.

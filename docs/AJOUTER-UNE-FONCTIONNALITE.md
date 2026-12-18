@@ -122,6 +122,29 @@ modifiables et sauvegardées, sans rien coder de plus.
 6. Équilibrage : vérifier le temps pour abattre au stand de tir (cible 0,6 à 0,9 s sur 150 PV).
 7. Action du joueur pour l'utiliser : section 3.1.
 
+### 3.2 bis Une arme sur le système XSF (refonte du combat, déc. 2026)
+
+Le combat passe sur XSF (`xsf/README.md`). Toute modification se fait d'abord dans le
+lieu d'essai (`fps.project.json` → `fps_systeme.rbxlx`).
+
+- **Adapter une de nos armes** : fiche `Config.Weapons` comme d'habitude, plus une fiche
+  `Config.ArmesXSF.<Id>` (`Base` = arme XSF dont on reprend les animations, `Classe`,
+  `Taille`…), puis copier un de nos dossiers `xsf/ReplicatedStorage/XSF/Weapons/<Id>/`
+  sous le nouvel Id (ses deux modules sont génériques). Le modèle 3D est celui de
+  `WeaponModels`, converti tout seul au démarrage. Un nouveau champ de fiche XSF se règle
+  dans `bibliotheques/FPS/ConversionXSF.luau` (et `Schema.Types.ArmeXSF`).
+- **Introduire une arme du catalogue XSF** : seulement si elle est **Validée** dans le menu
+  admin (F7) et recopiée dans `Config.VerificationXSF` (« Exporter »). Penser au crédit
+  CC BY de son modèle (attribut `XSF_ModelCredit`).
+- **Capacité qui déplace le joueur ou blesse** : passer par `PontXSF`
+  (`autoriserMouvement` avant un bond ou une poussée, sinon l'anti-triche d'XSF le note ;
+  `degats` pour que le fil des éliminations d'XSF suive ; `bouclier` pour une pièce qui
+  doit arrêter ses balles).
+- **Touches** : XSF a ses propres touches (`GameConfig.Keybinds`). Avant d'en ajouter une
+  dans `Controls`, vérifier qu'elle n'y est pas déjà prise (R, C, Maj, V, T, G, I, J, L, K,
+  N, B, F, X, Y, O, P, Alt, 1-9). Z et Q restent libres pour l'AZERTY.
+- `lune run tests/xsf.test.luau` vérifie conversions, dossiers, animations de base et réglages.
+
 ### 3.3 Un effet de statut (ex. brûlure)
 
 1. Fiche de données (ex. `Config.StatusEffects.Brulure` : `DamagePerSecond`,

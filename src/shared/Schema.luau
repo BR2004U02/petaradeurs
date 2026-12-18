@@ -511,6 +511,56 @@ Schema.Types = {
 			},
 		},
 	},
+	-- Système XSF : nos armes adaptées (Config.ArmesXSF) et verdicts sur les
+	-- armes du catalogue XSF (Config.VerificationXSF).
+	ArmeXSF = {
+		Label = "Arme adaptée à XSF",
+		Source = "ArmesXSF",
+		Fields = {
+			{
+				Key = "Base",
+				Type = "text",
+				Label = "Arme XSF dont on reprend les animations",
+				Group = "Général",
+				MaxLength = 30,
+				Required = true,
+			},
+			{
+				Key = "Classe",
+				Type = "enum",
+				Label = "Classe XSF",
+				Group = "Général",
+				Options = { "Rifle", "SMG", "Sniper", "Shotgun", "Pistol", "Melee", "Launcher" },
+				Required = true,
+			},
+			num("Taille", "Taille du modèle (× prise du jeu)", "Apparence", 0.3, 3, "×"),
+			{ Key = "Rarete", Type = "ref", Label = "Modèle (rareté)", Group = "Apparence", Ref = "WeaponRarity" },
+			int("Reserve", "Munitions de réserve", "Munitions", 0, 999, "balles"),
+			num("VitesseBalle", "Vitesse de la balle", "Tir", 5, 2000, "m/s"),
+			{
+				Key = "ModeleProjectile",
+				Type = "text",
+				Label = "Modèle XSF du projectile",
+				Group = "Tir",
+				MaxLength = 30,
+			},
+		},
+	},
+	VerificationXSF = {
+		Label = "Vérification d'une arme XSF",
+		Source = "VerificationXSF",
+		Fields = {
+			{
+				Key = "Statut",
+				Type = "enum",
+				Label = "Statut",
+				Group = "Général",
+				Options = { "AVerifier", "Validee", "Refusee" },
+				Required = true,
+			},
+			{ Key = "Note", Type = "text", Label = "Remarque", Group = "Général", MaxLength = 200 },
+		},
+	},
 	Structure = {
 		Label = "Structure",
 		Source = "Structures",

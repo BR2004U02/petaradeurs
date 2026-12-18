@@ -17,6 +17,7 @@ local Combatants = require(script.Parent.Combatants)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
 local StructureService = require(script.Parent.StructureService)
+local PontXSF = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("PontXSF"))
 
 local CombatService = {}
 
@@ -367,6 +368,8 @@ local function onAbility(player: Player, abilityName: any)
 		return -- trop tôt (petite marge pour la latence)
 	end
 	info.abilityReadyAt = t + ability.Cooldown
+	-- Bond, grappin, saut-fusée, glissade : déplacements qu'XSF ne voit pas.
+	PontXSF.autoriserMouvement(player)
 	AbilityService.apply(info, abilityName)
 	remotes.AbilityFx:FireAllClients(info.model, abilityName)
 end

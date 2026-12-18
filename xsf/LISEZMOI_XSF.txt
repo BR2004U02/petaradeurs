@@ -1,0 +1,82 @@
+--[[
+
+XSF, the shooter framework for Roblox
+https://xsfshooter.com
+
+
+INSTALLING
+
+The easiest way: install the XSF Manager plugin (Creator Store > Plugins,
+search "XSF Manager"). It installs and upgrades XSF for you, keeps a backup
+of your old version and keeps your settings. To do it by hand instead:
+
+This model holds three folders (and an optional fourth). Drag each one into the
+service it is named after, then delete the leftover XSF_Release folder:
+
+  ReplicatedStorage   ->  put the XSF folder into ReplicatedStorage
+  ServerScriptService ->  put the XSF folder into ServerScriptService
+  StarterPlayerScripts -> put XSF_Boot into StarterPlayer > StarterPlayerScripts
+  ServerStorage       ->  optional: put XSF_Tools into ServerStorage. It holds
+                          XSF_GunGiver (drag it into Workspace: a pad that gives
+                          a gun, pick which one in its attributes) and the ACS
+                          gun importer (see the docs). Nothing there runs by itself.
+  Workspace           ->  optional: XSF_TestMap is a small map to try everything
+                          out: a house to clear, a range out to 150 studs, a vault
+                          course, walls to shoot through, dummies and an
+                          explosives yard. Drag it into Workspace to use it and
+                          delete it when you build your own map.
+
+Then turn on HTTP requests, which XSF needs to check its license:
+
+  Home > Game Settings > Security > Allow HTTP Requests
+
+Press Play. If your copy came with a key you are ready to go. If it did not,
+you get a small box asking for your license key once. It is on your account
+page at xsfshooter.com/account, and the place remembers it afterwards.
+
+
+SETTING IT UP
+
+The easy way: open your dashboard at https://xsfshooter.com/dashboard
+and pick your game style, weapons and settings there. No code needed. Your
+games pick the settings up the next time a server starts.
+
+The Studio way: everything can also be changed in
+ReplicatedStorage.XSF.GameConfig and in each XSF.Weapons.<gun>.Config. Anything
+you change in Studio always beats the website for that one setting, so the two
+never fight. To make a game use a named preset from your dashboard, set
+Preset = "Name" in GameConfig.
+
+The full list of options, the weapon format and both APIs are documented at
+https://xsfshooter.com/docs
+
+
+WHAT YOU CAN EDIT
+
+These files are yours to change:
+
+  XSF.GameConfig                every framework option
+  XSF.Weapons.<gun>.Config      per weapon stats
+  XSF.Client.API                the client API you build UI against
+  ServerScriptService.XSF.Server the server API
+
+The rest of the framework is compiled for release, so it is minified and its
+internal names are shortened. You do not need to edit it, and changing it will
+break your copy. If something is missing that you want to configure, ask and it
+will be added as a proper option. Ask in the XSF Discord:
+https://discord.gg/W8mWeGqMeJ
+
+
+LICENSE
+
+Free to use, including in games that earn Robux. Your key is tied to your
+account and can be used in as many of your own games as you like. Each game
+that runs XSF shows up on your account page, where you can revoke any single
+game without touching the rest.
+
+Do not reupload this model or pass the file around. Send people to the site so
+they always get the newest build.
+
+]]
+
+return "See the comment at the top of this script, or https://xsfshooter.com/docs"

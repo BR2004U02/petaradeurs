@@ -16,6 +16,8 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local WeaponMath = require(Shared.WeaponMath)
 local Combatants = require(script.Parent.Combatants)
+-- Pont vers le système de combat XSF (refonte en cours) : sans XSF, ne fait rien.
+local PontXSF = require(ReplicatedStorage:WaitForChild("Bibliotheques"):WaitForChild("FPS"):WaitForChild("PontXSF"))
 
 local AbilityService = {}
 
@@ -64,6 +66,7 @@ local function barrique(info: Combatants.Info)
 		barrel.Anchored = true
 		barrel.Material = Enum.Material.SmoothPlastic
 		barrel.Color = Color3.fromRGB(150, 100, 60)
+		PontXSF.bouclier(barrel) -- arrête aussi les balles d'XSF
 		barrel.Parent = shield
 		local hoop = Instance.new("Part")
 		hoop.Name = "Cerclage"
@@ -171,6 +174,7 @@ local function sautFusee(info: Combatants.Info)
 				})
 				if other.player then
 					-- Le personnage d'un joueur est simulé par son client : c'est lui qui applique la poussée.
+					PontXSF.autoriserMouvement(other.player)
 					knockbackRemote:FireClient(other.player, velocity)
 				elseif other.alive then
 					other.root.AssemblyLinearVelocity = velocity

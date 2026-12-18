@@ -1,0 +1,117 @@
+--[[
+ABOUT XSF 3.1.1
+
+XSF is a first person shooter framework for Roblox developers.
+Copyright 2026 XSF. Existing XSF license terms apply.
+Home: https://xsfshooter.com   Contact: support@xsfshooter.com
+
+NEW IN 3.1.1
+Sights, grips and lasers that sit on every gun, iron sights that line up with
+the bullets, rockets that hit where you aim, real stabs and chops for every
+knife, hand plants when climbing, no glass ghosting round the gun, and real
+animation clips for the character (GameConfig.CharacterAnims, off until set).
+
+NEW IN 3.1
+The XSF Manager plugin (install, upgrade with a backup, add-ons), Avatar arms,
+a maximum bullet range, Roblox's camera while no gun is out, a ready Gun
+Giver, hitboxes for custom NPCs and fixes. See the patch notes on the site.
+
+NEW IN 3.0
+110 weapons, new first person arms, inspects and knife attacks, real
+magazines, hold breath, third person body movement and recoil, and Cluster
+mode, so one server per game talks to the website for the whole game.
+
+PROTECTION AND EDITABLE SOURCE
+Some XSF modules ship in a protected form. Account fingerprints are
+traceability aids. The author retains readable source.
+Based on Prometheus by Elias Oelschner, https://github.com/prometheus-lua/Prometheus
+
+GameConfig, all weapon Config modules, Client.API, Server.Server, README,
+Version, Shared.Key, Shared.ModelCredits, ImportACS and test-map scripts
+remain readable. The entire XSF.UI folder, Theme and ScreenGui templates
+remain unchanged, so the look can still be restyled. From 3.1 the client UI
+modules (HUD, Crosshair, menus and the rest) ship protected like the core.
+
+NETWORK REQUESTS
+Server-side HTTPS license POSTs go to
+https://xsfshooter.vercel.app/api/license or https://xsfshooter.com/api/license at startup, then about
+hourly while healthy (less often in games with many servers). Startup retries use bounded backoff and jitter;
+unresolved/grace checks retry from 20 seconds, backing off to 5 minutes.
+Fields: key, gameId, placeId, studio, version, changed (option paths only),
+preset, fails (up to 10 fixed diagnostic reasons with counts), nonce (random
+session identifier), fingerprints (loaded server-module build markers).
+Normal license keys send no player data in the license check. Replies contain an ok
+boolean, reason and optional settings data. No reply is executable code.
+Validated initial site settings apply once before gameplay and pass the same
+config validation as local settings. UseWebsite=false disables site presets
+and the /api/versions metadata GET, while licensing still runs.
+
+Reports posts to the same /api/license endpoint every 900 seconds. A game
+with many servers sends from a random sample of about 50 servers. Licensed
+performance reports contain report="perf", validated key, gameId, placeId,
+job (server instance identifier), studio, version, period, player counts,
+server frame/physics/network/memory/instance statistics, XSF loop timings
+and counters, aggregate client FPS/device/graphics-mode spreads, bounded
+fixed error descriptions/counts and module fingerprints. No player names,
+user IDs, positions, chat or raw exception/stack text are included.
+GameConfig.PerformanceReports=false disables performance reports AND the
+following independent unlicensed heartbeat, including the startup attempt.
+Studio-only ServerStorage.XSF_ReportNow:Invoke() sends an enabled report.
+
+CLUSTER (3.0)
+Every 30 seconds each server writes a small MemoryStore entry (XSF_Servers:
+players, fps, version, running totals; XSF_ServerPlayers: its player list),
+both expiring after 2 minutes. One server per game (XSF_Lead) reads them and
+alone sends Pro reports for the game; dashboard commands and new settings
+reach the other servers through MessagingService topic XSF_Cluster. The
+XSF_SeenEver_v1 DataStore counts first visits for game analytics. Without
+MemoryStore access each server works alone, as in XSF 2.x.
+
+When unlicensed, a live server attempts a minimal report="license-heartbeat"
+at 5 seconds and every 900 seconds: licensed=false, gameId, placeId, version
+and loaded server-module fingerprints. It omits key, job, player counts,
+client samples and errors. Unlicensed Studio previews send no heartbeat.
+The website must add support for that report type before it appears in an
+admin panel. A source owner can remove any of these requests or markers.
+
+SettingsStore uses HTTPS /api/settings for a player's saved options when
+SettingsSave="Shared" and UseWebsite is enabled. That existing feature
+sends the validated license key, player UserId and their XSF settings/binds/
+kits. It sends no names or chat. SettingsSave="Game" uses this game's
+DataStore; "Off" disables settings persistence.
+
+PRO AND STUDIO OPTIONAL REPORTS AND ACTIONS
+Only a validated licensed session with a Pro/Studio live entitlement and
+Remote.Enabled=true sends Pro reports. Free accounts send no extra Pro data.
+Pro polls about every 40 seconds, from the leader server only: up to 200 player IDs, names and display
+names for the live server list, cap, fps, version, cfgHash, since, preset,
+useWebsite, plus key, gameId, placeId, job and studio. Pro flags report
+player ID/name/display name, suspicion score, medium/high level and up to
+six reasons of 120 characters. Every 900 seconds Pro stats send up to 80
+weapon names and equip/shot/hit/headshot/kill/damage/time-to-kill totals.
+Reports use the same two HTTPS hosts and /api/license. The website checks
+the account tier on every report. No chat, positions or source is sent.
+Five Remote boolean switches default true: Enabled controls all Pro work;
+Config permits live validated presets when UseWebsite is enabled; Announce
+permits dashboard announcement text; Kick permits staff kicks; Ban permits
+universe bans and unbans. Replies contain fixed actions and data only.
+These voluntary staff actions differ from license failure responses.
+
+LICENSE FAILURE AND DATASTORE USE
+XSF_License stores owner-entered key under "key" and lastOkV2={key,gameId,at}
+after an online success. Startup offline grace requires that exact key and
+universe, a nonfuture timestamp and an age below three days. Studio neither
+uses nor writes grace. Legacy timestamp-only grace is ignored.
+Explicit refusals invalidate local grace and block new XSF combat/damage.
+Temporary outages preserve an already-authorized running server. No key or
+invalid initial checks leave XSF combat blocked. Fixed category hints print
+once per session to Output. No players are kicked, banned or teleported and
+no project data is deleted as a tamper response. Existing visuals and
+cleanup may finish. Other game scripts keep running.
+
+Player settings also use XSF_Settings_v1 as a backup. Ownership persistence
+uses the configured Customization.SaveKey when SaveOwnership is enabled.
+Every client request remains server validated; security decisions use the
+server's independently loaded configuration, never client-provided stats.
+]]
+return "XSF 3.0.0 by Xypher. https://xsfshooter.com"

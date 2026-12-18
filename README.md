@@ -429,6 +429,30 @@ joueurs ni les tirs ; chaque élément est un `Objet` découpé par `Materiau`. 
   3D, table de butin à venir). `StructureService` : les tirs et les explosions abîment les objets
   destructibles ; à 0 PV ils disparaissent puis reviennent après `RespawnTime` secondes.
 
+## Refonte du combat avec XSF (en cours, déc. 2026)
+
+Le combat et les animations passent sur **XSF 3.1.1** (framework de shooter fourni par
+BRU, dossier [`xsf/`](xsf/README.md) : licence en ligne, ce qui est modifiable, mise à jour).
+Sauvegarde d'avant la refonte : commit `2b8fb21` de `main` et fichiers
+`_anciennes_versions/avant_xsf_2026-12-18/` des fichiers du projet.
+
+- **Étape 1 (faite) : lieu d'essai** `fps_systeme.rbxlx` (`rojo build fps.project.json
+  -o fps_systeme.rbxlx`), tout sur XSF : carte d'essai d'XSF, nos 10 armes adaptées
+  (fiches converties depuis `Config.Weapons`, nos modèles 3D, animations d'une arme XSF
+  proche : `Config.ArmesXSF`), capacités d'essai Ruade (E) et Bouclier-barrique (H).
+- **Menu admin des armes XSF (F7 ou bouton « 🔧 Armes XSF »)** : liste les 110 armes du
+  catalogue et les nôtres, « Équiper » (l'arme seule en main) ou « + Ajouter », puis ✔
+  Valider / ✖ Refuser / ↺ À vérifier avec une remarque. Une arme du catalogue n'entre dans
+  le jeu qu'une fois **Validée** (`ArmesXSF.introduisible`). Verdicts gardés dans le
+  DataStore `ArmesXSF_Verification_v1` (lieu publié) ; « Exporter » donne le texte à
+  recopier dans `Config.VerificationXSF`.
+- Capacités : `bibliotheques/FPS/PontXSF.luau` (dégâts passés par XSF, déplacements
+  autorisés pour l'anti-triche d'XSF, bouclier qui arrête ses balles, soin du
+  Lance-pansements). Déjà branché dans `AbilityService`/`CombatService` du jeu : sans XSF,
+  ces appels ne font rien.
+- **Étape 2 (après l'essai de BRU dans Studio)** : le jeu lui-même passe sur XSF
+  (`Weapon.luau`, `CombatService`, HUD, capacités, classes).
+
 ## Caméra du lobby
 
 Au lobby, caméra à la 3e personne et pas d'arme, pour voir sa tenue (chapeau,

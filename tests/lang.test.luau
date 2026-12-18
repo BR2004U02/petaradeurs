@@ -104,6 +104,9 @@ local LOG_FILES = {
 	["client/Atelier.client.luau"] = true,
 	["server/Services/AtelierApi.luau"] = true,
 	["server/Services/AtelierService.luau"] = true,
+	-- Menu admin des armes XSF : outil interne, en français seulement.
+	["client/Controllers/MenuAdminXSF.luau"] = true,
+	["server/Services/AdminXSF.luau"] = true,
 	["server/Services/ContentBank.luau"] = true,
 	["shared/Content.luau"] = true,
 }
