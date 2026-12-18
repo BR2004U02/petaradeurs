@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Catalog = require(Shared.Catalog)
 local WeaponModels = require(Shared.WeaponModels)
 local Combatants = require(script.Parent.Combatants)
 
@@ -267,6 +268,36 @@ local function dress(model: Model, className: string, team: string, look: { [str
 			weld(part, head, spec.offset)
 		end
 	end
+	-- Traînée du Casier : un ruban qui suit le personnage quand il bouge.
+	for _, name in { "TraineeHaut", "TraineeBas" } do
+		local old = root:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local trailItem = look and look.Trainee
+	if trailItem and trailItem.Colors then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TraineeHaut"
+		a0.Position = Vector3.new(0, 0.9, 0.4)
+		a0.Parent = root
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TraineeBas"
+		a1.Position = Vector3.new(0, -0.9, 0.4)
+		a1.Parent = root
+		local ribbon = Instance.new("Trail")
+		ribbon.Name = "Trainee"
+		ribbon.Attachment0 = a0
+		ribbon.Attachment1 = a1
+		ribbon.Color = Catalog.colorSequence(trailItem.Colors)
+		ribbon.Transparency = NumberSequence.new(0.15, 1)
+		ribbon.Lifetime = 0.45
+		ribbon.MinLength = 0.2
+		ribbon.LightEmission = 0.35
+		ribbon.FaceCamera = true
+		ribbon.Parent = gear
+	end
+
 	model:SetAttribute("DressClass", className)
 	model:SetAttribute("DressTeam", team)
 

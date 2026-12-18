@@ -18,6 +18,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Combatants = require(script.Parent.Combatants)
+local ShopService = require(script.Parent.ShopService)
 local CharacterService = require(script.Parent.CharacterService)
 local CombatService = require(script.Parent.CombatService)
 local CaptureMode = require(script.Parent.CaptureMode)
@@ -691,7 +692,13 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 	else
 		remotes.KillFeed:FireAllClients(entry)
 	end
-	remotes.DeathFx:FireAllClients(victim.root.Position, direction)
+	-- Effet d'élimination du Casier du tireur (sinon les confettis d'origine).
+	local effectId = nil
+	if killer and killer.player and killer ~= victim then
+		local look = ShopService.look(killer.player, killer.class)
+		effectId = look and look.Effet and look.Effet.Id
+	end
+	remotes.DeathFx:FireAllClients(victim.root.Position, direction, effectId)
 	CharacterService.ragdoll(victim.model, direction)
 
 	if state.phase == "Match" and (victim.team == "Rouge" or victim.team == "Bleu" or victim.team == "Melee") then

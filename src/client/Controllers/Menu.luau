@@ -77,6 +77,7 @@ local tabButtons: { [string]: TextButton } = {}
 local currentTab = "Casier"
 local casierClass: string? = nil
 local casierKind = "Chapeau" -- Casier : sorte d'objet affichée dans la grille
+local DEFAULT_LOOK: { [string]: { scene: string, text: string } }
 local casierPick: { [string]: string } = {} -- Casier : objet choisi par sorte ("" = d'origine)
 local armurerieClass: string? = nil
 local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par arme
@@ -331,9 +332,20 @@ local function sourceText(item: any): string
 	return SOURCE_LABELS[item.Source] or ""
 end
 
+-- Ce qu'on porte quand un emplacement du Casier est laissé « d'origine ».
+DEFAULT_LOOK = {
+	Chapeau = {
+		scene = "Couvre-chef de la classe",
+		text = "Le couvre-chef de base de la classe, reconnaissable de loin.",
+	},
+	Peinture = { scene = "Couleur de ton équipe", text = "L'arme prend la couleur de ton équipe." },
+	Effet = { scene = "Confettis d'origine", text = "Un nuage de confettis à chaque élimination." },
+	Trainee = { scene = "Aucune traînée", text = "Rien ne te suit quand tu bouges." },
+}
+
 -- « Épique · Chapeau » ou « Rare · Peinture · Bois »
 local function kindLine(item: any): string
-	local line = Catalog.RarityNames[item.Rarity] .. " · " .. item.Kind
+	local line = Catalog.RarityNames[item.Rarity] .. " · " .. (Catalog.KindNames[item.Kind] or item.Kind)
 	if item.Material and Catalog.MaterialNames[item.Material] then
 		line ..= " · " .. Catalog.MaterialNames[item.Material]
 	end
@@ -496,7 +508,7 @@ local function renderCasier()
 		local on = slotKind == kind
 		local current = Catalog.get(loadout[slotKind])
 		local slot = smallButton(mid, "", if on then INK else WHITE, {
-			Position = UDim2.new((k - 1) * 0.5, if k == 1 then 3 else 5, 0, 3),
+			Position = UDim2.new(((k - 1) % 2) * 0.5, if k % 2 == 1 then 3 else 5, 0, 3 + math.floor((k - 1) / 2) * 64),
 			Size = UDim2.new(0.5, -8, 0, 60),
 		}, function()
 			casierKind = slotKind
@@ -520,7 +532,7 @@ local function renderCasier()
 		fixedText(slot, {
 			Position = UDim2.fromOffset(60, 2),
 			Size = UDim2.new(1, -64, 0, 16),
-			Text = if slotKind == "Chapeau" then "Chapeau" else "Peinture",
+			Text = Catalog.KindNames[slotKind] or slotKind,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = if on then Color3.fromRGB(200, 195, 205) else GREY_TEXT,
 		}, 12)
@@ -536,8 +548,8 @@ local function renderCasier()
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Objets"
-	scroll.Position = UDim2.fromOffset(0, 72)
-	scroll.Size = UDim2.new(1, 0, 1, -72)
+	scroll.Position = UDim2.fromOffset(0, 136)
+	scroll.Size = UDim2.new(1, 0, 1, -136)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
@@ -629,19 +641,10 @@ local function renderCasier()
 	if not pickedItem then
 		fixedText(detail:FindFirstChild("Scene") :: Instance, {
 			Size = UDim2.fromScale(1, 1),
-			Text = if kind == "Chapeau" then "Couvre-chef de la classe" else "Couleur de ton équipe",
+			Text = DEFAULT_LOOK[kind].scene,
 			TextColor3 = GREY_TEXT,
 		}, 16)
-		detailTexts(
-			detail,
-			214,
-			"D'origine",
-			if kind == "Chapeau" then "Chapeau" else "Peinture",
-			GREY_TEXT,
-			if kind == "Chapeau"
-				then "Le couvre-chef de base de la classe, reconnaissable de loin."
-				else "L'arme prend la couleur de ton équipe."
-		)
+		detailTexts(detail, 214, "D'origine", Catalog.KindNames[kind] or kind, GREY_TEXT, DEFAULT_LOOK[kind].text)
 		local worn = loadout[kind] == nil
 		smallButton(detail, if worn then "✔ Porté" else "Remettre", if worn then GREEN else YELLOW, cta, function()
 			if not worn then

@@ -20,6 +20,7 @@ end
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sound = require(Shared.Sound)
+local Catalog = require(Shared.Catalog)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 -- Réglages publiés depuis l'Atelier, posés sur Config avant que le jeu ne s'en serve.
@@ -185,9 +186,14 @@ end)
 Net.get("Notify").OnClientEvent:Connect(Hud.notify)
 Net.get("MatchResults").OnClientEvent:Connect(Hud.showResults)
 
-Net.get("DeathFx").OnClientEvent:Connect(function(position: Vector3, direction: Vector3)
-	-- Kill : nuage de confettis projeté dans la direction du tir
-	Effects.confetti(position, direction, 28, 34)
+Net.get("DeathFx").OnClientEvent:Connect(function(position: Vector3, direction: Vector3, effectId: string?)
+	-- Kill : l'effet d'élimination du tireur, sinon un nuage de confettis dans la direction du tir
+	local effect = Catalog.get(effectId)
+	if effect and effect.Kind == "Effet" then
+		Effects.killEffect(effect, position, direction)
+	else
+		Effects.confetti(position, direction, 28, 34)
+	end
 	Effects.puff(position, 2.5)
 	Sound.play("Hurt", nil, 0.2)
 end)

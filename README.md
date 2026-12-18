@@ -274,6 +274,10 @@ de 1 s, tolérance de 250 ms), puis retire les PV et confirme au tireur.
   trio de tête en Mêlée générale) et leur équipement, puis les barres de niveau et
   du passe qui se remplissent. « Rejouer » reste choisi par défaut.
 - **Attente avant les bots** : 20 s (`Config.Matchmaking.MinWait`).
+- **Casier, quatre emplacements par classe** : chapeau, peinture d'arme, effet
+  d'élimination (vu par tous quand on élimine quelqu'un : bulles, confettis, étoiles,
+  pluie de sardines, frites, feu d'artifice) et traînée (ruban qui suit le personnage).
+  Boutique du jour : 6 objets.
 
 ## Outils de playtest
 

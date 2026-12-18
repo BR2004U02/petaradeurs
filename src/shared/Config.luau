@@ -778,7 +778,7 @@ Config.Economy = {
 		Epique = { Coins = 1500, Sardines = 300 },
 		Legendaire = { Sardines = 800 },
 	},
-	DailyOffers = 4, -- objets dans la boutique du jour (même boutique pour tous)
+	DailyOffers = 6, -- objets dans la boutique du jour (même boutique pour tous)
 	FeaturedDiscount = 0.2, -- remise sur la Vedette de la semaine
 	Missions = {
 		DailyCount = 3,
