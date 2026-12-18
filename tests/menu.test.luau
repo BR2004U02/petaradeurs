@@ -42,12 +42,29 @@ H.services.UserInputService = { InputChanged = sig, InputEnded = sig }
 H.services.MarketplaceService = { PromptProductPurchaseFinished = sig }
 H.services.StarterGui = {}
 local attrs = { Class = "Pistonneur" }
-H.services.Players = { LocalPlayer = {
+local me = {
 	UserId = 1,
+	DisplayName = "Moi",
 	GetAttribute = function(_, k)
 		return attrs[k]
 	end,
-} }
+}
+local friend = { UserId = 2, DisplayName = "Copain" }
+local others = { me, friend }
+H.services.Players = {
+	LocalPlayer = me,
+	GetPlayers = function()
+		return others
+	end,
+	GetPlayerByUserId = function(_, id)
+		for _, p in others do
+			if p.UserId == id then
+				return p
+			end
+		end
+		return nil
+	end,
+}
 H.isServer = false
 -- ItemPreview réel pour buildModel, mount simplifié (pas d'événements dans Lune)
 local IP = H.load("client/Controllers", "ItemPreview")
@@ -123,7 +140,7 @@ H.overrides.Net = {
 local src = fs.readFile("src/client/Controllers/Menu.luau")
 src = src:gsub(
 	"\nreturn Menu%s*$",
-	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end }\nreturn Menu\n"
+	"\nMenu._t = { casier = function() renderCasier() end, armurerie = function() renderArmurerie() end, armClass = function(c) armurerieClass = c end, armPick = function(w, k) armureriePick[w] = k end, armPaint = function(c, id, focus) armureriePaint[c] = id armurerieFocus = focus end, boutique = function() renderBoutique() end, passe = function() renderPasse() end, set = function(p, c) profile = p content = c timers = {} end, kind = function(k) casierKind = k end, pick = function(k, id) casierPick[k] = id end, shopPick = function(id) shopPick = id end, gift = function(open, target) giftOpen = open giftTarget = target end }\nreturn Menu\n"
 )
 fs.writeFile("src/client/Controllers/_MenuTest.luau", src)
 local ok, Menu = pcall(H.load, "client/Controllers", "_MenuTest")
@@ -144,6 +161,7 @@ local function run(name, fn)
 	local ok2, err = pcall(fn)
 	check(ok2, name .. " : " .. tostring(err))
 	check(#content:GetDescendants() > 20, name .. " : écran vide")
+	return content
 end
 -- Les peintures ont quitté le Casier (coloris à l'Armurerie) : le Casier retombe alors sur le 1er emplacement.
 for _, kind in { "Chapeau", "Peinture", "Effet", "Trainee" } do
@@ -183,6 +201,20 @@ Menu._t.armPaint("Bagarreur", "", "Skin")
 run("Boutique", Menu._t.boutique)
 Menu._t.shopPick("NoirMat")
 run("Boutique NoirMat", Menu._t.boutique)
+-- Club du Port (pas membre, puis membre) et fenêtre « Offrir » (sans ami choisi, avec ami, seul).
+profile.club = { ClubDuPort = true }
+profile.clubToday = true
+profile.giftsLeft = 3
+run("Boutique membre du Club", Menu._t.boutique)
+Menu._t.gift(true, nil)
+run("Boutique cadeau (choix de l'ami)", Menu._t.boutique)
+Menu._t.gift(true, 2)
+local giftScreen = run("Boutique cadeau pour Copain", Menu._t.boutique)
+local giftBox = giftScreen:FindFirstChild("Cadeau")
+check(giftBox ~= nil and giftBox:FindFirstChild("Joueur_2", true) ~= nil, "fenêtre Offrir : Copain dans la liste")
+others = { me }
+run("Boutique cadeau seul sur le serveur", Menu._t.boutique)
+Menu._t.gift(false, nil)
 run("Passe", Menu._t.passe)
 check(built > 500, "aperçus 3D construits")
 print(string.format("%d vérifications, %d échecs", H.passes, H.failures))

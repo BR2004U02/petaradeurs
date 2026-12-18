@@ -59,6 +59,9 @@ local function buildProfile(player: Player)
 		bought = data.bought,
 		firstPacks = data.firstPacks,
 		passes = ShopService.passesOf(player),
+		club = ShopService.membershipsOf(player),
+		clubToday = data.club.lastDay == Clock.day(),
+		giftsLeft = Config.Gifts.MaxPerDay - (if data.gifts.day == Clock.day() then data.gifts.count else 0),
 	}
 end
 
@@ -121,6 +124,17 @@ local ACTIONS: { [string]: (Player, ...any) -> (boolean, string) } = {
 	end,
 	BuyBoost = function(player: Player)
 		return ShopService.buyBoost(player)
+	end,
+	-- Cadeaux : objet de la boutique payé en Sardines, ou ami choisi avant un pack Robux.
+	GiftItem = function(player: Player, targetId: any, itemId: any)
+		return ShopService.giftItem(player, targetId, itemId)
+	end,
+	GiftIntent = function(player: Player, targetId: any, productKey: any)
+		return ShopService.giftIntent(player, targetId, productKey)
+	end,
+	-- Suivi des achats (statistiques seulement).
+	Track = function(player: Player, step: any, key: any)
+		return ShopService.track(player, step, key)
 	end,
 	-- Onglet Réglages : valeurs bornées, appliquées par le client, gardées dans la sauvegarde.
 	SaveSettings = function(player: Player, settings: any)
@@ -247,6 +261,7 @@ function MetaService.init()
 					if DataService.get(player) then
 						MissionService.refresh(player)
 						MissionService.login(player)
+						ShopService.clubDaily(player)
 						MetaService.push(player)
 						Economy.notify(player, "Nouvelle journée : nouvelles missions et nouvelle boutique !")
 					end

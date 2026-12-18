@@ -835,6 +835,25 @@ Config.GamePasses = {
 	{ Key = "CarteDuPort", Name = "Carte du Port VIP", Robux = 399, GamePassId = 0, CoinBonus = 0.1 },
 }
 
+-- Abonnement mensuel (abonnement d'expérience Roblox, payé en Robux chaque mois).
+-- SubscriptionId = "" : le bouton affiche « Bientôt ». À créer dans le Creator Dashboard
+-- (Monétisation > Abonnements, paiement en Robux, prix Robux) puis copier l'ID « EXP-… » ici.
+-- DailySardines : Sardines d'or données chaque jour de connexion tant que l'abonnement est actif.
+-- XpBonus : XP de fin de partie en plus (0.1 = +10 %), s'ajoute au café.
+Config.Subscriptions = {
+	{ Key = "ClubDuPort", Name = "Club du Port", Robux = 299, SubscriptionId = "", DailySardines = 40, XpBonus = 0.1 },
+}
+
+-- Cadeaux entre joueurs du même serveur.
+-- Un objet de la boutique du jour s'offre en Sardines d'or seulement (pas en Pièces, pour
+-- qu'un second compte ne puisse pas vider ses Pièces dans le compte principal).
+-- Un pack de Sardines s'offre en Robux avec les produits « Cadeau » de Config.Products.
+Config.Gifts = {
+	Enabled = true,
+	MaxPerDay = 5, -- cadeaux en Sardines qu'un joueur peut faire par jour
+	IntentSeconds = 300, -- délai pour payer un cadeau Robux après avoir choisi l'ami
+}
+
 -- Saison et passe de combat. À mettre à jour à chaque saison.
 Config.Season = {
 	Id = "S1",
@@ -851,8 +870,9 @@ Config.Season = {
 Config.Products = {
 	-- Robux : prix à donner au produit développeur dans le Creator Dashboard (choisis par BRU) ;
 	-- le prix affiché en jeu vient de MarketplaceService, pas de ce champ.
-	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte) ou "Boost" (café).
-	-- Les deux derniers produits sont à créer dans le Creator Dashboard (ProductId à remplir).
+	-- Kind : "Sardines" (pack), "Trousse" (offre de bienvenue, une fois par compte), "Boost" (café)
+	-- ou "Cadeau" (pack offert à un autre joueur).
+	-- Les produits à ProductId = 0 sont à créer dans le Creator Dashboard (ProductId à remplir).
 	-- stylua: ignore start
 	{ Key = "Sardines100", Kind = "Sardines", Name = "Boîte de sardines", Sardines = 100, Robux = 50, ProductId = 3743610625 },
 	{ Key = "Sardines550", Kind = "Sardines", Name = "Caisse de sardines", Sardines = 550, Robux = 250, ProductId = 3743611072 },
@@ -860,6 +880,9 @@ Config.Products = {
 	{ Key = "Sardines2500", Kind = "Sardines", Name = "Banc de sardines", Sardines = 2500, Robux = 1000, ProductId = 3743612567 },
 	{ Key = "Trousse", Kind = "Trousse", Name = "Trousse de l'apprenti", Sardines = 400, Item = "CasquetteContremaitre", Boosts = 3, OncePerAccount = true, Robux = 99, ProductId = 0 },
 	{ Key = "Cafe", Kind = "Boost", Name = "Café du contremaître", Sardines = 0, Boosts = 1, Robux = 49, ProductId = 0 },
+	-- Cadeaux : le pack va à l'ami choisi (s'il a quitté le serveur, à l'acheteur). Sans bonus x2.
+	{ Key = "Cadeau550", Kind = "Cadeau", Name = "Caisse de sardines (cadeau)", Sardines = 550, Robux = 250, ProductId = 0 },
+	{ Key = "Cadeau1200", Kind = "Cadeau", Name = "Chalutier de sardines (cadeau)", Sardines = 1200, Robux = 500, ProductId = 0 },
 	-- stylua: ignore end
 }
 

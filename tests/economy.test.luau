@@ -103,6 +103,8 @@ for _, product in Config.Products do
 		product.ProductId = 456
 	elseif product.Key == "Cafe" then
 		product.ProductId = 789
+	elseif product.Key == "Cadeau550" then
+		product.ProductId = 555
 	end
 end
 Config.Progression.MinMatchTimeForReward = 0
@@ -288,6 +290,75 @@ check(data.sardines == sardines2 - Config.Boosts.SardinePrice, "café payé en S
 local xpBonus, coinBonus, names = ProgressionService.shopBonus(player)
 check(xpBonus == Config.Boosts.XpMultiplier - 1 and coinBonus == 0 and #names == 1, "bonus du café en fin de partie")
 data.boosts.untilTime = 0
+
+-- Abonnement Club du Port : Sardines une fois par jour, bonus d'XP
+local subscribed = false
+H.services.MarketplaceService.GetUserSubscriptionStatusAsync = function(_, _p, id)
+	return { IsSubscribed = subscribed and id == "EXP-TEST" }
+end
+local club = Config.Subscriptions[1]
+club.SubscriptionId = "EXP-TEST"
+local sardines3 = data.sardines
+ShopService.checkSubscriptions(player)
+check(not ShopService.isMember(player, club.Key) and data.sardines == sardines3, "pas abonné : rien")
+subscribed = true
+ShopService.checkSubscriptions(player)
+check(ShopService.isMember(player, club.Key), "abonné")
+check(data.sardines == sardines3 + club.DailySardines, "Sardines du jour des abonnés")
+ShopService.checkSubscriptions(player)
+ShopService.clubDaily(player)
+check(data.sardines == sardines3 + club.DailySardines, "une seule fois par jour")
+local xpClub = ProgressionService.shopBonus(player)
+check(math.abs(xpClub - club.XpBonus) < 1e-9, "bonus d'XP du Club en fin de partie")
+data.club.lastDay = 0
+ShopService.clubDaily(player)
+check(data.sardines == sardines3 + 2 * club.DailySardines, "nouveau jour : nouvelles Sardines")
+subscribed = false
+ShopService.checkSubscriptions(player)
+check(not ShopService.isMember(player, club.Key), "abonnement arrêté")
+
+-- Cadeaux : objet de la boutique en Sardines, pack Robux pour un ami
+local friend = fakePlayer(1002)
+table.insert(playerList, friend)
+DataService.load(friend)
+task.wait(0.1)
+local friendData = DataService.get(friend)
+check(friendData ~= nil, "ami chargé")
+data.sardines = 5000
+local giftId
+for _, id in ShopService.current().offers do
+	local it = Catalog.get(id)
+	if it and Catalog.price(it, false).Sardines and not friendData.owned[id] then
+		giftId = id
+		break
+	end
+end
+check(giftId ~= nil, "un objet à offrir en Sardines")
+if giftId then
+	local cost = Catalog.price(Catalog.get(giftId), false).Sardines
+	check(not ShopService.giftItem(player, 1001, giftId), "pas de cadeau à soi-même")
+	check(not ShopService.giftItem(player, 4242, giftId), "joueur absent refusé")
+	check(not ShopService.giftItem(player, 1002, "Inconnu"), "objet inconnu refusé")
+	local okGift = ShopService.giftItem(player, 1002, giftId)
+	check(okGift and friendData.owned[giftId], "objet offert à l'ami")
+	check(data.sardines == 5000 - cost, "cadeau payé en Sardines par celui qui offre")
+	check(friendData.gifts.received == 1 and data.gifts.count == 1, "cadeaux comptés")
+	check(not ShopService.giftItem(player, 1002, giftId), "l'ami l'a déjà")
+	data.gifts.count = Config.Gifts.MaxPerDay
+	check(not ShopService.giftItem(player, 1002, shop.featured), "limite de cadeaux du jour")
+	data.gifts.count = 1
+end
+check(not ShopService.giftIntent(player, 1002, "Sardines100"), "un pack normal ne s'offre pas")
+check(not ShopService.giftIntent(player, 1001, "Cadeau550"), "pack cadeau pour soi refusé")
+check(ShopService.giftIntent(player, 1002, "Cadeau550"), "ami noté pour le pack cadeau")
+local mine, theirs = data.sardines, friendData.sardines
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G1" })
+check(decision == Enum.ProductPurchaseDecision.PurchaseGranted, "pack cadeau accordé")
+check(friendData.sardines == theirs + 550 and data.sardines == mine, "pack cadeau crédité à l'ami")
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G1" })
+check(friendData.sardines == theirs + 550, "reçu cadeau pas crédité deux fois")
+decision = H.services.MarketplaceService.ProcessReceipt({ PlayerId = 1001, ProductId = 555, PurchaseId = "G2" })
+check(data.sardines == mine + 550 and friendData.sardines == theirs + 550, "sans ami choisi : pour l'acheteur")
 
 -- Fin de partie
 ProgressionService.matchStarted()

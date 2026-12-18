@@ -149,7 +149,17 @@ Le menu à onglets s'ouvre avec **B** ou le bouton **🎒 Menu** du bandeau.
   - **Café du contremaître** : XP x2 pendant 30 min (49 R$, ou 100 Sardines) ; les
     cafés en réserve se boivent quand on veut, le temps s'additionne (`Config.Boosts`) ;
   - **Carte du Port VIP** (passe de jeu, 399 R$) : +10 % de Pièces en fin de partie,
-    à vie (`Config.GamePasses`).
+    à vie (`Config.GamePasses`) ;
+  - **Club du Port** (abonnement Roblox, 299 R$ par mois) : 40 Sardines d'or chaque
+    jour de connexion et +10 % d'XP en fin de partie tant qu'il est actif
+    (`Config.Subscriptions`).
+  **Cadeaux** (`Config.Gifts`) : le bouton « 🎁 Offrir » de la fiche ouvre la liste
+  des joueurs du serveur ; on leur offre l'objet montré (en Sardines d'or seulement,
+  5 cadeaux par jour) ou un pack « cadeau » de Sardines payé en Robux (si l'ami
+  part avant la fin de l'achat, le pack revient à l'acheteur).
+  **Statistiques** (Creator Dashboard > Analytics) : entonnoir « Boutique »
+  (ouverte, fenêtre d'achat, achat) et événements `AchatRobux`, `AchatAnnule`,
+  `CadeauObjet`, `AbonnementActif`, `ClubSardinesDuJour`.
   La fiche de gauche montre l'objet choisi en 3D avec ses prix ; la liste du jour
   à droite permet d'acheter directement.
 - **Missions** : 3 du jour, 3 de la semaine, une par classe (XP de classe),
@@ -166,6 +176,10 @@ Monetization > Developer Products, créer les produits, fixer les prix en Robux,
 puis copier leurs ID dans `Config.Products` (`ProductId`). Les 4 packs existent ;
 la Trousse (99 R$) et le Café (49 R$) sont encore à créer. La Carte du Port se crée
 dans Monetization > Passes, son ID va dans `Config.GamePasses` (`GamePassId`).
+Les packs « cadeau » (`Cadeau550` 250 R$, `Cadeau1200` 500 R$) sont des produits
+développeur à part. Le Club du Port se crée dans Monetization > Subscriptions
+(paiement en Robux, 299 R$) ; son ID « EXP-… » va dans `Config.Subscriptions`
+(`SubscriptionId`, vide = « Bientôt »).
 Tant qu'un ID vaut 0, le bouton affiche « Bientôt ». Le serveur crédite chaque reçu une seule fois et
 ne confirme l'achat à Roblox qu'après la sauvegarde.
 

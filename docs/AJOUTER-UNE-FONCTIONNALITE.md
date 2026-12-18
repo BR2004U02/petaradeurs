@@ -221,6 +221,17 @@ et de la Boutique (`ItemPreview.luau`) se construit tout seul à partir de ses p
 Jamais de caisse aléatoire payante : la progression donne de la
 variété, pas de la puissance.
 
+- **Statistiques** : tout achat Robux passe par `logPurchase` (`ShopService`) ; une
+  nouvelle offre affichée au menu signale l'ouverture de sa fenêtre d'achat avec
+  `trackShop("Fenetre", Key)` (entonnoir « Boutique ») et sa `Key` doit être dans
+  `Config.Products`, `Config.GamePasses` ou `Config.Subscriptions`.
+- **Abonnement** : une fiche dans `Config.Subscriptions` (ID « EXP-… » créé dans
+  Monetization > Subscriptions, paiement en Robux). Le serveur relit l'état avec
+  `GetUserSubscriptionStatusAsync` à l'arrivée, à `UserSubscriptionStatusChanged` et
+  après la fenêtre d'achat ; ses avantages passent par `ShopService.isMember`.
+- **Cadeau Robux** : un produit `Kind = "Cadeau"` ; le client appelle `GiftIntent`
+  (ami choisi) avant `PromptProductPurchase`, le reçu reste chez l'acheteur.
+
 ## 4. Vérifier et publier
 
 ```sh

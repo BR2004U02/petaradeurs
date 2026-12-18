@@ -63,6 +63,8 @@ export type Data = {
 	boosts: { stock: number, untilTime: number }, -- cafés en réserve, fin du café en cours (os.time)
 	bought: { [string]: boolean }, -- offres uniques déjà achetées (Trousse de l'apprenti)
 	firstPacks: { [string]: boolean }, -- packs de Sardines déjà achetés une fois (bonus x2 utilisé)
+	club: { lastDay: number }, -- abonnement Club du Port : dernier jour où les Sardines ont été données
+	gifts: { day: number, count: number, received: number }, -- cadeaux faits aujourd'hui, reçus au total
 }
 
 local function defaultData(): Data
@@ -90,6 +92,8 @@ local function defaultData(): Data
 		boosts = { stock = 0, untilTime = 0 },
 		bought = {},
 		firstPacks = {},
+		club = { lastDay = 0 },
+		gifts = { day = 0, count = 0, received = 0 },
 	}
 end
 

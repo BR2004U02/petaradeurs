@@ -3,7 +3,8 @@
 	- Casier : chapeaux, équipés classe par classe.
 	- Armurerie : l'arme de chaque classe, son skin (Config.WeaponSkins) et son
 	  coloris (peintures du Catalog, qui ne sont plus au Casier).
-	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or.
+	- Boutique : boutique du jour, Vedette de la semaine, packs de Sardines d'or,
+	  offres (Trousse, Café, Carte du Port, abonnement Club du Port) et cadeaux.
 	- Missions : connexion 7 jours, missions du jour, de la semaine et de classe.
 	- Passe : 50 paliers, piste gratuite et piste premium.
 	- Groupe : inviter, parties privées.
@@ -86,6 +87,9 @@ local armureriePick: { [string]: string } = {} -- Armurerie : skin montré, par 
 local armureriePaint: { [string]: string } = {} -- Armurerie : coloris montré, par classe ("" = d'origine)
 local armurerieFocus = "Skin" -- Armurerie : la fiche montre le skin ou le coloris choisi
 local shopPick: string? = nil -- Boutique : objet montré dans la fiche
+local giftOpen = false -- Boutique : fenêtre « Offrir » ouverte
+local giftTarget: number? = nil -- Boutique : UserId de l'ami choisi pour le cadeau
+local trackedTab: string? = nil -- onglet déjà signalé pour les statistiques (ouverture de la boutique)
 local timers: { { label: TextLabel, fn: () -> string } } = {}
 local productPrices: { [number]: number } = {}
 local busy = false
@@ -165,6 +169,13 @@ local function request(action: string, ...: any)
 		elseif message and message ~= "" then
 			showToast(message, success)
 		end
+	end)
+end
+
+-- Statistiques d'achat (ouverture de la boutique, fenêtre d'achat) : sans attendre, sans bloquer.
+local function trackShop(step: string, key: string?)
+	task.spawn(pcall, function()
+		metaRemote:InvokeServer("Track", step, key)
 	end)
 end
 
@@ -1130,6 +1141,218 @@ local function priceRow(parent: Instance, item: any, featured: boolean, props: {
 	end
 end
 
+-- Fenêtre « Offrir » (par-dessus la boutique) : choisir un joueur du serveur, puis
+-- lui offrir l'objet montré (en Sardines d'or) ou un pack de Sardines (en Robux).
+local function renderGift(item: any, featured: boolean)
+	local box = card(content, {
+		Name = "Cadeau",
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(1, -6, 1, -6),
+		BackgroundColor3 = PAPER,
+		Active = true, -- les clics ne passent pas aux boutons de la boutique en dessous
+	})
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -80, 0, 28),
+		Text = "🎁 Offrir un cadeau",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 20)
+	smallButton(box, "✕", WHITE, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(36, 30),
+	}, function()
+		giftOpen = false
+		giftTarget = nil
+		Menu.render()
+	end)
+
+	-- À gauche : les joueurs du serveur.
+	fixedText(box, {
+		Position = UDim2.fromOffset(14, 44),
+		Size = UDim2.new(0, 240, 0, 20),
+		Text = "À qui ?",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local people = Instance.new("ScrollingFrame")
+	people.Name = "Joueurs"
+	people.Position = UDim2.fromOffset(14, 68)
+	people.Size = UDim2.new(0, 250, 1, -82)
+	people.BackgroundTransparency = 1
+	people.BorderSizePixel = 0
+	people.ScrollBarThickness = 6
+	people.ScrollBarImageColor3 = INK
+	people.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	people.CanvasSize = UDim2.new()
+	people.Parent = box
+	local peoplePad = Instance.new("UIPadding")
+	peoplePad.PaddingTop = UDim.new(0, 4)
+	peoplePad.PaddingBottom = UDim.new(0, 4)
+	peoplePad.PaddingLeft = UDim.new(0, 4)
+	peoplePad.PaddingRight = UDim.new(0, 4)
+	peoplePad.Parent = people
+	local peopleList = Instance.new("UIListLayout")
+	peopleList.Padding = UDim.new(0, 6)
+	peopleList.SortOrder = Enum.SortOrder.LayoutOrder
+	peopleList.Parent = people
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			table.insert(others, other)
+		end
+	end
+	table.sort(others, function(a, b)
+		return a.DisplayName < b.DisplayName
+	end)
+	local stillHere = false
+	for i, other in others do
+		local picked = other.UserId == giftTarget
+		stillHere = stillHere or picked
+		local b = smallButton(people, other.DisplayName, if picked then YELLOW else WHITE, {
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 34),
+		}, function()
+			giftTarget = other.UserId
+			Menu.render()
+		end)
+		b.Name = "Joueur_" .. other.UserId
+		if picked then
+			setRing(b, GOLD, 4)
+		end
+	end
+	if #others == 0 then
+		fixedText(people, {
+			Size = UDim2.new(1, 0, 0, 60),
+			Text = "Personne d'autre sur le serveur pour l'instant",
+			TextColor3 = GREY_TEXT,
+		}, 13)
+	end
+	if not stillHere then
+		giftTarget = nil
+	end
+
+	-- À droite : ce qu'on peut offrir.
+	local right = ui.frame(box, {
+		Position = UDim2.fromOffset(282, 44),
+		Size = UDim2.new(1, -296, 1, -58),
+		BackgroundTransparency = 1,
+	})
+	if not giftTarget then
+		fixedText(right, {
+			Size = UDim2.new(1, 0, 0, 40),
+			Text = "Choisis d'abord un joueur à gauche",
+			TextColor3 = GREY_TEXT,
+		}, 14)
+		return
+	end
+	local target = Players:GetPlayerByUserId(giftTarget :: number)
+	local targetId = giftTarget :: number
+	local targetName = if target then target.DisplayName else "?"
+	fixedText(right, {
+		Size = UDim2.new(1, 0, 0, 20),
+		Text = "Pour " .. targetName,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local itemCard = card(right, {
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = WHITE,
+	})
+	local thumb = ui.frame(itemCard, { Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(46, 46) })
+	ui.corner(thumb, 8)
+	rarityBackdrop(thumb, item)
+	ItemPreview.mount(thumb, item, { Size = UDim2.fromScale(1, 1) })
+	fixedText(itemCard, {
+		Position = UDim2.fromOffset(62, 4),
+		Size = UDim2.new(1, -200, 0, 22),
+		Text = item.Name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 15)
+	local left = profile.giftsLeft or Config.Gifts.MaxPerDay
+	fixedText(itemCard, {
+		Position = UDim2.fromOffset(62, 28),
+		Size = UDim2.new(1, -200, 0, 18),
+		Text = string.format("Cadeaux en Sardines restants aujourd'hui : %d", math.max(0, left)),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GREY_TEXT,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 11)
+	local cost = Catalog.price(item, featured).Sardines
+	if cost then
+		priceButton(itemCard, cost, "Sardines", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.fromOffset(120, 38),
+		}, function()
+			request("GiftItem", targetId, item.Id)
+		end)
+	end
+
+	fixedText(right, {
+		Position = UDim2.fromOffset(0, 98),
+		Size = UDim2.new(1, 0, 0, 20),
+		Text = "Ou un pack de Sardines d'or (Robux)",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 15)
+	local order = 0
+	for _, product in Config.Products do
+		if product.Kind == "Cadeau" then
+			order += 1
+			local c = card(right, {
+				Position = UDim2.fromOffset(0, 122 + (order - 1) * 50),
+				Size = UDim2.new(1, 0, 0, 44),
+				BackgroundColor3 = Color3.fromRGB(225, 240, 255),
+			})
+			amount(c, product.Sardines, "Sardines", 17, {
+				Position = UDim2.fromOffset(8, 0),
+				Size = UDim2.new(0, 80, 1, 0),
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			})
+			fixedText(c, {
+				Position = UDim2.fromOffset(94, 0),
+				Size = UDim2.new(1, -190, 1, 0),
+				Text = product.Name,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = GREY_TEXT,
+			}, 12)
+			local configured = product.ProductId ~= 0
+			smallButton(
+				c,
+				if configured then priceOf(product.ProductId) else "Bientôt",
+				if configured then GREEN else GREY,
+				{
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(82, 30),
+				},
+				function()
+					if not configured then
+						showToast("Cette offre arrive bientôt", false)
+						return
+					end
+					-- Le serveur note l'ami d'abord, puis on ouvre la fenêtre d'achat Roblox.
+					task.spawn(function()
+						local ok, success, message = pcall(function()
+							return metaRemote:InvokeServer("GiftIntent", targetId, product.Key)
+						end)
+						if ok and success then
+							MarketplaceService:PromptProductPurchase(player, product.ProductId)
+						else
+							showToast(
+								if ok and message ~= "" then message else "Le serveur ne répond pas, réessaie",
+								false
+							)
+						end
+					end)
+				end
+			)
+		end
+	end
+end
+
 local function renderBoutique()
 	local shop = profile.shop
 	local list = { shop.featured }
@@ -1178,6 +1401,17 @@ local function renderBoutique()
 			Text = string.format("-%d %%", Config.Economy.FeaturedDiscount * 100),
 			TextColor3 = WHITE,
 		}, 17)
+	end
+	if Config.Gifts.Enabled and Catalog.price(item, isFeatured).Sardines then
+		local giftButton = smallButton(scene, "🎁 Offrir", WHITE, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -10, 1, -10),
+			Size = UDim2.fromOffset(92, 30),
+		}, function()
+			giftOpen = true
+			Menu.render()
+		end)
+		giftButton.Name = "Offrir"
 	end
 	detailTexts(detail, 240, item.Name, kindLine(item), rarityInk(item), item.Description or "")
 	priceRow(detail, item, isFeatured, {
@@ -1334,7 +1568,7 @@ local function renderBoutique()
 			Size = UDim2.fromOffset(82, 30),
 		}, onClick)
 	end
-	local function robuxButton(c: Instance, id: number, isPass: boolean?)
+	local function robuxButton(c: Instance, id: number, key: string, isPass: boolean?)
 		local configured = id ~= 0
 		buyButton(
 			c,
@@ -1343,7 +1577,10 @@ local function renderBoutique()
 			function()
 				if not configured then
 					showToast("Cette offre arrive bientôt", false)
-				elseif isPass then
+					return
+				end
+				trackShop("Fenetre", key)
+				if isPass then
 					MarketplaceService:PromptGamePassPurchase(player, id)
 				else
 					MarketplaceService:PromptProductPurchase(player, id)
@@ -1402,21 +1639,21 @@ local function renderBoutique()
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = if double then GREEN_DARK else GREY_TEXT,
 			}, 12)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		elseif kind == "Trousse" and not (product.OncePerAccount and bought[product.Key]) then
 			local c = offerCard(
 				order - 100, -- l'offre de bienvenue passe en premier
 				product.Name,
 				string.format("%d Sardines + casquette + %d cafés", product.Sardines or 0, product.Boosts or 0)
 			)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		elseif kind == "Boost" then
 			local c = offerCard(
 				order,
 				product.Name,
 				string.format("XP x%d pendant %d min", Config.Boosts.XpMultiplier, Config.Boosts.Minutes)
 			)
-			robuxButton(c, product.ProductId)
+			robuxButton(c, product.ProductId, product.Key)
 		end
 	end
 	-- Café payé en Sardines d'or, et réserve de cafés.
@@ -1450,8 +1687,55 @@ local function renderBoutique()
 				else "+" .. math.floor(pass.CoinBonus * 100 + 0.5) .. " % de Pièces, à vie"
 		)
 		if not owned then
-			robuxButton(c, pass.GamePassId, true)
+			robuxButton(c, pass.GamePassId, pass.Key, true)
 		end
+	end
+	-- Abonnement Club du Port : Sardines chaque jour et bonus d'XP, payé chaque mois en Robux.
+	local club = profile.club or {}
+	for _, sub in Config.Subscriptions do
+		order += 1
+		local member = club[sub.Key] == true
+		local c = offerCard(
+			order - 50, -- juste après l'offre de bienvenue
+			sub.Name,
+			if member
+				then string.format(
+					"Membre ✔ %s",
+					if profile.clubToday
+						then "Sardines du jour reçues"
+						else "+" .. sub.DailySardines .. " 🐟 par jour"
+				)
+				else string.format(
+					"+%d 🐟 par jour, +%d %% d'XP",
+					sub.DailySardines,
+					math.floor((sub.XpBonus or 0) * 100 + 0.5)
+				)
+		)
+		if not member then
+			local configured = sub.SubscriptionId ~= ""
+			buyButton(
+				c,
+				if configured then string.format("R$ %d/mois", sub.Robux) else "Bientôt",
+				if configured then GREEN else GREY,
+				function()
+					if not configured then
+						showToast("Cette offre arrive bientôt", false)
+						return
+					end
+					trackShop("Fenetre", sub.Key)
+					local ok, err = pcall(function()
+						(MarketplaceService :: any):PromptSubscriptionPurchase(player, sub.SubscriptionId)
+					end)
+					if not ok then
+						warn("[Pétaradeurs] Abonnement :", err)
+						showToast("Achat impossible pour l'instant", false)
+					end
+				end
+			)
+		end
+	end
+	if giftOpen then
+		renderGift(item, isFeatured)
 	end
 end
 
@@ -2251,6 +2535,10 @@ function Menu.render()
 	if tabLocked(currentTab) then
 		renderLocked()
 	else
+		if currentTab == "Boutique" and trackedTab ~= "Boutique" then
+			trackShop("Boutique")
+		end
+		trackedTab = currentTab
 		RENDERERS[currentTab]()
 	end
 	if profile.inMemory and not warnedMemory then
@@ -2279,6 +2567,10 @@ end
 function Menu.setOpen(open: boolean)
 	gui.Enabled = open
 	Hud.setOverlay(open)
+	if not open then
+		trackedTab = nil -- prochaine ouverture de la boutique = nouvelle visite
+		giftOpen = false
+	end
 	if open then
 		if not profile then
 			request("Refresh")
