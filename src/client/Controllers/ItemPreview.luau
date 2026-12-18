@@ -23,6 +23,7 @@ export type Options = {
 	spin: boolean?,
 	drag: boolean?,
 	weaponId: string?, -- arme à peindre pour un aperçu de peinture
+	skin: string?, -- skin de cette arme (Armurerie) pour l'aperçu de peinture
 }
 
 type View = {
@@ -90,12 +91,14 @@ local function posed(model: Model): Model
 	return model
 end
 
-local function paintModel(item: any, weaponId: string?): Model
+local function paintModel(item: any, weaponId: string?, skin: string?): Model
 	local id = if weaponId and Config.Weapons[weaponId] then weaponId else "Apercu"
 	local material = if item.Material then (Enum.Material :: any)[item.Material] else nil
 	local model = WeaponModels.build(id, Config.Weapons[id] or {}, {
+		skin = if id == weaponId then skin else nil,
 		paint = item.Color,
 		paintMaterial = material,
+		lockerPaint = true,
 	})
 	return posed(model)
 end
@@ -110,13 +113,13 @@ local function skinModel(item: any): Model
 	return posed(model)
 end
 
-function ItemPreview.buildModel(item: any, weaponId: string?): Model
+function ItemPreview.buildModel(item: any, weaponId: string?, skin: string?): Model
 	if item.Kind == "Chapeau" then
 		return hatModel(item)
 	elseif item.Kind == "Arme" then
 		return skinModel(item)
 	end
-	return paintModel(item, weaponId)
+	return paintModel(item, weaponId, skin)
 end
 
 local function place(view: View)
@@ -197,7 +200,7 @@ function ItemPreview.mount(parent: Instance, item: any, props: { [string]: any }
 
 	local world = Instance.new("WorldModel")
 	world.Parent = frame
-	local model = ItemPreview.buildModel(item, opts.weaponId)
+	local model = ItemPreview.buildModel(item, opts.weaponId, opts.skin)
 	model.Parent = world
 
 	local camera = Instance.new("Camera")

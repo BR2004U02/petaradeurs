@@ -20,6 +20,9 @@
 	2. sinon, le modèle en pièces Roblox décrit ici (Parts), toujours disponible.
 	Le skin choisi à l'Armurerie (Config.WeaponSkins, option « skin ») choisit la
 	source : « Pieces » force les blocs, « Modele » prend Assets.Armes.<Id>.<Model>.
+	Peinture du Casier : les blocs ont leur pièce « Peinture » ; sur un modèle
+	importé, Config.WeaponPaints dit quelles pièces la prennent (ex. AR15 :
+	Polymere et Corps).
 
 	Repère : origine à la poignée (main droite), l'arme pointe vers -Z, Y vers le haut.
 ]]
@@ -276,11 +279,28 @@ function WeaponModels.skinAvailable(id: string, skin: string, def: { [string]: a
 	return imported(id, nil, nil) ~= nil
 end
 
+-- Pièces d'un modèle importé qui prennent la peinture du Casier
+-- (Config.WeaponPaints["<Arme>_<Skin>"], sinon Config.WeaponPaints["<Arme>"]),
+-- en ensemble de Materiau. nil si l'arme n'en a pas.
+function WeaponModels.paintedParts(id: string, skin: string?): { [string]: boolean }?
+	local paints = Config.WeaponPaints or {}
+	local entry = paints[id .. "_" .. (skin or Config.DefaultWeaponSkin)] or paints[id]
+	if not entry or typeof(entry.Parts) ~= "string" then
+		return nil
+	end
+	local set = {}
+	for name in string.gmatch(entry.Parts, "[^,%s]+") do
+		set[name] = true
+	end
+	return set
+end
+
 export type BuildOptions = {
 	rarity: string?, -- version du modèle importé (Config.WeaponRarities)
 	skin: string?, -- skin choisi à l'Armurerie (Config.WeaponSkins)
 	paint: Color3?, -- couleur des pièces « Peinture » (Casier ou équipe)
 	paintMaterial: Enum.Material?,
+	lockerPaint: boolean?, -- vrai : paint vient du Casier (peint aussi les pièces de Config.WeaponPaints)
 	scale: number?,
 	visual: boolean?, -- true : pièces sans collision ni requêtes (toujours le cas ici)
 }
@@ -298,6 +318,9 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 
 	local sight: Vector3? = nil
 	local template = imported(id, opts.rarity, opts.skin)
+	-- Modèle importé : pièces peintes en plus de « Peinture », seulement avec une
+	-- peinture du Casier (sans elle, l'arme garde ses couleurs d'origine).
+	local painted = if template and opts.lockerPaint then WeaponModels.paintedParts(id, opts.skin) else nil
 	if template then
 		model = template:Clone()
 		model:SetAttribute("Importe", true)
@@ -376,7 +399,8 @@ function WeaponModels.build(id: string, def: { [string]: any }, options: BuildOp
 			part.CanTouch = false
 			part.CastShadow = false
 			part.Massless = true
-			if part:GetAttribute("Materiau") == "Peinture" then
+			local materiau = part:GetAttribute("Materiau")
+			if materiau == "Peinture" or (painted and painted[materiau]) then
 				if opts.paint then
 					part.Color = opts.paint
 				end

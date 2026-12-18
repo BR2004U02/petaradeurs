@@ -442,6 +442,17 @@ Config.WeaponSkins = {
 }
 Config.DefaultWeaponSkin = "Meshy"
 
+-- Peinture du Casier sur les modèles importés : les blocs (skin Cubique) ont leur
+-- pièce « Peinture », mais un modèle importé (AR15…) n'en a pas. Cette table dit
+-- quelles pièces (Materiau) prennent la peinture choisie au Casier. Clé :
+-- « <Arme>_<Skin> » (ex. Rivets_AR15), sinon « <Arme> » pour tous ses skins importés.
+-- Sans peinture équipée, ces pièces gardent leur couleur d'origine (pas celle de l'équipe).
+-- Parts : matériaux séparés par des virgules (Schema.Materials).
+Config.WeaponPaints = {
+	Rivets_AR15 = { Parts = "Polymere, Corps" }, -- crosse, poignée, garde-main et boîtier
+	Fusil = { Parts = "Polymere, Corps" }, -- le Fusil d'assaut du Bagarreur est le même AR15
+}
+
 ----------------------------------------------------------------------
 -- Classes du prototype
 ----------------------------------------------------------------------

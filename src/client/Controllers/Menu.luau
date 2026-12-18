@@ -345,6 +345,15 @@ local function addTimer(target: TextLabel, fn: () -> string)
 	table.insert(timers, { label = target, fn = fn })
 end
 
+-- Skin porté : celui choisi s'il est encore disponible, sinon celui par défaut.
+local function wornSkin(weaponId: string): string
+	local chosen = profile and profile.weaponSkins and profile.weaponSkins[weaponId]
+	if typeof(chosen) == "string" and WeaponModels.skinAvailable(weaponId, chosen) then
+		return chosen
+	end
+	return Config.DefaultWeaponSkin
+end
+
 -- Grande fiche d'un objet : modèle 3D qui tourne, nom, rareté, phrase.
 -- Renvoie la fiche et la hauteur déjà occupée (pour placer les boutons dessous).
 local function detailCard(
@@ -374,7 +383,13 @@ local function detailCard(
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.52),
 			Size = UDim2.new(1, -20, 1, -30),
-		}, { spin = true, drag = true, weaponId = weaponId })
+		}, {
+			spin = true,
+			drag = true,
+			weaponId = weaponId,
+			-- la peinture s'essaie sur le skin porté (AR15 : crosse et boîtier peints)
+			skin = if weaponId then wornSkin(weaponId) else nil,
+		})
 		fixedText(stage, {
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -10, 1, -6),
@@ -704,15 +719,6 @@ local function skinsOf(weaponId: string): { string }
 		return Config.WeaponSkins[a].Order < Config.WeaponSkins[b].Order
 	end)
 	return list
-end
-
--- Skin porté : celui choisi s'il est encore disponible, sinon celui par défaut.
-local function wornSkin(weaponId: string): string
-	local chosen = profile.weaponSkins and profile.weaponSkins[weaponId]
-	if typeof(chosen) == "string" and WeaponModels.skinAvailable(weaponId, chosen) then
-		return chosen
-	end
-	return Config.DefaultWeaponSkin
 end
 
 local function renderArmurerie()

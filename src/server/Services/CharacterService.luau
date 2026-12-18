@@ -232,6 +232,7 @@ local function dress(model: Model, className: string, team: string, look: { [str
 		skin = skin,
 		paint = if paint then paint.Color elseif detailed then color else weapon.Color,
 		paintMaterial = paintMaterial,
+		lockerPaint = paint ~= nil,
 		scale = if detailed then 0.9 else 1,
 		rarity = weaponRarity(look),
 	})

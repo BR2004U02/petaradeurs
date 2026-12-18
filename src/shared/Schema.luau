@@ -271,6 +271,20 @@ Schema.Types = {
 			{ Key = "Description", Type = "text", Label = "Phrase", Group = "Général", MaxLength = 120 },
 		},
 	},
+	WeaponPaint = {
+		Label = "Peinture d'un modèle d'arme importé",
+		Source = "WeaponPaints",
+		Fields = {
+			{
+				Key = "Parts",
+				Type = "text",
+				Label = "Pièces peintes (matériaux séparés par des virgules)",
+				Group = "Modèle",
+				MaxLength = 120,
+				Required = true,
+			},
+		},
+	},
 	Ability = {
 		Label = "Capacité",
 		Source = "Abilities",
