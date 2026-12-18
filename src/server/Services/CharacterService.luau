@@ -291,7 +291,7 @@ local function dress(model: Model, className: string, team: string, look: { [str
 		ribbon.Attachment1 = a1
 		ribbon.Color = Catalog.colorSequence(trailItem.Colors)
 		ribbon.Transparency = NumberSequence.new(0.15, 1)
-		ribbon.Lifetime = 0.45
+		ribbon.Lifetime = 0.6
 		ribbon.MinLength = 0.2
 		ribbon.LightEmission = 0.35
 		ribbon.FaceCamera = true

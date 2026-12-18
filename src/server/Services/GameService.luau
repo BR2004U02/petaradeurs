@@ -695,7 +695,7 @@ local function onDied(victim: Combatants.Info, hit: Combatants.HitInfo?)
 	-- Effet d'élimination du Casier du tireur (sinon les confettis d'origine).
 	local effectId = nil
 	if killer and killer.player and killer ~= victim then
-		local look = ShopService.look(killer.player, killer.class)
+		local look = ShopService.lookFor(killer.player, killer.class)
 		effectId = look and look.Effet and look.Effet.Id
 	end
 	remotes.DeathFx:FireAllClients(victim.root.Position, direction, effectId)
