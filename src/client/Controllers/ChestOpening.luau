@@ -6,6 +6,7 @@
 	3. le couvercle saute, un éclair de lumière et des rayons apparaissent ;
 	4. l'objet gagné (pièce d'or pour les Pièces) sort du coffre en tournant ;
 	5. la carte du gain monte, avec le compteur qui défile. « Super ! » ferme.
+	6. en fin d'animation, la seconde image du coffre (grand ouvert) apparaît sur la carte.
 	Un clic pendant l'animation la fait passer à la fin. Le contenu est déjà donné
 	par le serveur : l'animation ne fait que le montrer.
 ]]
@@ -121,31 +122,33 @@ local function frame(camera: Camera, chest: Chest, zoom: number)
 	camera.CFrame = CFrame.lookAt(target + Vector3.new(radius * 0.55, radius * 0.6, radius * 1.85), target)
 end
 
--- Aperçu fixe d'un coffre en 3D.
-function ChestOpening.mountPreview(parent: Instance, chestId: string): ViewportFrame
+-- Aperçu fixe d'un coffre en 3D (angle = ouverture du couvercle, fermé par défaut).
+function ChestOpening.mountPreview(parent: Instance, chestId: string, angle: number?): ViewportFrame
 	local vp, camera = viewport(parent, { Name = "Apercu", Size = UDim2.fromScale(1, 1) })
 	local chest = ChestOpening.buildChest(chestId)
-	ChestOpening.pose(chest, CFrame.new(), 0)
+	ChestOpening.pose(chest, CFrame.new(), angle or 0)
 	chest.model.Parent = vp
-	frame(camera, chest, 1)
+	frame(camera, chest, if angle and angle > 0 then 1.2 else 1)
 	return vp
 end
 
--- Vignette d'un coffre (boutique, Inventaire) : son image 2D si elle est importée
--- (Config.Chests.Types.<Coffre>.Image), sinon l'aperçu 3D.
-function ChestOpening.mountIcon(parent: Instance, chestId: string): GuiObject
+-- Vignette d'un coffre : son image 2D si elle est importée, sinon l'aperçu 3D.
+-- Fermé (boutique, Inventaire) : Config.Chests.Types.<Coffre>.Image.
+-- Ouvert (fin de l'animation d'ouverture) : ...ImageOuvert.
+function ChestOpening.mountIcon(parent: Instance, chestId: string, ouvert: boolean?): GuiObject
 	local def = Config.Chests.Types[chestId]
-	if def and def.Image and def.Image ~= "" then
+	local image = def and (if ouvert then def.ImageOuvert else def.Image)
+	if image and image ~= "" then
 		local img = Instance.new("ImageLabel")
 		img.Name = "Apercu"
 		img.Size = UDim2.fromScale(1, 1)
 		img.BackgroundTransparency = 1
-		img.Image = def.Image
+		img.Image = image
 		img.ScaleType = Enum.ScaleType.Fit
 		img.Parent = parent
 		return img
 	end
-	return ChestOpening.mountPreview(parent, chestId)
+	return ChestOpening.mountPreview(parent, chestId, if ouvert then math.rad(105) else nil)
 end
 
 ----------------------------------------------------------------------
@@ -365,7 +368,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	cardFrame.Name = "Carte"
 	cardFrame.AnchorPoint = Vector2.new(0.5, 0)
 	cardFrame.Position = UDim2.new(0.5, 0, 1, 20)
-	cardFrame.Size = UDim2.fromOffset(380, 150)
+	cardFrame.Size = UDim2.fromOffset(500, 150)
 	cardFrame.BackgroundColor3 = Color3.fromRGB(250, 244, 230)
 	cardFrame.Parent = gui
 	local cardCorner = Instance.new("UICorner")
@@ -378,8 +381,8 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	cardStroke.Parent = cardFrame
 	local amountLabel = Instance.new("TextLabel")
 	amountLabel.Name = "Montant"
-	amountLabel.Position = UDim2.fromOffset(10, 8)
-	amountLabel.Size = UDim2.new(1, -20, 0, 50)
+	amountLabel.Position = UDim2.fromOffset(140, 8)
+	amountLabel.Size = UDim2.new(1, -150, 0, 50)
 	amountLabel.BackgroundTransparency = 1
 	amountLabel.Font = Enum.Font.FredokaOne
 	amountLabel.TextSize = 42
@@ -404,8 +407,8 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	rarityCorner.Parent = rarityLine
 	local extra = Instance.new("TextLabel")
 	extra.Name = "Autres"
-	extra.Position = UDim2.fromOffset(10, if coins > 0 then 58 else 14)
-	extra.Size = UDim2.new(1, -20, 0, 36)
+	extra.Position = UDim2.fromOffset(140, if coins > 0 then 58 else 14)
+	extra.Size = UDim2.new(1, -150, 0, 36)
 	extra.BackgroundTransparency = 1
 	extra.Font = Enum.Font.GothamBold
 	extra.TextSize = 18
@@ -416,7 +419,7 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	local ok = Instance.new("TextButton")
 	ok.Name = "Super"
 	ok.AnchorPoint = Vector2.new(0.5, 1)
-	ok.Position = UDim2.new(0.5, 0, 1, -10)
+	ok.Position = UDim2.new(0.5, 65, 1, -10)
 	ok.Size = UDim2.fromOffset(170, 42)
 	ok.BackgroundColor3 = Color3.fromRGB(120, 220, 110)
 	ok.Font = Enum.Font.FredokaOne
@@ -432,6 +435,20 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 	okStroke.Color = INK
 	okStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	okStroke.Parent = ok
+
+	-- Seconde image : le coffre grand ouvert, qui apparaît sur la carte en fin d'animation
+	-- (image 2D ImageOuvert si elle est importée, sinon aperçu 3D couvercle levé).
+	local openHolder = Instance.new("Frame")
+	openHolder.Name = "CoffreOuvert"
+	openHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	openHolder.Position = UDim2.fromOffset(72, 75)
+	openHolder.Size = UDim2.fromOffset(140, 140)
+	openHolder.BackgroundTransparency = 1
+	openHolder.Visible = false
+	openHolder.Parent = cardFrame
+	local openScale = Instance.new("UIScale")
+	openScale.Parent = openHolder
+	ChestOpening.mountIcon(openHolder, chestId, true)
 
 	local endTime = T_RISE + T_COUNT
 	local cur: any = { gui = gui, t = 0 }
@@ -512,6 +529,11 @@ function ChestOpening.play(chestId: string, result: { [string]: any }, playerGui
 			local shown = coins * clamp01((t - T_CARD) / T_COUNT)
 			amountLabel.Text = "+" .. grouped(shown) .. " 💰"
 		end
+		-- 6. Le coffre ouvert apparaît sur la carte (petit rebond)
+		local openPop = clamp01((t - (endTime - 0.3)) / 0.3)
+		openHolder.Visible = openPop > 0
+		openScale.Scale = 0.3 + 0.7 * easeOutBack(openPop)
+		openHolder.Rotation = (1 - openPop) * -12
 	end
 
 	-- Clic pendant l'animation : directement à la fin ; après : fermer.

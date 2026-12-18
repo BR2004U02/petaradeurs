@@ -530,7 +530,6 @@ Lang.EN = {
 	["✨ Cosmétiques"] = "✨ Cosmetics",
 	["🎁 Coffres"] = "🎁 Chests",
 	["Contient {} 💰"] = "Contains {1} 💰",
-	["Commun"] = "Common",
 	["Gagne des coffres en remportant des parties, ou prends-en en boutique."] = "Earn chests by winning matches, or grab some in the shop.",
 	["📦 Inventaire"] = "📦 Inventory",
 	["Inventaire"] = "Inventory",

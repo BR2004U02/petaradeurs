@@ -418,6 +418,9 @@ function ChestModels.build(chestId: string): Model
 		add("Bord", "Block", Vector3.new(w + 0.12, 0.2, d + 0.12), CFrame.new(0, 0.1, r), s.metal, s.metalMat, "lid")
 	end
 
+	-- Dessous du couvercle en bois (visible quand le coffre est ouvert, au lieu du métal du bord)
+	add("Dessous", "Block", Vector3.new(w - 0.1, 0.04, d - 0.1), CFrame.new(0, -0.01, d / 2), s.plank, "Wood", "lid")
+
 	-- Moraillon (sur l'avant du couvercle) et serrure à gemme (sur la façade du socle)
 	local lockColor = if s.trim then s.trim elseif s.gem then GOLD else s.metal
 	add("Moraillon", "Block", Vector3.new(0.4, 0.6, 0.16), CFrame.new(0, -0.05, d + 0.08), lockColor, "Metal", "lid")

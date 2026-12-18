@@ -283,6 +283,11 @@ if cur then
 	local socle = scene:FindFirstChild("Coffre_Royal"):FindFirstChild("Socle")
 	check(lid.CFrame.Position.Z < -0.5 and socle ~= nil, "couvercle ouvert (couronne basculée en arrière)")
 	check(gui:FindFirstChild("Gain", true).Transparency == 0, "la pièce est sortie")
+	local openChest = gui:FindFirstChild("CoffreOuvert", true)
+	check(openChest ~= nil and openChest.Visible, "seconde image : coffre ouvert visible en fin d'animation")
+	check(openChest and openChest:FindFirstChild("Apercu") ~= nil, "seconde image : aperçu du coffre ouvert")
+	cur.step(1)
+	check(openChest and not openChest.Visible, "seconde image cachée pendant l'animation")
 	ChestOpening.close()
 	check(screen:FindFirstChild("OuvertureCoffre") == nil, "fermée")
 end

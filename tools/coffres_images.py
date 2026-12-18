@@ -5,6 +5,8 @@ Les formes viennent de src/shared/ChestModels.luau (même source que la 3D du je
     python3 tools/coffres_images.py coffres.json dossier_de_sortie
 
 Rendu « cartoon » : faces à plat, contours sombres, halo de la couleur de rareté.
+Deux images par coffre : fermé (Coffre_<id>.png) et grand ouvert
+(Coffre_<id>_ouvert.png, montré en fin d'animation d'ouverture).
 Images PNG 512 x 512 à fond transparent, à importer dans Roblox (Creator Hub >
 Décalques) puis à reporter dans Config.Chests.Types.<Coffre>.Image.
 """
@@ -24,6 +26,7 @@ RARITY = {
     "Royal": (255, 170, 30),
 }
 OPEN = {"Petit": 0, "Coffre": 0, "Tresor": 12, "Royal": 18}  # couvercle entrouvert (degrés)
+OPEN_WIDE = 105  # seconde image : coffre grand ouvert (fin de l'animation d'ouverture)
 
 
 def mat_from_cf(c):
@@ -102,7 +105,7 @@ def look_at(eye, target):
     return r, u, f
 
 
-def render(chest_id, model, out_path):
+def render(chest_id, model, out_path, open_deg=None):
     W = SIZE * SS
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
 
@@ -128,6 +131,9 @@ def render(chest_id, model, out_path):
 
     eye = (7.4, 6.0, 11.6)
     target = (0, model["height"] * 0.42, 0)
+    if open_deg is not None:  # couvercle levé : on recule et on vise plus haut
+        target = (0, model["height"] * 0.55, 0)
+        eye = tuple(t + (e - t) * 1.18 for e, t in zip(eye, target))
     right, up, fwd = look_at(eye, target)
     fov = math.radians(32)
     scale = (W / 2) / math.tan(fov / 2)
@@ -136,7 +142,7 @@ def render(chest_id, model, out_path):
     light = tuple(x / ll for x in light)
 
     hinge = mat_from_cf(model["hinge"])
-    lid_cf = mul(hinge, rot_x(-math.radians(OPEN[chest_id])))
+    lid_cf = mul(hinge, rot_x(-math.radians(OPEN[chest_id] if open_deg is None else open_deg)))
     polys = []
     for p in model["pieces"]:
         m = mat_from_cf(p["cf"])
@@ -193,6 +199,7 @@ def main():
     out = sys.argv[2]
     for chest_id, model in data.items():
         render(chest_id, model, f"{out}/Coffre_{chest_id}.png")
+        render(chest_id, model, f"{out}/Coffre_{chest_id}_ouvert.png", OPEN_WIDE)
         print("écrit", chest_id)
 
 
